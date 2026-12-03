@@ -1,5 +1,11 @@
 mod state;
 
+pub mod achievements;
+pub mod character;
+pub mod combat;
+pub mod economy;
+pub mod progression;
+
 use macroquad::prelude::*;
 
 use crate::input::FrameInput;
