@@ -391,7 +391,6 @@ pub fn enhance(item: &mut Equipment, coins: &mut u64) -> Result<u8, EnhanceError
     Ok(item.enhance)
 }
 
-
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct EquipmentLoadout {
     pub weapon: Option<Equipment>,
@@ -587,7 +586,9 @@ mod tests {
         let weak_weapon = generate_weapon(0, 1, 1, 1.0, rolls(0.0, 0.9, 0.0, 0, 0));
         let strong_weapon = generate_weapon(3, 50, 50, 1.0, rolls(0.0, 0.9, 0.0, 0, 1));
         let mut inventory = Inventory::default();
-        let weapon_slot = inventory.add(Item::Equipment(strong_weapon.clone())).unwrap();
+        let weapon_slot = inventory
+            .add(Item::Equipment(strong_weapon.clone()))
+            .unwrap();
         let mut loadout = EquipmentLoadout {
             weapon: Some(weak_weapon.clone()),
             armor: None,
@@ -615,28 +616,29 @@ mod tests {
         let mismatched_armor = generate_armor(1, 10, 10, 1.0, rolls(0.0, 0.1, 0.0, 1, 1));
         let matching_armor = generate_armor(2, 20, 20, 1.0, rolls(0.0, 0.1, 0.0, 0, 1));
         let mut inventory = Inventory::default();
-        inventory.add(Item::Equipment(matching_armor.clone())).unwrap();
+        inventory
+            .add(Item::Equipment(matching_armor.clone()))
+            .unwrap();
         let mut loadout = EquipmentLoadout {
             weapon: Some(weapon.clone()),
             armor: Some(mismatched_armor),
         };
 
         let report = auto_equip_best(&mut inventory, &mut loadout, |loadout| {
-            let set_multiplier = if active_set_bonus(
-                loadout.weapon.as_ref(),
-                loadout.armor.as_ref(),
-            )
-            .is_some()
-            {
-                1.5
-            } else {
-                1.0
-            };
+            let set_multiplier =
+                if active_set_bonus(loadout.weapon.as_ref(), loadout.armor.as_ref()).is_some() {
+                    1.5
+                } else {
+                    1.0
+                };
             GearScore {
                 damage: (10.0 + loadout.weapon.as_ref().map_or(0.0, |item| item.damage))
                     * set_multiplier,
                 max_hp: 100.0 + loadout.armor.as_ref().map_or(0.0, |item| item.hp),
-                damage_reduction: loadout.armor.as_ref().map_or(0.0, |item| item.damage_reduction),
+                damage_reduction: loadout
+                    .armor
+                    .as_ref()
+                    .map_or(0.0, |item| item.damage_reduction),
             }
         });
 
@@ -644,5 +646,4 @@ mod tests {
         assert_eq!(loadout.weapon, Some(weapon));
         assert_eq!(loadout.armor, Some(matching_armor));
     }
-
 }
