@@ -75,7 +75,7 @@ impl Default for LevelProgress {
 impl LevelProgress {
     pub fn new(level: u32, xp: f64) -> Self {
         let level = level.clamp(1, MAX_PLAYER_LEVEL);
-        let xp_required = if level <= 1 { 80 } else { 80 + level * 24 };
+        let xp_required = if level <= 1 { 80_u64 } else { 80_u64 + u64::from(level) * 24 };
         let xp = if xp.is_finite() {
             xp.max(0.0).min((xp_required - 1) as f64)
         } else {
@@ -106,7 +106,7 @@ impl LevelProgress {
         while self.xp >= self.xp_required as f64 && self.level < MAX_PLAYER_LEVEL {
             self.xp -= self.xp_required as f64;
             self.level += 1;
-            self.xp_required = 80 + self.level * 24;
+            self.xp_required = 80_u64 + u64::from(self.level) * 24;
         }
         if self.level >= MAX_PLAYER_LEVEL {
             self.xp = (self.xp_required - 1) as f64;
