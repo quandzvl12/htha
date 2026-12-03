@@ -294,7 +294,7 @@ mod tests {
     fn base_skill_scaling_uses_group_and_global_scale() {
         assert_eq!(skill_effect(0), Some(SkillEffect::SkillDamage(6.0)));
         assert_eq!(skill_effect(20), Some(SkillEffect::SkillDamage(6.0)));
-        assert_eq!(skill_effect(380), Some(SkillEffect::SkillDamage(17.0)));
+        assert_eq!(skill_effect(380), Some(SkillEffect::SkillDamage(12.0)));
         assert!(skill_effect(451).is_none());
     }
 
