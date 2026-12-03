@@ -1,0 +1,25 @@
+[package]
+name = "htah-adventure"
+version = "2.0.0"
+edition = "2021"
+description = "HTAH Adventure - native Rust mobile game"
+license = "UNLICENSED"
+
+[dependencies]
+macroquad = "0.4"
+
+[package.metadata.android]
+package = "com.htah.adventure"
+label = "HTAH Adventure"
+assets = "assets"
+
+[package.metadata.android.sdk]
+min_sdk_version = 23
+target_sdk_version = 35
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
