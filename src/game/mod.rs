@@ -1,58 +1,38 @@
+mod state;
+
 use macroquad::prelude::*;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Screen {
-    MainMenu,
-    Playing,
-}
+use crate::input::FrameInput;
 
+use self::state::Screen;
+
+/// Temporary native smoke-test scene. Real HTAH gameplay is migrated in
+/// later phases; this scene only verifies the app loop, drawing and input.
 pub struct Game {
     screen: Screen,
-    elapsed: f32,
-    player_x: f32,
-    player_y: f32,
+    player_position: Vec2,
 }
 
 impl Game {
     pub fn new() -> Self {
         Self {
             screen: Screen::MainMenu,
-            elapsed: 0.0,
-            player_x: screen_width() * 0.5,
-            player_y: screen_height() * 0.72,
+            player_position: vec2(screen_width() * 0.5, screen_height() * 0.72),
         }
     }
 
-    pub fn update(&mut self, dt: f32) {
-        self.elapsed += dt;
-
-        if is_mouse_button_pressed(MouseButton::Left)
-            || is_key_pressed(KeyCode::Enter)
-            || is_key_pressed(KeyCode::Space)
-        {
-            self.screen = match self.screen {
-                Screen::MainMenu => Screen::Playing,
-                Screen::Playing => Screen::MainMenu,
-            };
+    pub fn update(&mut self, dt: f32, input: FrameInput) {
+        if input.pointer_pressed || is_key_pressed(KeyCode::Enter) || is_key_pressed(KeyCode::Space) {
+            self.screen = self.screen.after_primary_action();
         }
 
         if self.screen == Screen::Playing {
-            let speed = 260.0 * dt;
-            if is_key_down(KeyCode::Left) || is_key_down(KeyCode::A) {
-                self.player_x -= speed;
-            }
-            if is_key_down(KeyCode::Right) || is_key_down(KeyCode::D) {
-                self.player_x += speed;
-            }
-            if is_key_down(KeyCode::Up) || is_key_down(KeyCode::W) {
-                self.player_y -= speed;
-            }
-            if is_key_down(KeyCode::Down) || is_key_down(KeyCode::S) {
-                self.player_y += speed;
-            }
+            self.player_position += input.movement * (260.0 * dt);
 
-            self.player_x = self.player_x.clamp(24.0, screen_width() - 24.0);
-            self.player_y = self.player_y.clamp(100.0, screen_height() - 24.0);
+            let max_x = (screen_width() - 24.0).max(24.0);
+            let max_y = (screen_height() - 24.0).max(24.0);
+            self.player_position.x = self.player_position.x.clamp(24.0, max_x);
+            self.player_position.y = self.player_position.y.clamp(100.0_f32.min(max_y), max_y);
         }
     }
 
@@ -102,8 +82,19 @@ impl Game {
                     18.0,
                     LIGHTGRAY,
                 );
-                draw_circle(self.player_x, self.player_y, 20.0, GOLD);
-                draw_circle_lines(self.player_x, self.player_y, 23.0, 3.0, WHITE);
+                draw_circle(
+                    self.player_position.x,
+                    self.player_position.y,
+                    20.0,
+                    GOLD,
+                );
+                draw_circle_lines(
+                    self.player_position.x,
+                    self.player_position.y,
+                    23.0,
+                    3.0,
+                    WHITE,
+                );
                 draw_text(
                     "Cham man hinh de quay lai",
                     28.0,
