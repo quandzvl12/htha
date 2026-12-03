@@ -389,4 +389,85 @@ mod tests {
         armor.gems.push(generate_gem(0, 0));
         assert_eq!(gem_bonus_sum(&[Some(&weapon), Some(&armor)], "dmg"), 10.0);
     }
+
+    #[test]
+    fn potions_apply_their_effect_and_are_consumed() {
+        let mut inventory = Inventory::default();
+        inventory.add(Item::Potion(PotionKind::Health)).unwrap();
+        let mut state = PotionUseState {
+            hp: 40.0,
+            max_hp: 100.0,
+            mana: 20.0,
+            max_mana: 100.0,
+            revive_charges: 0,
+            revive_hp_fraction: 0.0,
+        };
+        let result = use_potion(&mut inventory, 0, &mut state).unwrap();
+        assert_eq!(result.hp_restored, 50.0);
+        assert_eq!(state.hp, 90.0);
+        assert!(inventory.is_empty());
+
+        inventory.add(Item::Potion(PotionKind::Mana)).unwrap();
+        let result = use_potion(&mut inventory, 0, &mut state).unwrap();
+        assert_eq!(result.mana_restored, 80.0);
+        assert_eq!(state.mana, 100.0);
+        assert!(inventory.is_empty());
+    }
+
+    #[test]
+    fn revive_stone_adds_one_charge_and_sets_half_hp_revival() {
+        let mut inventory = Inventory::default();
+        inventory.add(Item::Potion(PotionKind::Revive)).unwrap();
+        let mut state = PotionUseState {
+            hp: 0.0,
+            max_hp: 500.0,
+            mana: 0.0,
+            max_mana: 100.0,
+            revive_charges: 2,
+            revive_hp_fraction: 0.25,
+        };
+        let result = use_potion(&mut inventory, 0, &mut state).unwrap();
+        assert!(result.revive_charge_added);
+        assert_eq!(state.revive_charges, 3);
+        assert_eq!(state.revive_hp_fraction, 0.5);
+    }
+
+    #[test]
+    fn wrong_item_cannot_be_consumed_as_a_potion() {
+        let mut inventory = Inventory::default();
+        inventory.add(Item::Gem(generate_gem(0, 0))).unwrap();
+        let mut state = PotionUseState {
+            hp: 50.0, max_hp: 100.0, mana: 25.0, max_mana: 100.0,
+            revive_charges: 0, revive_hp_fraction: 0.0,
+        };
+        assert_eq!(use_potion(&mut inventory, 0, &mut state), Err(InventoryError::NotPotion));
+        assert_eq!(inventory.len(), 1);
+    }
+
+    #[test]
+    fn pet_cannot_be_sold_and_equipment_sale_includes_socketed_gems() {
+        let pet = Item::Pet { key: "fox".to_owned() };
+        assert_eq!(sell_value(&pet, 10), None);
+
+        let mut weapon = sample_weapon();
+        let gem = generate_gem(1, 0);
+        let gem_value = gem.value;
+        weapon.gems.push(gem);
+        let sale = sell_value(&Item::Equipment(weapon.clone()), 10).unwrap();
+        assert_eq!(sale, weapon.base_value.max(300_u64.max(0)) + gem_value
+            .max(0));
+    }
+
+    #[test]
+    fn selling_removes_item_and_credits_wallet_once() {
+        let mut inventory = Inventory::default();
+        inventory.add(Item::Potion(PotionKind::Health)).unwrap();
+        let mut coins = 100;
+        assert_eq!(sell_from_slot(&mut inventory, 0, 1, &mut coins), Ok(150));
+        assert_eq!(coins, 250);
+        assert!(inventory.is_empty());
+        assert_eq!(sell_from_slot(&mut inventory, 0, 1, &mut coins), Err(InventoryError::EmptySlot));
+        assert_eq!(coins, 250);
+    }
+
 }
