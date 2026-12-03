@@ -13,7 +13,11 @@ There is no nested `rust/` project directory. Rust is the project root.
 
 ## Current migration status
 
-The first commits establish a native Macroquad game loop and a small touch/keyboard test screen. This is **not feature parity yet**. The original game contains substantial gameplay, account/cloud, multiplayer, admin, save-data, UI and audio systems. Those systems must be ported and tested before the old web/Capacitor implementation can be removed safely.
+The first commits establish a native Macroquad game loop, separated app configuration/platform/input modules, and a small touch/keyboard test screen. The migration feature map is in `MIGRATION_PLAN.md`. This is **not feature parity yet**. The original game contains substantial gameplay, account/cloud, multiplayer, admin, save-data, UI and audio systems. Those systems must be ported and tested before the old web/Capacitor implementation can be removed safely.
+
+## Automated checks
+
+The `Rust migration checks` workflow runs formatting, Rust unit tests and an all-target desktop check on the `rust-native-migration` branch. Android and iOS packaging/device builds are still pending and are not implied by a passing desktop check.
 
 ## Build prerequisites
 
