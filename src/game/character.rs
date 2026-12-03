@@ -228,7 +228,7 @@ impl Character {
     }
 
     pub fn uses_melee_auto_attack(&self) -> bool {
-        self.class == ClassId::Warrior || definition(self.class).melee
+        definition(self.class).melee
     }
 
     pub fn heal_to_full(&mut self) {
