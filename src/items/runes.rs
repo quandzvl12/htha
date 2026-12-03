@@ -287,31 +287,32 @@ pub fn auto_equip_best_runes(data: &mut RuneData) -> usize {
 
     for color in RuneColor::ALL {
         let old_equipped: Vec<Rune> = data.equipped_mut(color).drain(..).flatten().collect();
-        let mut candidates = old_equipped.clone();
+        let mut candidates: Vec<(Rune, bool)> = old_equipped
+            .into_iter()
+            .map(|rune| (rune, true))
+            .collect();
         candidates.extend(
             original_bag
                 .iter()
                 .filter(|rune| rune.color == color)
-                .cloned(),
+                .cloned()
+                .map(|rune| (rune, false)),
         );
-        candidates.sort_by(|a, b| rune_score(b).total_cmp(&rune_score(a)));
+        candidates.sort_by(|(a, _), (b, _)| rune_score(b).total_cmp(&rune_score(a)));
 
-        let mut used_old = vec![false; old_equipped.len()];
-        for rune in candidates.iter().take(10) {
-            if let Some(index) = old_equipped
-                .iter()
-                .enumerate()
-                .position(|(index, old)| !used_old[index] && old == rune)
-            {
-                used_old[index] = true;
-            } else {
-                changed += 1;
-            }
-        }
+        changed += candidates
+            .iter()
+            .take(10)
+            .filter(|(_, was_equipped)| !was_equipped)
+            .count();
 
         let mut candidates = candidates.into_iter();
-        let newly_equipped: Vec<Option<Rune>> = candidates.by_ref().take(10).map(Some).collect();
-        returned_to_bag.extend(candidates);
+        let newly_equipped: Vec<Option<Rune>> = candidates
+            .by_ref()
+            .take(10)
+            .map(|(rune, _)| Some(rune))
+            .collect();
+        returned_to_bag.extend(candidates.map(|(rune, _)| rune));
         *data.equipped_mut(color) = newly_equipped;
     }
     data.bag = returned_to_bag;
@@ -519,4 +520,20 @@ mod tests {
         assert_eq!(data.equipped_blue.len(), 1);
         assert_eq!(data.bag.len(), 2);
     }
+
+    #[test]
+    fn auto_equip_counts_bag_runes_even_when_their_values_match_equipped_runes() {
+        let same = Rune {
+            color: RuneColor::Red,
+            level: 2,
+            definition_id: "crit",
+        };
+        let mut data = RuneData::default();
+        data.equipped_red = vec![Some(same.clone())];
+        data.bag = vec![same];
+        assert_eq!(auto_equip_best_runes(&mut data), 1);
+        assert_eq!(data.equipped_red.len(), 2);
+        assert!(data.bag.is_empty());
+    }
+
 }
