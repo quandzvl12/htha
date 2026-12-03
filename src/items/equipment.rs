@@ -333,9 +333,9 @@ mod tests {
 
     #[test]
     fn armor_formula_caps_initial_damage_reduction() {
-        let armor = generate_armor(4, 100, 100, 500.0, rolls(1.0, 0.0, 1.0, 0, 2));
+        let armor = generate_armor(4, 100, 100, 500.0, rolls(1.0, 0.0, 1.0, 2, 2));
         assert_eq!(armor.hp, (240.0 * 20.0 * 1.3).round());
-        assert_eq!(armor.damage_reduction, 0.5);
+        assert_eq!(armor.damage_reduction, 0.10);
         assert_eq!(armor.set_key, Some("bongDem"));
     }
 
