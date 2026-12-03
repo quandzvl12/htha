@@ -65,6 +65,7 @@ pub enum Item {
     Equipment(Equipment),
     Gem(Gem),
     Potion(PotionKind),
+    Pet { key: String },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,6 +74,8 @@ pub enum InventoryError {
     InvalidSlot,
     EmptySlot,
     NotGem,
+    NotPotion,
+    NotSellable,
     NoSocketCapacity,
     NoEmptySlotForGem,
 }
@@ -101,6 +104,12 @@ impl Inventory {
 
     pub fn is_full(&self) -> bool {
         self.find_empty().is_none()
+    }
+
+    pub fn contains_pet(&self, key: &str) -> bool {
+        self.slots.iter().flatten().any(|item| {
+            matches!(item, Item::Pet { key: owned_key } if owned_key == key)
+        })
     }
 
     /// Returns a flattened slot index. Page and slot are index / 20 and index % 20.
@@ -183,6 +192,109 @@ pub fn unsocket_gem(
     let gem = equipment.gems.remove(gem_index);
     inventory.add(Item::Gem(gem))?;
     Ok(slot)
+}
+
+
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PotionUseState {
+    pub hp: f64,
+    pub max_hp: f64,
+    pub mana: f64,
+    pub max_mana: f64,
+    pub revive_charges: u32,
+    pub revive_hp_fraction: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PotionUseResult {
+    pub hp_restored: f64,
+    pub mana_restored: f64,
+    pub revive_charge_added: bool,
+}
+
+/// Uses and consumes one potion from the selected inventory slot. Health and
+/// mana potions restore capped values; a revive stone adds one future revive.
+pub fn use_potion(
+    inventory: &mut Inventory,
+    slot: usize,
+    state: &mut PotionUseState,
+) -> Result<PotionUseResult, InventoryError> {
+    let kind = match inventory.get(slot)? {
+        Item::Potion(kind) => *kind,
+        _ => return Err(InventoryError::NotPotion),
+    };
+    let mut result = PotionUseResult {
+        hp_restored: 0.0,
+        mana_restored: 0.0,
+        revive_charge_added: false,
+    };
+    match kind {
+        PotionKind::Health => {
+            let before = state.hp;
+            state.hp = (state.hp + state.max_hp * potion_definition(kind).heal_fraction)
+                .min(state.max_hp);
+            result.hp_restored = state.hp - before;
+        }
+        PotionKind::Mana => {
+            let before = state.mana;
+            state.mana = (state.mana + state.max_mana * potion_definition(kind).mana_fraction)
+                .min(state.max_mana);
+            result.mana_restored = state.mana - before;
+        }
+        PotionKind::Revive => {
+            let definition = potion_definition(kind);
+            state.revive_charges = state.revive_charges.saturating_add(definition.revive_charges);
+            state.revive_hp_fraction = state.revive_hp_fraction.max(0.5);
+            result.revive_charge_added = definition.revive_charges > 0;
+        }
+    }
+    inventory.remove(slot)?;
+    Ok(result)
+}
+
+/// Mirrors sellValue(): equipment sale value is recalculated from rarity,
+/// stage and enhancement, and socketed gem value is added. Pets are not sellable.
+pub fn sell_value(item: &Item, stage: u32) -> Option<u64> {
+    match item {
+        Item::Pet { .. } => None,
+        Item::Equipment(equipment) => {
+            let rarity = super::equipment::RARITIES
+                .get(equipment.rarity.min(4) as usize)
+                .expect("rarity is clamped to 0..=4");
+            let base_value = if equipment.base_value == 0 {
+                equipment.value
+            } else {
+                equipment.base_value
+            };
+            let stage_factor = 1.0 + stage.max(1) as f64 * 0.02;
+            let enhance_factor = 1.0 + equipment.enhance as f64 * 0.25;
+            let recalculated = (300.0
+                * stage_factor
+                * rarity.multiplier.powf(0.9)
+                * enhance_factor)
+                .round() as u64;
+            let base = base_value.max(recalculated);
+            let gem_value = equipment.gems.iter().map(|gem| gem.value).sum::<u64>();
+            Some(base.saturating_add(gem_value))
+        }
+        Item::Gem(gem) => Some(gem.value),
+        Item::Potion(kind) => Some(u64::from(potion_definition(*kind).value)),
+    }
+}
+
+/// Removes the item only after confirming it is sellable, then credits the
+/// wallet. A pet never leaves the bag through the sale path.
+pub fn sell_from_slot(
+    inventory: &mut Inventory,
+    slot: usize,
+    stage: u32,
+    coins: &mut u64,
+) -> Result<u64, InventoryError> {
+    let value = sell_value(inventory.get(slot)?, stage).ok_or(InventoryError::NotSellable)?;
+    inventory.remove(slot)?;
+    *coins = coins.saturating_add(value);
+    Ok(value)
 }
 
 pub fn gem_bonus_sum(equipment: &[Option<&Equipment>; 2], stat: &str) -> f64 {
