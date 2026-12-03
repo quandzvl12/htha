@@ -62,7 +62,7 @@ There are also dynamically generated account/profile/rune keys and a separate gu
 3. Account behavior has local and server modes. Password hashing, token storage, guest saves and remote save reconciliation need a security review before porting.
 4. The source includes an admin surface. Authorization must be enforced by the server, not merely hidden in the native UI.
 5. Some sound data is embedded in the HTML. Removing the HTML before extraction would lose source assets.
-6. The old `.github/workflows/build.yml` is a Capacitor/WebView build workflow. It is not evidence of a native Rust Android/iOS build.
+6. The old `.github/workflows/build.yml` is a Capacitor/WebView build workflow. It is not evidence of a native Rust Android/iOS build. Its `APP_ID` (`com.hanhtrinhanhhung.game`) also differs from the app ID in the checked-in Capacitor config and Rust metadata (`com.htah.adventure`); settle one canonical ID before native packaging.
 7. The repository currently contains a legacy `debug.keystore`. It must not be treated as a production signing identity or copied into the Rust release pipeline.
 8. A successful Rust compile is not feature parity. Each ported system needs behavior tests against the original rules and save fixtures.
 
@@ -80,10 +80,11 @@ There are also dynamically generated account/profile/rune keys and a separate gu
 - [x] Keep the Rust project at repository root; no nested `rust/` directory.
 - [x] Separate app configuration, platform identification, input polling and screen state.
 - [x] Add an automated Rust formatting/test workflow for the migration branch.
-- [ ] Validate the build with a real Rust toolchain and Android/iOS SDKs.
+- [x] Pass GitHub Actions formatting, unit-test and all-target desktop check on Ubuntu (Rust stable).
+- [ ] Validate Android and iOS target builds with their SDKs and real devices.
 - [ ] Add verified Android and iOS packaging/signing workflows after selecting and testing the packaging path.
 
-**Gate:** desktop test harness compiles and tests; mobile packaging is not marked complete until actual device builds are verified.
+**Gate:** desktop scaffold compiles and tests in CI. Native Android/iOS packaging and device verification remain open; the migration is not yet mobile-build complete.
 
 ### Phase 3 — Character, progression and combat
 Port formulas and state transitions with deterministic tests before visual effects.
