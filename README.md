@@ -13,9 +13,9 @@ There is no nested `rust/` project directory. Rust is the project root.
 
 ## Current migration status
 
-The native Macroquad loop and foundational gameplay models are now in place. Rust modules currently cover the nine character stat profiles, deterministic combat calculations, enemy/boss spawn scaling, 400 generated level-up skills plus 51 extra skill tiers, class ability metadata, XP/profile/stage progression, drops and pet purchase rules, equipment/gems/enhancement, a 200-slot inventory, runes, and achievements. Most of these modules include unit tests.
+The native Macroquad app loop is in place, and core game-domain rules are now separated into Rust modules. Current coverage includes all nine character stat profiles; deterministic combat and boss damage rules; enemy/boss scaling; 400 generated passive skills plus 51 extra tiers; class ability metadata; run/profile/dungeon progression; drops, pets and shop purchases; equipment generation, enhancement, matching set bonuses and three-pass auto-equip scoring; a 200-slot inventory with potion use, gem sockets and sale transactions; rune chests, bonus aggregation, auto-equip and excess-rune sales; and achievement claims. The current CI run passed all 74 unit tests.
 
-This is **not a playable feature-complete replacement yet**. The live scene remains a smoke-test screen; combat update loops, actual class ability actions, boss attack/hazard AI, full shops/NPCs, item use/auto-equip, summon and pet AI, native UI/rendering/assets/audio, save compatibility, accounts/cloud and multiplayer are still outstanding. Keep the old HTML/Capacitor implementation until those parts are ported and device-tested.
+This is **not a playable feature-complete replacement yet**. The live scene remains a smoke-test screen. The real-time combat loop, active class ability actions, full boss attack/hazard AI, complete shop/NPC flows, summon and pet AI, procedural world, native HUD/UI, original art/audio, legacy save import, accounts/cloud, WebSocket and peer multiplayer are still outstanding. Keep the old HTML/Capacitor implementation until those systems are ported and verified.
 
 ## Automated checks
 
