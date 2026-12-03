@@ -454,8 +454,7 @@ mod tests {
         let gem_value = gem.value;
         weapon.gems.push(gem);
         let sale = sell_value(&Item::Equipment(weapon.clone()), 10).unwrap();
-        assert_eq!(sale, weapon.base_value.max(300_u64.max(0)) + gem_value
-            .max(0));
+        assert_eq!(sale, weapon.base_value + gem_value);
     }
 
     #[test]
