@@ -72,7 +72,7 @@ pub const CLASS_DEFINITIONS: [ClassDefinition; 9] = [
         damage: 58.0,
         range: 88.0,
         attack_rate_ms: 520.0,
-        melee: false,
+        melee: true,
         god_class: false,
     },
     ClassDefinition {
