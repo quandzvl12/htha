@@ -365,6 +365,8 @@ mod tests {
     #[test]
     fn mana_on_hit_and_lifesteal_are_capped() {
         let mut player = PlayerCombatState::new(90.0, 95.0);
+        player.max_hp = 100.0;
+        player.max_mana = 100.0;
         player.modifiers.mana_on_hit = 10.0;
         player.modifiers.lifesteal = 0.5;
         let (healed, mana) = heal_from_damage(&mut player, 100.0);
