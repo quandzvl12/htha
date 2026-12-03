@@ -17,11 +17,11 @@ const DUNGEON_ASPECTS: [&str; 16] = [
     "Vạn Kiếp", "Hắc Nhật", "Tinh Vân", "Vĩnh Hằng",
 ];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LevelUpResult {
     pub gained_levels: u32,
     pub new_level: u32,
-    pub current_xp: u64,
+    pub current_xp: f64,
     pub xp_required: u64,
     pub profile_xp_awarded: u64,
 }
@@ -29,39 +29,46 @@ pub struct LevelUpResult {
 #[derive(Clone, Debug, PartialEq)]
 pub struct LevelProgress {
     pub level: u32,
-    pub xp: u64,
+    pub xp: f64,
     pub xp_required: u64,
 }
 
 impl Default for LevelProgress {
     fn default() -> Self {
-        Self { level: 1, xp: 0, xp_required: 80 }
+        Self { level: 1, xp: 0.0, xp_required: 80 }
     }
 }
 
 impl LevelProgress {
-    pub fn new(level: u32, xp: u64) -> Self {
+    pub fn new(level: u32, xp: f64) -> Self {
         let level = level.clamp(1, MAX_PLAYER_LEVEL);
         let xp_required = if level <= 1 { 80 } else { 80 + level * 24 };
-        Self { level, xp: xp.min(xp_required.saturating_sub(1)), xp_required }
+        let xp = if xp.is_finite() { xp.max(0.0).min((xp_required - 1) as f64) } else { 0.0 };
+        Self { level, xp, xp_required }
     }
 
-    /// Game XP threshold schedule: starts at 80; after a level-up to L,
-    /// the next threshold is floor(80 + L * 24). Level is capped at 800.
+    /// The game starts at 80 XP. After leveling up to L, the next
+    /// threshold is floor(80 + L * 24); level 800 is the cap.
     pub fn gain_xp(&mut self, base_xp: f64, xp_multiplier: f64) -> LevelUpResult {
-        let raw = base_xp * if xp_multiplier == 0.0 { 1.0 } else { xp_multiplier };
-        let gained = if raw.is_finite() && raw > 0.0 { raw } else { 0.0 };
-        let profile_xp_awarded = gained.floor() as u64;
-        self.xp = self.xp.saturating_add(gained.floor() as u64);
+        // The source uses (player.mods.xp || 1), so zero and NaN both default to 1.
+        let multiplier = if xp_multiplier == 0.0 || !xp_multiplier.is_finite() {
+            1.0
+        } else {
+            xp_multiplier
+        };
+        let raw_gain = base_xp * multiplier;
+        let gained = if raw_gain.is_finite() { raw_gain } else { 0.0 };
+        let profile_xp_awarded = gained.max(0.0).floor() as u64;
+        self.xp += gained;
 
         let old_level = self.level;
-        while self.xp >= self.xp_required && self.level < MAX_PLAYER_LEVEL {
-            self.xp -= self.xp_required;
+        while self.xp >= self.xp_required as f64 && self.level < MAX_PLAYER_LEVEL {
+            self.xp -= self.xp_required as f64;
             self.level += 1;
             self.xp_required = 80 + self.level * 24;
         }
         if self.level >= MAX_PLAYER_LEVEL {
-            self.xp = self.xp_required.saturating_sub(1);
+            self.xp = (self.xp_required - 1) as f64;
         }
 
         LevelUpResult {
@@ -134,7 +141,10 @@ pub struct StageAdvance {
     pub previous_stage: u32,
     pub stage: u32,
     pub max_hp_increase: u32,
-    pub healed: u32,
+    /// Direct heal applied by advanceFromMarket before startStage's 25% heal.
+    pub direct_heal: u32,
+    /// jumpStages explicitly fills HP after starting the new stage.
+    pub heal_to_full: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -166,38 +176,31 @@ impl StageProgress {
         let previous_stage = self.stage;
         self.stage += 1;
         self.max_hp_bonus = self.max_hp_bonus.saturating_add(100);
+        let direct_heal = current_hp.saturating_add(100).min(max_hp.saturating_add(100))
+            .saturating_sub(current_hp);
         Some(StageAdvance {
             previous_stage,
             stage: self.stage,
             max_hp_increase: 100,
-            healed: current_hp.saturating_add(100).min(max_hp.saturating_add(100)) - current_hp,
+            direct_heal,
+            heal_to_full: false,
         })
     }
 
     /// Mirrors jumpStages(n): stage is capped at 3,000, max HP gets +100
-    /// per requested stage, then current HP is fully restored by that routine.
+    /// for the requested n, and current HP is fully restored.
     pub fn jump_stages(&mut self, count: u32) -> StageAdvance {
         let previous_stage = self.stage;
-        let new_stage = self.stage.saturating_add(count).min(MAX_STAGES);
-        let actual_increase = new_stage.saturating_sub(self.stage);
-        self.stage = new_stage;
+        self.stage = self.stage.saturating_add(count).min(MAX_STAGES);
         self.max_hp_bonus = self.max_hp_bonus.saturating_add(100_u32.saturating_mul(count));
         StageAdvance {
             previous_stage,
             stage: self.stage,
             max_hp_increase: 100_u32.saturating_mul(count),
-            healed: u32::MAX, // Sentinel: jumpStages ends by setting HP to max HP.
+            direct_heal: 0,
+            heal_to_full: true,
         }
-        // Keep actual_increase intentionally available for caller-side save/event logic.
-        .with_actual_increase(actual_increase)
     }
-}
-
-trait StageAdvanceExt {
-    fn with_actual_increase(self, _actual_increase: u32) -> Self;
-}
-impl StageAdvanceExt for StageAdvance {
-    fn with_actual_increase(self, _actual_increase: u32) -> Self { self }
 }
 
 pub fn dungeon_number(stage: u32) -> u32 {
@@ -260,11 +263,19 @@ mod tests {
     }
 
     #[test]
+    fn fractional_run_xp_is_preserved_but_profile_xp_is_floored() {
+        let mut progress = LevelProgress::default();
+        let result = progress.gain_xp(2.5, 1.0);
+        assert_eq!(result.current_xp, 2.5);
+        assert_eq!(result.profile_xp_awarded, 2);
+    }
+
+    #[test]
     fn level_cap_prevents_overflow_and_keeps_one_xp_below_threshold() {
-        let mut progress = LevelProgress::new(799, 0);
+        let mut progress = LevelProgress::new(799, 0.0);
         progress.gain_xp(1_000_000.0, 1.0);
         assert_eq!(progress.level, MAX_PLAYER_LEVEL);
-        assert_eq!(progress.xp, progress.xp_required - 1);
+        assert_eq!(progress.xp, (progress.xp_required - 1) as f64);
     }
 
     #[test]
@@ -286,11 +297,23 @@ mod tests {
     }
 
     #[test]
-    fn stage_jumps_are_capped_at_three_thousand() {
+    fn stage_jumps_are_capped_but_hp_bonus_uses_requested_count() {
         let mut stages = StageProgress { stage: 2998, max_hp_bonus: 0 };
         let jump = stages.jump_stages(20);
         assert_eq!(jump.stage, 3000);
-        assert_eq!(stages.max_hp_bonus, 2000); // Legacy jumpStages uses requested n.
+        assert_eq!(jump.max_hp_increase, 2000);
+        assert_eq!(stages.max_hp_bonus, 2000);
+        assert!(jump.heal_to_full);
+        assert_eq!(jump.direct_heal, 0);
+    }
+
+    #[test]
+    fn market_advance_applies_a_direct_one_hundred_hp_heal() {
+        let mut stages = StageProgress { stage: 9, max_hp_bonus: 0 };
+        let advance = stages.advance_from_market(50, 100).unwrap();
+        assert_eq!(advance.stage, 10);
+        assert_eq!(advance.direct_heal, 100);
+        assert!(!advance.heal_to_full);
     }
 
     #[test]
