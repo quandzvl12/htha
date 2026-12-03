@@ -22,12 +22,12 @@
 | Game progression: `startStage`, `jumpStages`, `advanceFromMarket`, `gainXP`, `openLevelUp`, `chooseSkill` | `game/progression.rs`, `game/stage.rs` | Keep stage limits, XP thresholds, rewards and level-up choice rules. |
 | Combat: `calcDamage`, `meleeAttack`, `autoAttack`, `shoot`, `damageEnemy`, `hurt`, `killEnemy`, `healFromDamage`, `doThorns` | `game/combat.rs` | Port formulas and ordering exactly before balancing or refactoring. |
 | Enemies and bosses: `spawnEnemy`, `bossCast`, `bossCastNew`, `updateHazards`, `bossImmune` | `game/enemy.rs`, `game/boss.rs` | Includes boss skills, hazards, immunity windows and stage-specific behavior. |
-| Skills and class-specific abilities: `skillEffect`, `applyCatalogSkill`, `useSkill`, `newSkill`, `rebuildActiveSkillsWithExtras` | `game/skill.rs` | Includes class skills, boss skills and special character skill trees. |
+| Skills and class-specific abilities: `skillEffect`, `applyCatalogSkill`, `useSkill`, `newSkill`, `rebuildActiveSkillsWithExtras` | `game/skills.rs`, `game/class_skills.rs` | Catalog metadata and passive modifier application are ported; active class actions, boss skills and special character skill trees remain. |
 | Summons, pets and allies: `spawnSummon`, `updateSummons`, `updatePet`, `allyAI`, `makeAlly` | `game/summon.rs`, `game/pet.rs` | Preserve AI, cooldowns, target selection and summon caps. |
 | Inventory and equipment: `invAdd`, `invRemove`, `genWeapon`, `genArmor`, `enhanceItem`, `socketGem`, `unsocketGem`, `autoEquipBest` | `items/`, `game/inventory.rs` | Includes rarity, tiers, enhancement, sockets, set bonuses and auto-equip comparison. |
 | Runes: `loadRuneData`, `generateRune`, `getRuneBonuses`, `applyRuneBonuses`, `openRuneChest`, `autoEquipRunes`, `sellExcessRunes` | `items/runes.rs` | Separate rune save data, color groups, bonuses, chest keys and sell rules. |
 | Shop, NPC, drops and events: `openShop`, `buyEquip`, `buyPet`, `rollLoot`, `updateZones`, `updateMarket` | `game/economy.rs`, `game/events.rs` | Preserve prices, drop tables, market stage behavior and interaction ranges. |
-| Achievements and leaderboard: `ACHIEVEMENTS`, `claimAchv`, `submitScore`, `renderLeaderboard` | `progression/achievements.rs`, `network/leaderboard.rs` | Local and server leaderboard behavior must be distinguished. |
+| Achievements and leaderboard: `ACHIEVEMENTS`, `claimAchv`, `submitScore`, `renderLeaderboard` | `game/achievements.rs`, `network/leaderboard.rs` | Achievement catalog and local claim/reward logic are ported; local/server leaderboard behavior remains. |
 | Challenge mode: `challengeMode`, `challengeElapsed`, `submitScore` | `game/challenge.rs` | Preserve score calculation and submission validation. |
 | Rendering/world: `genWorld`, `buildGround`, `drawWorld`, `drawPlayer`, `drawEnemy`, `drawShot`, `drawZone`, `drawMinimap` | `render/`, `world/` | Port procedural art and camera/world rules; do not replace with placeholder shapes. |
 | Audio: `musicFor`, `tone`, `noise`, embedded MP3 payloads | `audio/`, `assets/audio/` | Extract original audio payloads and verify playback/licensing/format before conversion. |
@@ -107,3 +107,31 @@ Only remove HTML/JavaScript/Capacitor after all feature checks pass and both mob
 ## Current status
 
 The current Rust code is only a startup/input/rendering scaffold. It is not a playable port and has not yet been compiled in this environment because a Rust toolchain is unavailable here. The old HTML and Capacitor workflow are intentionally retained as migration references.
+
+
+## Rust implementation checkpoint — 2026-12-03
+
+The following domain logic has now been added to the migration branch:
+
+- game/character.rs: all nine base class stat profiles and class lookup keys.
+- game/combat.rs: deterministic critical damage, enemy damage application, lifesteal/mana-on-hit, boss regeneration, incoming damage reduction, dodge and revive calculations.
+- game/enemy.rs: original enemy profiles, stage scaling constants, true-boss and hidden-boss multipliers, elite scaling and boss-tier properties.
+- game/skills.rs: generated 400-skill catalog, 51 extra-skill tiers, source scaling and passive modifier application.
+- game/class_skills.rs: initial class ability slots, labels, mana costs and cooldown metadata (not yet the abilities' runtime actions).
+- game/progression.rs: run XP with fractional precision, profile XP, 800-level cap, 3,000-stage cap, market/boss floor checks and dungeon labels.
+- game/economy.rs: kill rewards, normal/elite/boss drop rules, rarity roll and pet ownership/purchase.
+- items/equipment.rs: rarity multipliers, generated weapon/armor stats, set metadata, gems, sockets, value formula and enhancement.
+- items/inventory.rs: 200-slot inventory, potion definitions and gem socket/unsocket transactions.
+- items/runes.rs: all 15 rune definitions, level probabilities and equipped bonus aggregation.
+- game/achievements.rs: 16 achievement definitions and one-time claim/reward handling.
+
+The rules above are isolated as domain code; they are not all connected to the live game loop yet. The next integration work must connect them to player/enemy runtime state, implement class ability actions and boss attack/hazard behavior, then cover market/shop transactions, item consumption/auto-equip, pet/summon AI and end-to-end progression. A green CI run only proves the current Rust sources format, compile and pass their unit tests; it does not prove parity or Android/iOS device readiness.
+
+### Current gates still open
+
+1. Integrate the domain modules into real gameplay instead of the placeholder test scene.
+2. Port and test every active skill, class-specific ability, boss action and enemy AI.
+3. Finish shop/NPC interactions, items and rune-chest workflows, auto-equip, drops and pet/summon behavior.
+4. Port procedural world rendering, UI, assets and original embedded audio.
+5. Port native storage with legacy save import/export, then accounts, server APIs, WebSocket presence and PeerJS/WebRTC-compatible multiplayer.
+6. Build, sign and test on actual Android and iOS devices before removing any legacy files.
