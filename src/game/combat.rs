@@ -317,6 +317,7 @@ mod tests {
     #[test]
     fn boss_damage_crit_heal_and_once_only_regen_are_applied() {
         let mut player = PlayerCombatState::new(50.0, 0.0);
+        player.hp = 10.0;
         player.modifiers.crit_chance = 0.5;
         player.modifiers.crit_damage_bonus = 0.0;
         player.modifiers.lifesteal = 0.25;
