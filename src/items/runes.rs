@@ -224,7 +224,6 @@ pub fn rune_bonuses(data: &RuneData) -> BTreeMap<&'static str, f64> {
     bonuses
 }
 
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RuneRoll {
     pub color_index: usize,
@@ -287,11 +286,7 @@ pub fn auto_equip_best_runes(data: &mut RuneData) -> usize {
     let mut changed = 0;
 
     for color in RuneColor::ALL {
-        let old_equipped: Vec<Rune> = data
-            .equipped_mut(color)
-            .drain(..)
-            .flatten()
-            .collect();
+        let old_equipped: Vec<Rune> = data.equipped_mut(color).drain(..).flatten().collect();
         let mut candidates = old_equipped.clone();
         candidates.extend(
             original_bag
@@ -315,11 +310,7 @@ pub fn auto_equip_best_runes(data: &mut RuneData) -> usize {
         }
 
         let mut candidates = candidates.into_iter();
-        let newly_equipped: Vec<Option<Rune>> = candidates
-            .by_ref()
-            .take(10)
-            .map(Some)
-            .collect();
+        let newly_equipped: Vec<Option<Rune>> = candidates.by_ref().take(10).map(Some).collect();
         returned_to_bag.extend(candidates);
         *data.equipped_mut(color) = newly_equipped;
     }
@@ -419,10 +410,21 @@ mod tests {
 
     #[test]
     fn rune_chests_cost_fifteen_keys_and_append_generated_runes() {
-        let mut data = RuneData { keys: 35, ..Default::default() };
+        let mut data = RuneData {
+            keys: 35,
+            ..Default::default()
+        };
         let rolls = [
-            RuneRoll { color_index: 0, level_roll: 0.1, definition_index: 0 },
-            RuneRoll { color_index: 2, level_roll: 0.97, definition_index: 3 },
+            RuneRoll {
+                color_index: 0,
+                level_roll: 0.1,
+                definition_index: 0,
+            },
+            RuneRoll {
+                color_index: 2,
+                level_roll: 0.97,
+                definition_index: 3,
+            },
         ];
         let generated = open_rune_chests(&mut data, 2, &rolls).unwrap();
         assert_eq!(generated.len(), 2);
@@ -434,38 +436,82 @@ mod tests {
 
     #[test]
     fn rune_chest_validation_never_spends_keys_on_failure() {
-        let mut data = RuneData { keys: 14, ..Default::default() };
-        let roll = RuneRoll { color_index: 0, level_roll: 0.2, definition_index: 0 };
-        assert_eq!(open_rune_chests(&mut data, 1, &[roll]), Err(RuneChestError::NotEnoughKeys));
-        assert_eq!(open_rune_chests(&mut data, 2, &[roll]), Err(RuneChestError::InvalidRollCount));
+        let mut data = RuneData {
+            keys: 14,
+            ..Default::default()
+        };
+        let roll = RuneRoll {
+            color_index: 0,
+            level_roll: 0.2,
+            definition_index: 0,
+        };
+        assert_eq!(
+            open_rune_chests(&mut data, 1, &[roll]),
+            Err(RuneChestError::NotEnoughKeys)
+        );
+        assert_eq!(
+            open_rune_chests(&mut data, 2, &[roll]),
+            Err(RuneChestError::InvalidRollCount)
+        );
         assert_eq!(data.keys, 14);
         assert!(data.bag.is_empty());
     }
 
     #[test]
     fn excess_runes_keep_top_ten_per_color_and_return_five_keys_each() {
-        let mut data = RuneData { keys: 2, ..Default::default() };
+        let mut data = RuneData {
+            keys: 2,
+            ..Default::default()
+        };
         for level in [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 2, 0] {
-            data.bag.push(Rune { color: RuneColor::Red, level, definition_id: "crit" });
+            data.bag.push(Rune {
+                color: RuneColor::Red,
+                level,
+                definition_id: "crit",
+            });
         }
         for level in 0..12 {
-            data.bag.push(Rune { color: RuneColor::Blue, level: (level % 3) as u8, definition_id: "protect" });
+            data.bag.push(Rune {
+                color: RuneColor::Blue,
+                level: (level % 3) as u8,
+                definition_id: "protect",
+            });
         }
         let sale = sell_excess_runes(&mut data);
         assert_eq!(sale.sold, 4);
         assert_eq!(sale.keys_gained, 20);
         assert_eq!(data.keys, 22);
-        assert_eq!(data.bag.iter().filter(|r| r.color == RuneColor::Red).count(), 10);
-        assert_eq!(data.bag.iter().filter(|r| r.color == RuneColor::Blue).count(), 10);
+        assert_eq!(
+            data.bag
+                .iter()
+                .filter(|r| r.color == RuneColor::Red)
+                .count(),
+            10
+        );
+        assert_eq!(
+            data.bag
+                .iter()
+                .filter(|r| r.color == RuneColor::Blue)
+                .count(),
+            10
+        );
     }
 
     #[test]
     fn automatic_rune_equipping_caps_each_color_at_ten() {
         let mut data = RuneData::default();
         for level in [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 2, 0] {
-            data.bag.push(Rune { color: RuneColor::Red, level, definition_id: "crit" });
+            data.bag.push(Rune {
+                color: RuneColor::Red,
+                level,
+                definition_id: "crit",
+            });
         }
-        data.bag.push(Rune { color: RuneColor::Blue, level: 2, definition_id: "protect" });
+        data.bag.push(Rune {
+            color: RuneColor::Blue,
+            level: 2,
+            definition_id: "protect",
+        });
         let changed = auto_equip_best_runes(&mut data);
         assert_eq!(changed, 11);
         assert_eq!(data.equipped_red.len(), 10);
@@ -473,5 +519,4 @@ mod tests {
         assert_eq!(data.equipped_blue.len(), 1);
         assert_eq!(data.bag.len(), 2);
     }
-
 }
