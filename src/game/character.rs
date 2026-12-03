@@ -100,6 +100,10 @@ impl Character {
         }
     }
 
+    pub fn uses_melee_auto_attack(&self) -> bool {
+        self.class == ClassId::Warrior || definition(self.class).melee
+    }
+
     pub fn heal_to_full(&mut self) {
         self.hp = self.max_hp;
         self.mana = self.max_mana;
