@@ -72,7 +72,8 @@ There are also dynamically generated account/profile/rune keys and a separate gu
 - [x] Inspect the complete legacy HTML source and identify major code families.
 - [x] Record persistence keys, server routes, UI surface and networking paths.
 - [x] Create this migration map as the source-of-truth checklist.
-- [ ] Continue detailed formula/data-table extraction alongside each gameplay port.
+- [x] Extract initial character, combat, XP, enemy scaling, skill, equipment, pet, rune and reward formulas alongside their Rust ports.
+- [ ] Continue extracting remaining boss-AI, stage-event, challenge-mode and runtime interaction rules.
 
 **Gate:** no major subsystem is intentionally omitted from the migration checklist.
 
@@ -87,10 +88,29 @@ There are also dynamically generated account/profile/rune keys and a separate gu
 **Gate:** desktop scaffold compiles and tests in CI. Native Android/iOS packaging and device verification remain open; the migration is not yet mobile-build complete.
 
 ### Phase 3 — Character, progression and combat
-Port formulas and state transitions with deterministic tests before visual effects.
+- [x] Port all nine base class stat profiles and stable class keys.
+- [x] Port deterministic critical damage, enemy damage, lifesteal, mana-on-hit, boss regeneration, incoming damage, defensive reduction, dodge and revive calculations.
+- [x] Port normal/elite/boss enemy profiles, stage scaling, boss tier properties, hidden-boss modifiers and deterministic spawn positions.
+- [x] Port 400 base passive-skill definitions and 51 extra-skill tiers, including modifier application.
+- [x] Record class-specific starting ability metadata (names, mana costs and cooldowns).
+- [x] Port run XP, profile XP, level caps, stage/dungeon progression and boss/market floor rules.
+- [ ] Implement real-time player/enemy update loop, projectiles, attack targeting, animation and enemy AI.
+- [ ] Implement all active class abilities, boss casts/hazards and special class mechanics.
+
+**Gate:** deterministic domain modules and their unit tests pass; runtime combat and active abilities are not feature-complete yet.
 
 ### Phase 4 — Items, economy, stages and long-term progression
-Port inventory, equipment, gems, runes, pets, shops, drops, achievements and challenge mode.
+- [x] Port rarity multipliers, weapon/armor generation, item values, set metadata, gem definitions and socket counts.
+- [x] Port enhancement costs, +1..+10 stat/value changes and matching set-bonus detection.
+- [x] Port three-pass auto-equip scoring with a full-loadout evaluator for set/class/item synergies.
+- [x] Port the 200-slot inventory, potion consumption, gem socket/unsocket, equipment/gem/potion sale values and pet sale protection.
+- [x] Port rune definitions, chest costs, rune bonus aggregation, auto-equip and excess-rune sale.
+- [x] Port kill rewards, drop/rarity rolls, pet purchases, shop-skill catalog/purchases and 16 achievement claims.
+- [ ] Connect item generation, inventory, equipment, runes, shops, drops and achievements to live gameplay state and UI.
+- [ ] Port every remaining shop/NPC action, auto-equip-on-pickup/save behavior, challenge mode and event/market transitions.
+- [ ] Port pet/summon/ally combat AI and persistent ownership/equipment effects.
+
+**Gate:** current isolated data/rule modules pass unit tests; end-to-end economy and live gameplay integration remain open.
 
 ### Phase 5 — Native UI, rendering, assets and audio
 Replace DOM/canvas/WebAudio with native Rust UI/rendering/audio and migrated assets.
@@ -106,12 +126,12 @@ Only remove HTML/JavaScript/Capacitor after all feature checks pass and both mob
 
 ## Current status
 
-The current Rust code is only a startup/input/rendering scaffold. It is not a playable port and has not yet been compiled in this environment because a Rust toolchain is unavailable here. The old HTML and Capacitor workflow are intentionally retained as migration references.
+The Rust app still launches into a smoke-test scene, but the gameplay-domain modules listed below have been implemented and tested independently. GitHub Actions on the migration branch has passed `cargo fmt --all -- --check`, `cargo test --all-targets` (74 tests), and `cargo check --all-targets`. Android/iOS target builds and device tests have not yet been run. The old HTML and Capacitor files remain as migration references.
 
 
 ## Rust implementation checkpoint — 2026-12-03
 
-The following domain logic has now been added to the migration branch:
+The following domain logic has now been added to the migration branch and is covered by the current 74-test passing CI run:
 
 - game/character.rs: all nine base class stat profiles and class lookup keys.
 - game/combat.rs: deterministic critical damage, enemy damage application, lifesteal/mana-on-hit, boss regeneration, incoming damage reduction, dodge and revive calculations.
@@ -120,12 +140,13 @@ The following domain logic has now been added to the migration branch:
 - game/class_skills.rs: initial class ability slots, labels, mana costs and cooldown metadata (not yet the abilities' runtime actions).
 - game/progression.rs: run XP with fractional precision, profile XP, 800-level cap, 3,000-stage cap, market/boss floor checks and dungeon labels.
 - game/economy.rs: kill rewards, normal/elite/boss drop rules, rarity roll and pet ownership/purchase.
-- items/equipment.rs: rarity multipliers, generated weapon/armor stats, set metadata, gems, sockets, value formula and enhancement.
-- items/inventory.rs: 200-slot inventory, potion definitions and gem socket/unsocket transactions.
-- items/runes.rs: all 15 rune definitions, level probabilities and equipped bonus aggregation.
+- game/shop.rs: shop-skill metadata, one-time skill purchases and legacy item-purchase ordering.
+- items/equipment.rs: rarity multipliers, generated weapon/armor stats, set metadata, gems, sockets, value formula, enhancement, matching set detection and three-pass auto-equip scoring.
+- items/inventory.rs: 200-slot inventory, potion definitions/use, gem socket/unsocket, pet slots, item sale values and wallet transactions.
+- items/runes.rs: all 15 rune definitions, level probabilities, chest purchases, equipped bonus aggregation, auto-equip and excess-rune sale.
 - game/achievements.rs: 16 achievement definitions and one-time claim/reward handling.
 
-The rules above are isolated as domain code; they are not all connected to the live game loop yet. The next integration work must connect them to player/enemy runtime state, implement class ability actions and boss attack/hazard behavior, then cover market/shop transactions, item consumption/auto-equip, pet/summon AI and end-to-end progression. A green CI run only proves the current Rust sources format, compile and pass their unit tests; it does not prove parity or Android/iOS device readiness.
+The rules above are isolated as domain code; they are not all connected to the live game loop yet. The latest green CI run proves the current Rust sources format, compile for the configured desktop targets and pass 74 unit tests; it does not prove feature parity or Android/iOS device readiness. The next integration work must connect these systems to player/enemy runtime state, implement active class ability actions and boss attack/hazard behavior, then complete UI-driven market/shop transactions, auto-equip-on-pickup, pet/summon AI and end-to-end progression.
 
 ### Current gates still open
 
