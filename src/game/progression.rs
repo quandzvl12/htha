@@ -6,15 +6,44 @@ pub const MAX_PLAYER_LEVEL: u32 = 800;
 pub const MAX_PROFILE_LEVEL: u32 = 100;
 
 const DUNGEON_REGIONS: [&str; 20] = [
-    "Rừng Cấm", "Hầm Mộ", "Hang Băng", "Tháp Lửa", "Vực Sâu", "Pháo Đài",
-    "Sa Mạc Đỏ", "Đầm Lầy", "Cổng Hư Không", "Điện Thờ", "Mê Cung",
-    "Thành Phố Đổ Nát", "Núi Tàn Tích", "Đảo Sương", "Biển Đen",
-    "Thung Lũng", "Rạn Pha Lê", "Hoang Mạc", "Linh Sơn", "Chiến Trường",
+    "Rừng Cấm",
+    "Hầm Mộ",
+    "Hang Băng",
+    "Tháp Lửa",
+    "Vực Sâu",
+    "Pháo Đài",
+    "Sa Mạc Đỏ",
+    "Đầm Lầy",
+    "Cổng Hư Không",
+    "Điện Thờ",
+    "Mê Cung",
+    "Thành Phố Đổ Nát",
+    "Núi Tàn Tích",
+    "Đảo Sương",
+    "Biển Đen",
+    "Thung Lũng",
+    "Rạn Pha Lê",
+    "Hoang Mạc",
+    "Linh Sơn",
+    "Chiến Trường",
 ];
 const DUNGEON_ASPECTS: [&str; 16] = [
-    "Huyết Nguyệt", "Bóng Tối", "Tro Tàn", "Lôi Đình", "Sương Giá", "Hỏa Diệm",
-    "Hư Vô", "Phong Ấn", "Thần Thú", "Linh Hồn", "Cổ Long", "Ma Vương",
-    "Vạn Kiếp", "Hắc Nhật", "Tinh Vân", "Vĩnh Hằng",
+    "Huyết Nguyệt",
+    "Bóng Tối",
+    "Tro Tàn",
+    "Lôi Đình",
+    "Sương Giá",
+    "Hỏa Diệm",
+    "Hư Vô",
+    "Phong Ấn",
+    "Thần Thú",
+    "Linh Hồn",
+    "Cổ Long",
+    "Ma Vương",
+    "Vạn Kiếp",
+    "Hắc Nhật",
+    "Tinh Vân",
+    "Vĩnh Hằng",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -35,7 +64,11 @@ pub struct LevelProgress {
 
 impl Default for LevelProgress {
     fn default() -> Self {
-        Self { level: 1, xp: 0.0, xp_required: 80 }
+        Self {
+            level: 1,
+            xp: 0.0,
+            xp_required: 80,
+        }
     }
 }
 
@@ -43,8 +76,16 @@ impl LevelProgress {
     pub fn new(level: u32, xp: f64) -> Self {
         let level = level.clamp(1, MAX_PLAYER_LEVEL);
         let xp_required = if level <= 1 { 80 } else { 80 + level * 24 };
-        let xp = if xp.is_finite() { xp.max(0.0).min((xp_required - 1) as f64) } else { 0.0 };
-        Self { level, xp, xp_required }
+        let xp = if xp.is_finite() {
+            xp.max(0.0).min((xp_required - 1) as f64)
+        } else {
+            0.0
+        };
+        Self {
+            level,
+            xp,
+            xp_required,
+        }
     }
 
     /// The game starts at 80 XP. After leveling up to L, the next
@@ -99,7 +140,11 @@ pub struct ProfileProgress {
 
 impl Default for ProfileProgress {
     fn default() -> Self {
-        Self { level: 1, total_xp: 0, level_xp: 0 }
+        Self {
+            level: 1,
+            total_xp: 0,
+            level_xp: 0,
+        }
     }
 }
 
@@ -112,9 +157,7 @@ impl ProfileProgress {
         let old_level = self.level;
         self.total_xp = self.total_xp.saturating_add(amount);
         self.level_xp = self.level_xp.saturating_add(amount);
-        while self.level < MAX_PROFILE_LEVEL
-            && self.level_xp >= Self::next_level_xp(self.level)
-        {
+        while self.level < MAX_PROFILE_LEVEL && self.level_xp >= Self::next_level_xp(self.level) {
             self.level_xp -= Self::next_level_xp(self.level);
             self.level += 1;
         }
@@ -125,7 +168,11 @@ impl ProfileProgress {
             gained_levels: self.level - old_level,
             level: self.level,
             progress: self.level_xp,
-            next_level_xp: if self.level >= MAX_PROFILE_LEVEL { 0 } else { Self::next_level_xp(self.level) },
+            next_level_xp: if self.level >= MAX_PROFILE_LEVEL {
+                0
+            } else {
+                Self::next_level_xp(self.level)
+            },
         }
     }
 
@@ -155,13 +202,17 @@ pub struct StageProgress {
 
 impl Default for StageProgress {
     fn default() -> Self {
-        Self { stage: 1, max_hp_bonus: 0 }
+        Self {
+            stage: 1,
+            max_hp_bonus: 0,
+        }
     }
 }
 
 impl StageProgress {
     pub fn is_market_stage(stage: u32, challenge_mode: bool) -> bool {
-        !challenge_mode && stage % STAGES_PER_DUNGEON == STAGES_PER_DUNGEON - 1
+        !challenge_mode
+            && stage % STAGES_PER_DUNGEON == STAGES_PER_DUNGEON - 1
             && stage < MAX_STAGES
     }
 
@@ -176,7 +227,9 @@ impl StageProgress {
         let previous_stage = self.stage;
         self.stage += 1;
         self.max_hp_bonus = self.max_hp_bonus.saturating_add(100);
-        let direct_heal = current_hp.saturating_add(100).min(max_hp.saturating_add(100))
+        let direct_heal = current_hp
+            .saturating_add(100)
+            .min(max_hp.saturating_add(100))
             .saturating_sub(current_hp);
         Some(StageAdvance {
             previous_stage,
@@ -192,7 +245,9 @@ impl StageProgress {
     pub fn jump_stages(&mut self, count: u32) -> StageAdvance {
         let previous_stage = self.stage;
         self.stage = self.stage.saturating_add(count).min(MAX_STAGES);
-        self.max_hp_bonus = self.max_hp_bonus.saturating_add(100_u32.saturating_mul(count));
+        self.max_hp_bonus = self
+            .max_hp_bonus
+            .saturating_add(100_u32.saturating_mul(count));
         StageAdvance {
             previous_stage,
             stage: self.stage,
@@ -298,7 +353,10 @@ mod tests {
 
     #[test]
     fn stage_jumps_are_capped_but_hp_bonus_uses_requested_count() {
-        let mut stages = StageProgress { stage: 2998, max_hp_bonus: 0 };
+        let mut stages = StageProgress {
+            stage: 2998,
+            max_hp_bonus: 0,
+        };
         let jump = stages.jump_stages(20);
         assert_eq!(jump.stage, 3000);
         assert_eq!(jump.max_hp_increase, 2000);
@@ -309,7 +367,10 @@ mod tests {
 
     #[test]
     fn market_advance_applies_a_direct_one_hundred_hp_heal() {
-        let mut stages = StageProgress { stage: 9, max_hp_bonus: 0 };
+        let mut stages = StageProgress {
+            stage: 9,
+            max_hp_bonus: 0,
+        };
         let advance = stages.advance_from_market(50, 100).unwrap();
         assert_eq!(advance.stage, 10);
         assert_eq!(advance.direct_heal, 100);

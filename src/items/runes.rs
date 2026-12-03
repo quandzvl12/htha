@@ -21,21 +21,96 @@ pub struct RuneDefinition {
 }
 
 pub const RUNE_DEFINITIONS: [RuneDefinition; 15] = [
-    RuneDefinition { color: RuneColor::Red, id: "lifesteal", name: "Hút Máu", effects: [1.9, 2.6, 3.5] },
-    RuneDefinition { color: RuneColor::Red, id: "sword", name: "Kiếm", effects: [0.15, 0.19, 0.90] },
-    RuneDefinition { color: RuneColor::Red, id: "bow", name: "Cung Tên", effects: [0.15, 0.19, 0.50] },
-    RuneDefinition { color: RuneColor::Red, id: "crit", name: "Chí Mạng", effects: [2.2, 2.8, 3.5] },
-    RuneDefinition { color: RuneColor::Red, id: "knockback", name: "Đẩy Lùi", effects: [0.08, 0.12, 0.30] },
-    RuneDefinition { color: RuneColor::Red, id: "firesword", name: "Kiếm Lửa", effects: [2.5, 3.1, 4.2] },
-    RuneDefinition { color: RuneColor::Blue, id: "protect", name: "Bảo Vệ", effects: [1.5, 2.5, 3.5] },
-    RuneDefinition { color: RuneColor::Blue, id: "heal", name: "Hồi Máu", effects: [0.15, 0.2, 0.25] },
-    RuneDefinition { color: RuneColor::Blue, id: "strong", name: "Mạnh Mẽ", effects: [0.3, 0.5, 0.7] },
-    RuneDefinition { color: RuneColor::Blue, id: "grow", name: "Tăng Trưởng", effects: [0.06, 0.1, 0.14] },
-    RuneDefinition { color: RuneColor::Blue, id: "develop", name: "Phát Triển", effects: [0.48, 0.8, 2.12] },
-    RuneDefinition { color: RuneColor::Gold, id: "shura", name: "Shura", effects: [4.0, 5.5, 7.0] },
-    RuneDefinition { color: RuneColor::Gold, id: "blessing", name: "Blessing", effects: [4.0, 5.5, 7.0] },
-    RuneDefinition { color: RuneColor::Gold, id: "reborn", name: "Reborn", effects: [2.5, 3.5, 4.5] },
-    RuneDefinition { color: RuneColor::Gold, id: "lucky", name: "Lucky", effects: [4.0, 5.5, 7.0] },
+    RuneDefinition {
+        color: RuneColor::Red,
+        id: "lifesteal",
+        name: "Hút Máu",
+        effects: [1.9, 2.6, 3.5],
+    },
+    RuneDefinition {
+        color: RuneColor::Red,
+        id: "sword",
+        name: "Kiếm",
+        effects: [0.15, 0.19, 0.90],
+    },
+    RuneDefinition {
+        color: RuneColor::Red,
+        id: "bow",
+        name: "Cung Tên",
+        effects: [0.15, 0.19, 0.50],
+    },
+    RuneDefinition {
+        color: RuneColor::Red,
+        id: "crit",
+        name: "Chí Mạng",
+        effects: [2.2, 2.8, 3.5],
+    },
+    RuneDefinition {
+        color: RuneColor::Red,
+        id: "knockback",
+        name: "Đẩy Lùi",
+        effects: [0.08, 0.12, 0.30],
+    },
+    RuneDefinition {
+        color: RuneColor::Red,
+        id: "firesword",
+        name: "Kiếm Lửa",
+        effects: [2.5, 3.1, 4.2],
+    },
+    RuneDefinition {
+        color: RuneColor::Blue,
+        id: "protect",
+        name: "Bảo Vệ",
+        effects: [1.5, 2.5, 3.5],
+    },
+    RuneDefinition {
+        color: RuneColor::Blue,
+        id: "heal",
+        name: "Hồi Máu",
+        effects: [0.15, 0.2, 0.25],
+    },
+    RuneDefinition {
+        color: RuneColor::Blue,
+        id: "strong",
+        name: "Mạnh Mẽ",
+        effects: [0.3, 0.5, 0.7],
+    },
+    RuneDefinition {
+        color: RuneColor::Blue,
+        id: "grow",
+        name: "Tăng Trưởng",
+        effects: [0.06, 0.1, 0.14],
+    },
+    RuneDefinition {
+        color: RuneColor::Blue,
+        id: "develop",
+        name: "Phát Triển",
+        effects: [0.48, 0.8, 2.12],
+    },
+    RuneDefinition {
+        color: RuneColor::Gold,
+        id: "shura",
+        name: "Shura",
+        effects: [4.0, 5.5, 7.0],
+    },
+    RuneDefinition {
+        color: RuneColor::Gold,
+        id: "blessing",
+        name: "Blessing",
+        effects: [4.0, 5.5, 7.0],
+    },
+    RuneDefinition {
+        color: RuneColor::Gold,
+        id: "reborn",
+        name: "Reborn",
+        effects: [2.5, 3.5, 4.5],
+    },
+    RuneDefinition {
+        color: RuneColor::Gold,
+        id: "lucky",
+        name: "Lucky",
+        effects: [4.0, 5.5, 7.0],
+    },
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -89,7 +164,8 @@ impl RuneData {
         self.bag.retain(|rune| rune.level <= 2);
         for color in RuneColor::ALL {
             self.equipped_mut(color).retain(|rune| {
-                rune.as_ref().is_none_or(|entry| entry.color == color && entry.level <= 2)
+                rune.as_ref()
+                    .is_none_or(|entry| entry.color == color && entry.level <= 2)
             });
         }
         self
@@ -97,7 +173,13 @@ impl RuneData {
 }
 
 pub fn rune_level_from_roll(roll: f64) -> u8 {
-    if roll < 0.85 { 0 } else if roll < 0.95 { 1 } else { 2 }
+    if roll < 0.85 {
+        0
+    } else if roll < 0.95 {
+        1
+    } else {
+        2
+    }
 }
 
 pub fn rune_color_from_index(index: usize) -> RuneColor {
@@ -112,11 +194,7 @@ pub fn rune_definition(color: RuneColor, index: usize) -> &'static RuneDefinitio
     entries[index % entries.len()]
 }
 
-pub fn generate_rune(
-    color_index: usize,
-    level_roll: f64,
-    definition_index: usize,
-) -> Rune {
+pub fn generate_rune(color_index: usize, level_roll: f64, definition_index: usize) -> Rune {
     let color = rune_color_from_index(color_index);
     let definition = rune_definition(color, definition_index);
     Rune {
@@ -134,9 +212,10 @@ pub fn rune_bonuses(data: &RuneData) -> BTreeMap<&'static str, f64> {
             if rune.color != color || rune.level > 2 {
                 continue;
             }
-            if let Some(definition) = RUNE_DEFINITIONS.iter().find(|entry| {
-                entry.color == color && entry.id == rune.definition_id
-            }) {
+            if let Some(definition) = RUNE_DEFINITIONS
+                .iter()
+                .find(|entry| entry.color == color && entry.id == rune.definition_id)
+            {
                 *bonuses.entry(definition.id).or_insert(0.0) +=
                     definition.effects[rune.level as usize];
             }
@@ -168,12 +247,22 @@ mod tests {
     fn equipped_effects_stack_by_definition_id() {
         let mut data = RuneData::default();
         data.equipped_red = vec![
-            Some(Rune { color: RuneColor::Red, level: 0, definition_id: "crit" }),
-            Some(Rune { color: RuneColor::Red, level: 2, definition_id: "crit" }),
+            Some(Rune {
+                color: RuneColor::Red,
+                level: 0,
+                definition_id: "crit",
+            }),
+            Some(Rune {
+                color: RuneColor::Red,
+                level: 2,
+                definition_id: "crit",
+            }),
         ];
-        data.equipped_blue = vec![
-            Some(Rune { color: RuneColor::Blue, level: 1, definition_id: "protect" }),
-        ];
+        data.equipped_blue = vec![Some(Rune {
+            color: RuneColor::Blue,
+            level: 1,
+            definition_id: "protect",
+        })];
         let bonuses = rune_bonuses(&data);
         assert_eq!(bonuses["crit"], 5.7);
         assert_eq!(bonuses["protect"], 2.5);
@@ -183,8 +272,16 @@ mod tests {
     fn wrong_color_or_invalid_level_does_not_grant_a_bonus() {
         let mut data = RuneData::default();
         data.equipped_red = vec![
-            Some(Rune { color: RuneColor::Blue, level: 1, definition_id: "protect" }),
-            Some(Rune { color: RuneColor::Red, level: 9, definition_id: "crit" }),
+            Some(Rune {
+                color: RuneColor::Blue,
+                level: 1,
+                definition_id: "protect",
+            }),
+            Some(Rune {
+                color: RuneColor::Red,
+                level: 9,
+                definition_id: "crit",
+            }),
         ];
         assert!(rune_bonuses(&data).is_empty());
     }

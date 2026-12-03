@@ -100,11 +100,16 @@ pub fn calculate_damage(
         0.0
     };
     if chance > 0.0 && critical_roll < chance {
-        (amount * (2.0 + if crit_damage_bonus.is_finite() {
-            crit_damage_bonus.max(0.0)
-        } else {
-            0.0
-        }), true)
+        (
+            amount
+                * (2.0
+                    + if crit_damage_bonus.is_finite() {
+                        crit_damage_bonus.max(0.0)
+                    } else {
+                        0.0
+                    }),
+            true,
+        )
     } else {
         (amount, false)
     }
@@ -258,17 +263,15 @@ pub fn hurt_player(
     if fx_damage_reduction > 0.0 {
         damage *= 1.0 - fx_damage_reduction;
     }
-    if player.modifiers.dodge_chance > 0.0
-        && roll_mod_dodge < player.modifiers.dodge_chance
-    {
+    if player.modifiers.dodge_chance > 0.0 && roll_mod_dodge < player.modifiers.dodge_chance {
         return DamageTaken::Dodged;
     }
 
     if player.vulnerable {
         damage *= 1.25;
     }
-    let total_reduction = (player.modifiers.damage_taken_reduction
-        + player.equip_damage_reduction).min(0.75);
+    let total_reduction =
+        (player.modifiers.damage_taken_reduction + player.equip_damage_reduction).min(0.75);
     damage *= 1.0 - total_reduction;
     player.hp -= damage;
 
@@ -280,7 +283,10 @@ pub fn hurt_player(
             player.modifiers.revive_hp_fraction
         };
         player.hp = (player.max_hp * fraction).round().max(1.0);
-        return DamageTaken::Revived { damage, hp_after: player.hp };
+        return DamageTaken::Revived {
+            damage,
+            hp_after: player.hp,
+        };
     }
     if player.hp <= 0.0 {
         player.hp = 0.0;
@@ -345,7 +351,13 @@ mod tests {
         player.equip_damage_reduction = 0.4;
         player.modifiers.revive_charges = 1;
         let result = hurt_player(&mut player, 100.0, 0.0, 0.0, 0.9, 0.9, 0.9);
-        assert_eq!(result, DamageTaken::Revived { damage: 25.0, hp_after: 10.0 });
+        assert_eq!(
+            result,
+            DamageTaken::Revived {
+                damage: 25.0,
+                hp_after: 10.0
+            }
+        );
         assert_eq!(player.modifiers.revive_charges, 0);
     }
 

@@ -14,20 +14,49 @@ pub struct Rarity {
 }
 
 pub const RARITIES: [Rarity; 5] = [
-    Rarity { name: "Thường", multiplier: 1.0 },
-    Rarity { name: "Hiếm", multiplier: 2.4 },
-    Rarity { name: "Sử Thi", multiplier: 5.0 },
-    Rarity { name: "Huyền Thoại", multiplier: 10.0 },
-    Rarity { name: "Thần Thoại", multiplier: 20.0 },
+    Rarity {
+        name: "Thường",
+        multiplier: 1.0,
+    },
+    Rarity {
+        name: "Hiếm",
+        multiplier: 2.4,
+    },
+    Rarity {
+        name: "Sử Thi",
+        multiplier: 5.0,
+    },
+    Rarity {
+        name: "Huyền Thoại",
+        multiplier: 10.0,
+    },
+    Rarity {
+        name: "Thần Thoại",
+        multiplier: 20.0,
+    },
 ];
 
 pub const WEAPON_NAMES: [&str; 10] = [
-    "Kiếm", "Đại Đao", "Thương", "Rìu Chiến", "Cung Thần",
-    "Trượng Phép", "Chủy Thủ", "Búa Sấm Sét", "Song Kiếm", "Giáo Thánh",
+    "Kiếm",
+    "Đại Đao",
+    "Thương",
+    "Rìu Chiến",
+    "Cung Thần",
+    "Trượng Phép",
+    "Chủy Thủ",
+    "Búa Sấm Sét",
+    "Song Kiếm",
+    "Giáo Thánh",
 ];
 pub const ARMOR_NAMES: [&str; 8] = [
-    "Giáp Da", "Giáp Sắt", "Giáp Thép", "Giáp Rồng",
-    "Giáp Thiên Thần", "Giáp Bóng Tối", "Giáp Pha Lê", "Giáp Hắc Ám",
+    "Giáp Da",
+    "Giáp Sắt",
+    "Giáp Thép",
+    "Giáp Rồng",
+    "Giáp Thiên Thần",
+    "Giáp Bóng Tối",
+    "Giáp Pha Lê",
+    "Giáp Hắc Ám",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -40,11 +69,41 @@ pub struct SetDefinition {
 }
 
 pub const SET_DEFINITIONS: [SetDefinition; 5] = [
-    SetDefinition { key: "hacLong", name: "Hắc Long", damage_bonus: 0.12, hp_bonus: 0.0, move_speed_bonus: 0.0 },
-    SetDefinition { key: "thienThan", name: "Thiên Thần", damage_bonus: 0.0, hp_bonus: 0.15, move_speed_bonus: 0.0 },
-    SetDefinition { key: "bongDem", name: "Bóng Đêm", damage_bonus: 0.0, hp_bonus: 0.0, move_speed_bonus: 0.12 },
-    SetDefinition { key: "luaViem", name: "Lửa Viêm", damage_bonus: 0.08, hp_bonus: 0.0, move_speed_bonus: 0.06 },
-    SetDefinition { key: "bangGia", name: "Băng Giá", damage_bonus: 0.06, hp_bonus: 0.08, move_speed_bonus: 0.0 },
+    SetDefinition {
+        key: "hacLong",
+        name: "Hắc Long",
+        damage_bonus: 0.12,
+        hp_bonus: 0.0,
+        move_speed_bonus: 0.0,
+    },
+    SetDefinition {
+        key: "thienThan",
+        name: "Thiên Thần",
+        damage_bonus: 0.0,
+        hp_bonus: 0.15,
+        move_speed_bonus: 0.0,
+    },
+    SetDefinition {
+        key: "bongDem",
+        name: "Bóng Đêm",
+        damage_bonus: 0.0,
+        hp_bonus: 0.0,
+        move_speed_bonus: 0.12,
+    },
+    SetDefinition {
+        key: "luaViem",
+        name: "Lửa Viêm",
+        damage_bonus: 0.08,
+        hp_bonus: 0.0,
+        move_speed_bonus: 0.06,
+    },
+    SetDefinition {
+        key: "bangGia",
+        name: "Băng Giá",
+        damage_bonus: 0.06,
+        hp_bonus: 0.08,
+        move_speed_bonus: 0.0,
+    },
 ];
 
 pub fn set_definition(key: &str) -> Option<&'static SetDefinition> {
@@ -77,9 +136,27 @@ pub struct GemDefinition {
 }
 
 pub const GEM_DEFINITIONS: [GemDefinition; 3] = [
-    GemDefinition { kind: GemKind::Ruby, key: "ruby", name: "Hồng Ngọc", stat: "dmg", base_bonus: 5.0 },
-    GemDefinition { kind: GemKind::Sapphire, key: "sapphire", name: "Lam Ngọc", stat: "hp", base_bonus: 22.0 },
-    GemDefinition { kind: GemKind::Topaz, key: "topaz", name: "Hoàng Ngọc", stat: "speed", base_bonus: 7.0 },
+    GemDefinition {
+        kind: GemKind::Ruby,
+        key: "ruby",
+        name: "Hồng Ngọc",
+        stat: "dmg",
+        base_bonus: 5.0,
+    },
+    GemDefinition {
+        kind: GemKind::Sapphire,
+        key: "sapphire",
+        name: "Lam Ngọc",
+        stat: "hp",
+        base_bonus: 22.0,
+    },
+    GemDefinition {
+        kind: GemKind::Topaz,
+        key: "topaz",
+        name: "Hoàng Ngọc",
+        stat: "speed",
+        base_bonus: 7.0,
+    },
 ];
 
 #[derive(Clone, Debug, PartialEq)]
@@ -143,7 +220,11 @@ pub struct GenerationRolls {
 }
 
 fn variation(roll: f64) -> f64 {
-    if roll.is_finite() { roll.clamp(0.0, 1.0) } else { 0.0 }
+    if roll.is_finite() {
+        roll.clamp(0.0, 1.0)
+    } else {
+        0.0
+    }
 }
 
 fn item_value(tier: u8, current_stage: u32) -> u64 {
@@ -153,22 +234,23 @@ fn item_value(tier: u8, current_stage: u32) -> u64 {
 }
 
 pub fn gear_damage_reference(class_damage: f64, modifier_damage: f64) -> f64 {
-    let class_damage = if class_damage == 0.0 { 1.0 } else { class_damage };
-    let modifier_damage = if modifier_damage == 0.0 { 1.0 } else { modifier_damage };
+    let class_damage = if class_damage == 0.0 {
+        1.0
+    } else {
+        class_damage
+    };
+    let modifier_damage = if modifier_damage == 0.0 {
+        1.0
+    } else {
+        modifier_damage
+    };
     (class_damage * modifier_damage).max(1.0)
 }
 
-pub fn gear_hp_reference(
-    class_hp: f64,
-    stage: u32,
-    hp_bonus: f64,
-    hp_percent: f64,
-) -> f64 {
+pub fn gear_hp_reference(class_hp: f64, stage: u32, hp_bonus: f64, hp_percent: f64) -> f64 {
     let class_hp = if class_hp == 0.0 { 1.0 } else { class_hp };
     let hp_percent = if hp_percent == 0.0 { 0.0 } else { hp_percent };
-    (((class_hp + stage.saturating_sub(1) as f64 * 100.0 + hp_bonus)
-        * (1.0 + hp_percent))
-        .round())
+    (((class_hp + stage.saturating_sub(1) as f64 * 100.0 + hp_bonus) * (1.0 + hp_percent)).round())
         .max(1.0)
 }
 
@@ -227,7 +309,8 @@ pub fn generate_armor(
     let rarity = RARITIES[tier as usize];
     let base = 20.0 + (item_stage.max(1) as f64 * 2.2).floor();
     let hp = (base * rarity.multiplier * (1.0 + variation(rolls.stat_variation) * 0.3)).round();
-    let damage_reduction = (0.02 * tier as f64 + variation(rolls.damage_reduction_variation) * 0.02).min(0.5);
+    let damage_reduction =
+        (0.02 * tier as f64 + variation(rolls.damage_reduction_variation) * 0.02).min(0.5);
     let set = roll_set(tier, rolls.set_chance, rolls.set_index);
     let name = format!(
         "{}{} {}",
@@ -292,7 +375,8 @@ pub fn enhance(item: &mut Equipment, coins: &mut u64) -> Result<u8, EnhanceError
         EquipmentKind::Armor => {
             item.hp = (item.base_hp * multiplier).round();
             item.hp_percent = item.base_hp_percent * multiplier;
-            item.damage_reduction = (item.base_damage_reduction + 0.012 * item.enhance as f64).min(0.65);
+            item.damage_reduction =
+                (item.base_damage_reduction + 0.012 * item.enhance as f64).min(0.65);
         }
     }
     item.value = (item.base_value as f64 * (1.0 + 0.15 * item.enhance as f64)).round() as u64;
@@ -305,21 +389,40 @@ pub fn active_set_bonus<'a>(
 ) -> Option<&'static SetDefinition> {
     let weapon_key = weapon?.set_key?;
     let armor_key = armor?.set_key?;
-    if weapon_key == armor_key { set_definition(weapon_key) } else { None }
+    if weapon_key == armor_key {
+        set_definition(weapon_key)
+    } else {
+        None
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn rolls(stat_variation: f64, set_chance: f64, damage_reduction_variation: f64, set_index: usize, name_index: usize) -> GenerationRolls {
-        GenerationRolls { stat_variation, set_chance, damage_reduction_variation, set_index, name_index }
+    fn rolls(
+        stat_variation: f64,
+        set_chance: f64,
+        damage_reduction_variation: f64,
+        set_index: usize,
+        name_index: usize,
+    ) -> GenerationRolls {
+        GenerationRolls {
+            stat_variation,
+            set_chance,
+            damage_reduction_variation,
+            set_index,
+            name_index,
+        }
     }
 
     #[test]
     fn rarity_multipliers_and_socket_counts_match_source() {
         assert_eq!(RARITIES.map(|r| r.multiplier), [1.0, 2.4, 5.0, 10.0, 20.0]);
-        assert_eq!((0..=4).map(socket_count).collect::<Vec<_>>(), vec![0, 1, 2, 3, 4]);
+        assert_eq!(
+            (0..=4).map(socket_count).collect::<Vec<_>>(),
+            vec![0, 1, 2, 3, 4]
+        );
     }
 
     #[test]
@@ -355,7 +458,10 @@ mod tests {
         let mut armor = generate_armor(0, 1, 1, 100.0, rolls(0.0, 0.9, 0.0, 0, 0));
         let before = armor.clone();
         let mut coins = 0;
-        assert_eq!(enhance(&mut armor, &mut coins), Err(EnhanceError::NotEnoughGold));
+        assert_eq!(
+            enhance(&mut armor, &mut coins),
+            Err(EnhanceError::NotEnoughGold)
+        );
         assert_eq!(armor, before);
         assert_eq!(coins, 0);
     }

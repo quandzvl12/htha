@@ -24,13 +24,39 @@ pub struct PotionDefinition {
 }
 
 pub const POTION_DEFINITIONS: [PotionDefinition; 3] = [
-    PotionDefinition { kind: PotionKind::Health, name: "Bình Máu Lớn", value: 150, heal_fraction: 0.5, mana_fraction: 0.0, revive_charges: 0, price: 400 },
-    PotionDefinition { kind: PotionKind::Mana, name: "Bình Mana Lớn", value: 120, heal_fraction: 0.0, mana_fraction: 1.0, revive_charges: 0, price: 350 },
-    PotionDefinition { kind: PotionKind::Revive, name: "Đá Hồi Sinh", value: 2500, heal_fraction: 0.0, mana_fraction: 0.0, revive_charges: 1, price: 4500 },
+    PotionDefinition {
+        kind: PotionKind::Health,
+        name: "Bình Máu Lớn",
+        value: 150,
+        heal_fraction: 0.5,
+        mana_fraction: 0.0,
+        revive_charges: 0,
+        price: 400,
+    },
+    PotionDefinition {
+        kind: PotionKind::Mana,
+        name: "Bình Mana Lớn",
+        value: 120,
+        heal_fraction: 0.0,
+        mana_fraction: 1.0,
+        revive_charges: 0,
+        price: 350,
+    },
+    PotionDefinition {
+        kind: PotionKind::Revive,
+        name: "Đá Hồi Sinh",
+        value: 2500,
+        heal_fraction: 0.0,
+        mana_fraction: 0.0,
+        revive_charges: 1,
+        price: 4500,
+    },
 ];
 
 pub fn potion_definition(kind: PotionKind) -> &'static PotionDefinition {
-    POTION_DEFINITIONS.iter().find(|definition| definition.kind == kind)
+    POTION_DEFINITIONS
+        .iter()
+        .find(|definition| definition.kind == kind)
         .expect("every potion kind has a definition")
 }
 
@@ -58,7 +84,9 @@ pub struct Inventory {
 
 impl Default for Inventory {
     fn default() -> Self {
-        Self { slots: (0..INVENTORY_CAPACITY).map(|_| None).collect() }
+        Self {
+            slots: (0..INVENTORY_CAPACITY).map(|_| None).collect(),
+        }
     }
 }
 
@@ -87,21 +115,24 @@ impl Inventory {
     }
 
     pub fn get(&self, index: usize) -> Result<&Item, InventoryError> {
-        self.slots.get(index)
+        self.slots
+            .get(index)
             .ok_or(InventoryError::InvalidSlot)?
             .as_ref()
             .ok_or(InventoryError::EmptySlot)
     }
 
     pub fn get_mut(&mut self, index: usize) -> Result<&mut Item, InventoryError> {
-        self.slots.get_mut(index)
+        self.slots
+            .get_mut(index)
             .ok_or(InventoryError::InvalidSlot)?
             .as_mut()
             .ok_or(InventoryError::EmptySlot)
     }
 
     pub fn remove(&mut self, index: usize) -> Result<Item, InventoryError> {
-        self.slots.get_mut(index)
+        self.slots
+            .get_mut(index)
             .ok_or(InventoryError::InvalidSlot)?
             .take()
             .ok_or(InventoryError::EmptySlot)
@@ -124,7 +155,8 @@ pub fn socket_gem(
     gem_slot: usize,
     equipment: &mut Equipment,
 ) -> Result<(), InventoryError> {
-    if equipment.socket_capacity == 0 || equipment.gems.len() >= equipment.socket_capacity as usize {
+    if equipment.socket_capacity == 0 || equipment.gems.len() >= equipment.socket_capacity as usize
+    {
         return Err(InventoryError::NoSocketCapacity);
     }
     let gem = match inventory.get(gem_slot)? {
@@ -145,14 +177,18 @@ pub fn unsocket_gem(
     if gem_index >= equipment.gems.len() {
         return Err(InventoryError::InvalidSlot);
     }
-    let slot = inventory.find_empty().ok_or(InventoryError::NoEmptySlotForGem)?;
+    let slot = inventory
+        .find_empty()
+        .ok_or(InventoryError::NoEmptySlotForGem)?;
     let gem = equipment.gems.remove(gem_index);
     inventory.add(Item::Gem(gem))?;
     Ok(slot)
 }
 
 pub fn gem_bonus_sum(equipment: &[Option<&Equipment>; 2], stat: &str) -> f64 {
-    equipment.iter().filter_map(|item| *item)
+    equipment
+        .iter()
+        .filter_map(|item| *item)
         .flat_map(|item| item.gems.iter())
         .filter(|gem| {
             super::equipment::GEM_DEFINITIONS
@@ -167,14 +203,21 @@ pub fn gem_bonus_sum(equipment: &[Option<&Equipment>; 2], stat: &str) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::items::equipment::{
-        generate_gem, generate_weapon, GenerationRolls,
-    };
+    use crate::items::equipment::{generate_gem, generate_weapon, GenerationRolls};
 
     fn sample_weapon() -> Equipment {
         generate_weapon(
-            2, 10, 10, 20.0,
-            GenerationRolls { stat_variation: 0.0, set_chance: 0.9, damage_reduction_variation: 0.0, set_index: 0, name_index: 0 },
+            2,
+            10,
+            10,
+            20.0,
+            GenerationRolls {
+                stat_variation: 0.0,
+                set_chance: 0.9,
+                damage_reduction_variation: 0.0,
+                set_index: 0,
+                name_index: 0,
+            },
         )
     }
 
@@ -218,7 +261,10 @@ mod tests {
         inventory.add(Item::Potion(PotionKind::Health)).unwrap();
         let mut weapon = sample_weapon();
         let before = weapon.clone();
-        assert_eq!(socket_gem(&mut inventory, 0, &mut weapon), Err(InventoryError::NotGem));
+        assert_eq!(
+            socket_gem(&mut inventory, 0, &mut weapon),
+            Err(InventoryError::NotGem)
+        );
         assert_eq!(weapon, before);
         assert_eq!(inventory.len(), 1);
     }

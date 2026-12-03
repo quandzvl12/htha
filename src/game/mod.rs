@@ -2,12 +2,12 @@ mod state;
 
 pub mod achievements;
 pub mod character;
+pub mod class_skills;
 pub mod combat;
 pub mod economy;
 pub mod enemy;
 pub mod progression;
 pub mod skills;
-pub mod class_skills;
 
 use macroquad::prelude::*;
 

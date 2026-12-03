@@ -65,7 +65,10 @@ pub fn roll_loot(stage: u32, is_boss: bool, is_elite: bool, roll: f64) -> LootRo
             minimum_rarity: (stage / 250).min(3) as u8,
         }
     } else {
-        LootRoll { kind: LootKind::None, minimum_rarity: 0 }
+        LootRoll {
+            kind: LootKind::None,
+            minimum_rarity: 0,
+        }
     }
 }
 
@@ -95,11 +98,46 @@ pub struct PetDefinition {
 }
 
 pub const PET_DEFINITIONS: [PetDefinition; 5] = [
-    PetDefinition { key: "spark", name: "Linh Hồn Tinh Tú", price: 6_000, damage_bonus: 0.06, hp_bonus: 0.0, move_speed_bonus: 0.0 },
-    PetDefinition { key: "fox", name: "Hồ Ly Tinh", price: 9_000, damage_bonus: 0.0, hp_bonus: 0.0, move_speed_bonus: 0.10 },
-    PetDefinition { key: "dragon", name: "Rồng Con", price: 16_000, damage_bonus: 0.10, hp_bonus: 0.05, move_speed_bonus: 0.0 },
-    PetDefinition { key: "phoenix", name: "Phượng Hoàng Lửa", price: 24_000, damage_bonus: 0.0, hp_bonus: 0.15, move_speed_bonus: 0.0 },
-    PetDefinition { key: "wisp", name: "Hồn Ma Cổ Đại", price: 40_000, damage_bonus: 0.08, hp_bonus: 0.0, move_speed_bonus: 0.05 },
+    PetDefinition {
+        key: "spark",
+        name: "Linh Hồn Tinh Tú",
+        price: 6_000,
+        damage_bonus: 0.06,
+        hp_bonus: 0.0,
+        move_speed_bonus: 0.0,
+    },
+    PetDefinition {
+        key: "fox",
+        name: "Hồ Ly Tinh",
+        price: 9_000,
+        damage_bonus: 0.0,
+        hp_bonus: 0.0,
+        move_speed_bonus: 0.10,
+    },
+    PetDefinition {
+        key: "dragon",
+        name: "Rồng Con",
+        price: 16_000,
+        damage_bonus: 0.10,
+        hp_bonus: 0.05,
+        move_speed_bonus: 0.0,
+    },
+    PetDefinition {
+        key: "phoenix",
+        name: "Phượng Hoàng Lửa",
+        price: 24_000,
+        damage_bonus: 0.0,
+        hp_bonus: 0.15,
+        move_speed_bonus: 0.0,
+    },
+    PetDefinition {
+        key: "wisp",
+        name: "Hồn Ma Cổ Đại",
+        price: 40_000,
+        damage_bonus: 0.08,
+        hp_bonus: 0.0,
+        move_speed_bonus: 0.05,
+    },
 ];
 
 pub fn pet_definition(key: &str) -> Option<&'static PetDefinition> {
@@ -149,7 +187,15 @@ mod tests {
     #[test]
     fn kill_rewards_match_normal_and_boss_source_values() {
         let normal = KillReward::for_enemy(1, false, 1.0);
-        assert_eq!(normal, KillReward { gold: 30, gems: 1, xp: 18, ground_drop_value: 6 });
+        assert_eq!(
+            normal,
+            KillReward {
+                gold: 30,
+                gems: 1,
+                xp: 18,
+                ground_drop_value: 6
+            }
+        );
         let boss = KillReward::for_enemy(200, true, 1.0);
         assert_eq!(boss.gold, 60);
         assert_eq!(boss.gems, 10);

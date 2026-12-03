@@ -5,20 +5,52 @@ pub const TOTAL_SKILL_COUNT: usize = BASE_SKILL_COUNT + EXTRA_SKILL_COUNT;
 pub const SKILL_SCALE: f64 = 0.6;
 
 const PREFIXES: [&str; 20] = [
-    "Mũi Tên", "Lưỡi Kiếm", "Quả Cầu", "Linh Hồn", "Khiên",
-    "Bước Chân", "Tia Chớp", "Vòng Sáng", "Lửa Thiêng", "Băng Giá",
-    "Độc Tố", "Sức Mạnh", "Tinh Nhãn", "Cuồng Nộ", "Phước Lành",
-    "Sấm Sét", "Bóng Đêm", "Cánh Gió", "Hạt Sao", "Vương Miện",
+    "Mũi Tên",
+    "Lưỡi Kiếm",
+    "Quả Cầu",
+    "Linh Hồn",
+    "Khiên",
+    "Bước Chân",
+    "Tia Chớp",
+    "Vòng Sáng",
+    "Lửa Thiêng",
+    "Băng Giá",
+    "Độc Tố",
+    "Sức Mạnh",
+    "Tinh Nhãn",
+    "Cuồng Nộ",
+    "Phước Lành",
+    "Sấm Sét",
+    "Bóng Đêm",
+    "Cánh Gió",
+    "Hạt Sao",
+    "Vương Miện",
 ];
 const SUFFIXES: [&str; 20] = [
-    "Bùng Nổ", "Bội Phần", "Liên Hoàn", "Xuyên Phá", "Hút Máu",
-    "Tăng Tốc", "Nảy Nảy", "Chí Mạng", "Hộ Thể", "Vĩnh Cửu",
-    "Thiêu Đốt", "Đóng Băng", "Lôi Kích", "Phản Đòn", "Thợ Săn",
-    "Thiên Phạt", "Bất Khuất", "Tinh Anh", "Hoàng Kim", "Tối Thượng",
+    "Bùng Nổ",
+    "Bội Phần",
+    "Liên Hoàn",
+    "Xuyên Phá",
+    "Hút Máu",
+    "Tăng Tốc",
+    "Nảy Nảy",
+    "Chí Mạng",
+    "Hộ Thể",
+    "Vĩnh Cửu",
+    "Thiêu Đốt",
+    "Đóng Băng",
+    "Lôi Kích",
+    "Phản Đòn",
+    "Thợ Săn",
+    "Thiên Phạt",
+    "Bất Khuất",
+    "Tinh Anh",
+    "Hoàng Kim",
+    "Tối Thượng",
 ];
 const ICONS: [&str; 20] = [
-    "🏹", "⚔️", "🔮", "👻", "🛡️", "👟", "⚡", "🌟", "🔥", "❄️",
-    "☠️", "💪", "👁️", "😤", "🍀", "🌩️", "🌑", "🌪️", "🌠", "👑",
+    "🏹", "⚔️", "🔮", "👻", "🛡️", "👟", "⚡", "🌟", "🔥", "❄️", "☠️", "💪", "👁️", "😤", "🍀", "🌩️",
+    "🌑", "🌪️", "🌠", "👑",
 ];
 const ROMAN: [&str; 3] = ["I", "II", "III"];
 const TIER_LEVELS: [u32; 3] = [1, 12, 28];
@@ -32,23 +64,108 @@ pub struct ExtraSkillType {
 }
 
 pub const EXTRA_TYPES: [ExtraSkillType; 17] = [
-    ExtraSkillType { key: "cdr", icon: "⏳", name: "Giảm Hồi Chiêu", values: [5.0, 10.0, 15.0] },
-    ExtraSkillType { key: "asp", icon: "🎯", name: "Tăng Tốc Bắn", values: [8.0, 14.0, 20.0] },
-    ExtraSkillType { key: "mc", icon: "💧", name: "Tiết Kiệm Mana", values: [8.0, 15.0, 25.0] },
-    ExtraSkillType { key: "mov", icon: "💨", name: "Bước Chạy Như Gió", values: [5.0, 10.0, 15.0] },
-    ExtraSkillType { key: "reg", icon: "💚", name: "Hồi Phục Liên Tục", values: [0.5, 1.0, 1.5] },
-    ExtraSkillType { key: "hp", icon: "❤️", name: "Thể Phách Cường Tráng", values: [8.0, 15.0, 25.0] },
-    ExtraSkillType { key: "rng", icon: "🦅", name: "Mắt Đại Bàng", values: [8.0, 15.0, 25.0] },
-    ExtraSkillType { key: "mh", icon: "🔷", name: "Hấp Thụ Mana", values: [0.3, 0.6, 1.0] },
-    ExtraSkillType { key: "boss", icon: "🐉", name: "Sát Thủ Diệt Boss", values: [10.0, 20.0, 35.0] },
-    ExtraSkillType { key: "cdm", icon: "💢", name: "Chí Mạng Tàn Khốc", values: [20.0, 40.0, 70.0] },
-    ExtraSkillType { key: "kh", icon: "🍖", name: "Hồi Máu Khi Diệt Quái", values: [1.0, 2.0, 3.0] },
-    ExtraSkillType { key: "dg", icon: "🌫️", name: "Né Tránh", values: [4.0, 8.0, 12.0] },
-    ExtraSkillType { key: "bm", icon: "💣", name: "Nổ Khi Diệt Quái", values: [15.0, 30.0, 50.0] },
-    ExtraSkillType { key: "rv", icon: "👼", name: "Hồi Sinh", values: [30.0, 50.0, 70.0] },
-    ExtraSkillType { key: "mg", icon: "🧲", name: "Nam Châm Đa Năng", values: [80.0, 160.0, 300.0] },
-    ExtraSkillType { key: "all", icon: "✨", name: "Cường Hóa Toàn Diện", values: [6.0, 12.0, 18.0] },
-    ExtraSkillType { key: "mp", icon: "🔮", name: "Bể Mana Sâu", values: [15.0, 30.0, 50.0] },
+    ExtraSkillType {
+        key: "cdr",
+        icon: "⏳",
+        name: "Giảm Hồi Chiêu",
+        values: [5.0, 10.0, 15.0],
+    },
+    ExtraSkillType {
+        key: "asp",
+        icon: "🎯",
+        name: "Tăng Tốc Bắn",
+        values: [8.0, 14.0, 20.0],
+    },
+    ExtraSkillType {
+        key: "mc",
+        icon: "💧",
+        name: "Tiết Kiệm Mana",
+        values: [8.0, 15.0, 25.0],
+    },
+    ExtraSkillType {
+        key: "mov",
+        icon: "💨",
+        name: "Bước Chạy Như Gió",
+        values: [5.0, 10.0, 15.0],
+    },
+    ExtraSkillType {
+        key: "reg",
+        icon: "💚",
+        name: "Hồi Phục Liên Tục",
+        values: [0.5, 1.0, 1.5],
+    },
+    ExtraSkillType {
+        key: "hp",
+        icon: "❤️",
+        name: "Thể Phách Cường Tráng",
+        values: [8.0, 15.0, 25.0],
+    },
+    ExtraSkillType {
+        key: "rng",
+        icon: "🦅",
+        name: "Mắt Đại Bàng",
+        values: [8.0, 15.0, 25.0],
+    },
+    ExtraSkillType {
+        key: "mh",
+        icon: "🔷",
+        name: "Hấp Thụ Mana",
+        values: [0.3, 0.6, 1.0],
+    },
+    ExtraSkillType {
+        key: "boss",
+        icon: "🐉",
+        name: "Sát Thủ Diệt Boss",
+        values: [10.0, 20.0, 35.0],
+    },
+    ExtraSkillType {
+        key: "cdm",
+        icon: "💢",
+        name: "Chí Mạng Tàn Khốc",
+        values: [20.0, 40.0, 70.0],
+    },
+    ExtraSkillType {
+        key: "kh",
+        icon: "🍖",
+        name: "Hồi Máu Khi Diệt Quái",
+        values: [1.0, 2.0, 3.0],
+    },
+    ExtraSkillType {
+        key: "dg",
+        icon: "🌫️",
+        name: "Né Tránh",
+        values: [4.0, 8.0, 12.0],
+    },
+    ExtraSkillType {
+        key: "bm",
+        icon: "💣",
+        name: "Nổ Khi Diệt Quái",
+        values: [15.0, 30.0, 50.0],
+    },
+    ExtraSkillType {
+        key: "rv",
+        icon: "👼",
+        name: "Hồi Sinh",
+        values: [30.0, 50.0, 70.0],
+    },
+    ExtraSkillType {
+        key: "mg",
+        icon: "🧲",
+        name: "Nam Châm Đa Năng",
+        values: [80.0, 160.0, 300.0],
+    },
+    ExtraSkillType {
+        key: "all",
+        icon: "✨",
+        name: "Cường Hóa Toàn Diện",
+        values: [6.0, 12.0, 18.0],
+    },
+    ExtraSkillType {
+        key: "mp",
+        icon: "🔮",
+        name: "Bể Mana Sâu",
+        values: [15.0, 30.0, 50.0],
+    },
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -109,14 +226,36 @@ pub struct SkillModifiers {
 impl Default for SkillModifiers {
     fn default() -> Self {
         Self {
-            damage: 1.0, skill_damage: 1.0, rate: 1.0, pierce: 1,
-            crit: 0.0, dr: 0.0, mana_regen: 0.0, hp_bonus: 0.0,
-            xp: 1.0, gold: 1.0, freeze: 0.0, thorns: 0.0,
-            cdr: 0.0, mana_cost: 0.0, move_p: 0.0, regen_p: 0.0,
-            hp_p: 0.0, range_p: 0.0, mana_hit: 0.0, boss_damage: 0.0,
-            crit_damage: 0.0, kill_heal: 0.0, dodge: 0.0, boom: 0.0,
-            revive: 0, revive_hp: 0.0, magnet: 0.0, mana_p: 0.0,
-            lifesteal: 0.0, coins: 0,
+            damage: 1.0,
+            skill_damage: 1.0,
+            rate: 1.0,
+            pierce: 1,
+            crit: 0.0,
+            dr: 0.0,
+            mana_regen: 0.0,
+            hp_bonus: 0.0,
+            xp: 1.0,
+            gold: 1.0,
+            freeze: 0.0,
+            thorns: 0.0,
+            cdr: 0.0,
+            mana_cost: 0.0,
+            move_p: 0.0,
+            regen_p: 0.0,
+            hp_p: 0.0,
+            range_p: 0.0,
+            mana_hit: 0.0,
+            boss_damage: 0.0,
+            crit_damage: 0.0,
+            kill_heal: 0.0,
+            dodge: 0.0,
+            boom: 0.0,
+            revive: 0,
+            revive_hp: 0.0,
+            magnet: 0.0,
+            mana_p: 0.0,
+            lifesteal: 0.0,
+            coins: 0,
         }
     }
 }
@@ -131,11 +270,16 @@ pub struct SkillEntry {
 }
 
 fn scaled(base: f64, group: usize) -> f64 {
-    (base * (1.0 + group as f64 * 0.05) * SKILL_SCALE).round().max(1.0)
+    (base * (1.0 + group as f64 * 0.05) * SKILL_SCALE)
+        .round()
+        .max(1.0)
 }
 
 fn extra_effect(kind: usize, value: f64) -> SkillEffect {
-    SkillEffect::Extra { kind: kind as u8, value }
+    SkillEffect::Extra {
+        kind: kind as u8,
+        value,
+    }
 }
 
 pub fn skill_effect(id: usize) -> Option<SkillEffect> {
@@ -150,20 +294,32 @@ pub fn skill_effect(id: usize) -> Option<SkillEffect> {
             3 => SkillEffect::Pierce(2),
             4 => SkillEffect::Lifesteal(scaled(2.0, group)),
             5 => SkillEffect::AttackSpeed(scaled(6.0, group).min(30.0)),
-            6 => SkillEffect::PierceAndSkillDamage { pierce: 1, skill_damage: scaled(5.0, group) },
+            6 => SkillEffect::PierceAndSkillDamage {
+                pierce: 1,
+                skill_damage: scaled(5.0, group),
+            },
             7 => SkillEffect::CriticalChance(scaled(5.0, group)),
             8 => SkillEffect::DamageReduction(scaled(3.0, group)),
             9 => SkillEffect::ManaRegeneration((1.5 * t).round()),
             10 => SkillEffect::SkillDamage(scaled(8.0, group)),
             11 => SkillEffect::Freeze(0.5),
-            12 => SkillEffect::DamageAndCritical { damage: scaled(5.0, group), critical: scaled(2.0, group) },
+            12 => SkillEffect::DamageAndCritical {
+                damage: scaled(5.0, group),
+                critical: scaled(2.0, group),
+            },
             13 => SkillEffect::Thorns(scaled(40.0, group)),
             14 => SkillEffect::NormalDamage(scaled(8.0, group)),
             15 => SkillEffect::SkillDamage(scaled(14.0, group)),
             16 => SkillEffect::FlatHp(scaled(15.0, group)),
             17 => SkillEffect::Experience(scaled(10.0, group)),
-            18 => SkillEffect::Gold { multiplier: scaled(10.0, group), flat_bonus: 30 },
-            _ => SkillEffect::DamageAndSkillDamage { damage: scaled(8.0, group), skill_damage: scaled(10.0, group) },
+            18 => SkillEffect::Gold {
+                multiplier: scaled(10.0, group),
+                flat_bonus: 30,
+            },
+            _ => SkillEffect::DamageAndSkillDamage {
+                damage: scaled(8.0, group),
+                skill_damage: scaled(10.0, group),
+            },
         };
         return Some(effect);
     }
@@ -184,12 +340,17 @@ fn multiply_percent(current: f64, percent: f64) -> f64 {
 impl SkillModifiers {
     pub fn apply(&mut self, effect: SkillEffect) {
         match effect {
-            SkillEffect::SkillDamage(value) => self.skill_damage = multiply_percent(self.skill_damage, value),
+            SkillEffect::SkillDamage(value) => {
+                self.skill_damage = multiply_percent(self.skill_damage, value)
+            }
             SkillEffect::NormalDamage(value) => self.damage = multiply_percent(self.damage, value),
             SkillEffect::Pierce(value) => self.pierce = self.pierce.saturating_add(value),
             SkillEffect::Lifesteal(value) => self.lifesteal += value / 100.0,
             SkillEffect::AttackSpeed(value) => self.rate *= 1.0 - value / 100.0,
-            SkillEffect::PierceAndSkillDamage { pierce, skill_damage } => {
+            SkillEffect::PierceAndSkillDamage {
+                pierce,
+                skill_damage,
+            } => {
                 self.pierce = self.pierce.saturating_add(pierce);
                 self.skill_damage = multiply_percent(self.skill_damage, skill_damage);
             }
@@ -204,11 +365,17 @@ impl SkillModifiers {
             SkillEffect::Thorns(value) => self.thorns += value / 100.0,
             SkillEffect::FlatHp(value) => self.hp_bonus += value,
             SkillEffect::Experience(value) => self.xp = multiply_percent(self.xp, value),
-            SkillEffect::Gold { multiplier, flat_bonus } => {
+            SkillEffect::Gold {
+                multiplier,
+                flat_bonus,
+            } => {
                 self.gold = multiply_percent(self.gold, multiplier);
                 self.coins = self.coins.saturating_add(flat_bonus);
             }
-            SkillEffect::DamageAndSkillDamage { damage, skill_damage } => {
+            SkillEffect::DamageAndSkillDamage {
+                damage,
+                skill_damage,
+            } => {
                 self.damage = multiply_percent(self.damage, damage);
                 self.skill_damage = multiply_percent(self.skill_damage, skill_damage);
             }
@@ -303,7 +470,10 @@ mod tests {
         let mut modifiers = SkillModifiers::default();
         modifiers.apply(SkillEffect::SkillDamage(10.0));
         modifiers.apply(SkillEffect::Pierce(2));
-        modifiers.apply(SkillEffect::Gold { multiplier: 10.0, flat_bonus: 30 });
+        modifiers.apply(SkillEffect::Gold {
+            multiplier: 10.0,
+            flat_bonus: 30,
+        });
         assert!((modifiers.skill_damage - 1.1).abs() < 1e-12);
         assert_eq!(modifiers.pierce, 3);
         assert!((modifiers.gold - 1.1).abs() < 1e-12);
