@@ -13,7 +13,9 @@ There is no nested `rust/` project directory. Rust is the project root.
 
 ## Current migration status
 
-The first commits establish a native Macroquad game loop, separated app configuration/platform/input modules, and a small touch/keyboard test screen. The migration feature map is in `MIGRATION_PLAN.md`. This is **not feature parity yet**. The original game contains substantial gameplay, account/cloud, multiplayer, admin, save-data, UI and audio systems. Those systems must be ported and tested before the old web/Capacitor implementation can be removed safely.
+The native Macroquad loop and foundational gameplay models are now in place. Rust modules currently cover the nine character stat profiles, deterministic combat calculations, enemy/boss spawn scaling, 400 generated level-up skills plus 51 extra skill tiers, class ability metadata, XP/profile/stage progression, drops and pet purchase rules, equipment/gems/enhancement, a 200-slot inventory, runes, and achievements. Most of these modules include unit tests.
+
+This is **not a playable feature-complete replacement yet**. The live scene remains a smoke-test screen; combat update loops, actual class ability actions, boss attack/hazard AI, full shops/NPCs, item use/auto-equip, summon and pet AI, native UI/rendering/assets/audio, save compatibility, accounts/cloud and multiplayer are still outstanding. Keep the old HTML/Capacitor implementation until those parts are ported and device-tested.
 
 ## Automated checks
 
