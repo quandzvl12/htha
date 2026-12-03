@@ -3,6 +3,7 @@ use macroquad::prelude::*;
 mod config;
 mod game;
 mod input;
+mod items;
 mod platform;
 
 fn window_conf() -> Conf {
