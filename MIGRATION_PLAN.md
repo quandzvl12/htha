@@ -126,12 +126,12 @@ Only remove HTML/JavaScript/Capacitor after all feature checks pass and both mob
 
 ## Current status
 
-The Rust app still launches into a smoke-test scene, but the gameplay-domain modules listed below have been implemented and tested independently. GitHub Actions on the migration branch has passed `cargo fmt --all -- --check`, `cargo test --all-targets` (74 tests), and `cargo check --all-targets`. Android/iOS target builds and device tests have not yet been run. The old HTML and Capacitor files remain as migration references.
+The Rust app still launches into a smoke-test scene, but the gameplay-domain modules listed below have been implemented and tested independently. GitHub Actions on the migration branch has passed `cargo fmt --all -- --check`, `cargo test --all-targets` (75 tests), and `cargo check --all-targets`. Android/iOS target builds and device tests have not yet been run. The old HTML and Capacitor files remain as migration references.
 
 
 ## Rust implementation checkpoint — 2026-12-03
 
-The following domain logic has now been added to the migration branch and is covered by the current 74-test passing CI run:
+The following domain logic has now been added to the migration branch and is covered by the current 75-test passing CI run:
 
 - game/character.rs: all nine base class stat profiles and class lookup keys.
 - game/combat.rs: deterministic critical damage, enemy damage application, lifesteal/mana-on-hit, boss regeneration, incoming damage reduction, dodge and revive calculations.
