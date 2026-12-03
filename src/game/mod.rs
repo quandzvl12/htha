@@ -4,6 +4,7 @@ pub mod achievements;
 pub mod character;
 pub mod combat;
 pub mod economy;
+pub mod enemy;
 pub mod progression;
 
 use macroquad::prelude::*;
