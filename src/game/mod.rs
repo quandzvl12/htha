@@ -22,7 +22,8 @@ impl Game {
     }
 
     pub fn update(&mut self, dt: f32, input: FrameInput) {
-        if input.pointer_pressed || is_key_pressed(KeyCode::Enter) || is_key_pressed(KeyCode::Space) {
+        if input.pointer_pressed || is_key_pressed(KeyCode::Enter) || is_key_pressed(KeyCode::Space)
+        {
             self.screen = self.screen.after_primary_action();
         }
 
@@ -82,12 +83,7 @@ impl Game {
                     18.0,
                     LIGHTGRAY,
                 );
-                draw_circle(
-                    self.player_position.x,
-                    self.player_position.y,
-                    20.0,
-                    GOLD,
-                );
+                draw_circle(self.player_position.x, self.player_position.y, 20.0, GOLD);
                 draw_circle_lines(
                     self.player_position.x,
                     self.player_position.y,
