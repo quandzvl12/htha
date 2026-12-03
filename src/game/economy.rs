@@ -1,4 +1,5 @@
 //! Economy and drop rules ported from killEnemy, rollLoot and buyPet.
+use crate::items::inventory::{Inventory, Item};
 pub const GOLD_PER_KILL: f64 = 30.0;
 pub const GOLD_STAGE_FACTOR: f64 = 0.005;
 
@@ -156,26 +157,28 @@ pub enum PetPurchase {
 /// Pet ownership is persistent; selecting a pet that is already owned is free.
 pub fn purchase_or_select_pet(
     key: &str,
+    inventory: &mut Inventory,
     owned: &mut Vec<String>,
     selected: &mut Option<String>,
     coins: &mut u64,
-    bag_has_room: bool,
 ) -> PetPurchase {
     let Some(pet) = pet_definition(key) else {
         return PetPurchase::UnknownPet;
     };
-    if owned.iter().any(|owned_key| owned_key == key) {
+    if inventory.contains_pet(key) {
         *selected = Some(key.to_owned());
         return PetPurchase::SelectedOwned;
     }
     if *coins < pet.price {
         return PetPurchase::NotEnoughGold;
     }
-    if !bag_has_room {
+    if inventory.add(Item::Pet { key: key.to_owned() }).is_err() {
         return PetPurchase::BagFull;
     }
     *coins -= pet.price;
-    owned.push(key.to_owned());
+    if !owned.iter().any(|owned_key| owned_key == key) {
+        owned.push(key.to_owned());
+    }
     *selected = Some(key.to_owned());
     PetPurchase::Purchased
 }
@@ -222,11 +225,13 @@ mod tests {
 
     #[test]
     fn owned_pet_can_be_selected_without_spending_gold() {
+        let mut inventory = Inventory::default();
+        inventory.add(Item::Pet { key: "fox".to_owned() }).unwrap();
         let mut owned = vec!["fox".to_owned()];
         let mut selected = None;
         let mut coins = 1;
         assert_eq!(
-            purchase_or_select_pet("fox", &mut owned, &mut selected, &mut coins, true),
+            purchase_or_select_pet("fox", &mut inventory, &mut owned, &mut selected, &mut coins),
             PetPurchase::SelectedOwned
         );
         assert_eq!(coins, 1);
@@ -235,18 +240,25 @@ mod tests {
 
     #[test]
     fn new_pet_purchase_checks_gold_and_bag_capacity() {
+        let mut inventory = Inventory::default();
         let mut owned = Vec::new();
         let mut selected = None;
         let mut coins = 10_000;
+        for _ in 0..crate::items::inventory::INVENTORY_CAPACITY {
+            inventory.add(Item::Pet { key: "occupied".to_owned() }).unwrap();
+        }
         assert_eq!(
-            purchase_or_select_pet("spark", &mut owned, &mut selected, &mut coins, false),
+            purchase_or_select_pet("spark", &mut inventory, &mut owned, &mut selected, &mut coins),
             PetPurchase::BagFull
         );
         assert_eq!(coins, 10_000);
+        inventory.remove(0).unwrap();
         assert_eq!(
-            purchase_or_select_pet("spark", &mut owned, &mut selected, &mut coins, true),
+            purchase_or_select_pet("spark", &mut inventory, &mut owned, &mut selected, &mut coins),
             PetPurchase::Purchased
         );
         assert_eq!(coins, 4_000);
+        assert!(inventory.contains_pet("spark"));
+        assert!(owned.contains(&"spark".to_owned()));
     }
 }
