@@ -319,10 +319,10 @@ mod tests {
         boss.is_boss = true;
         boss.boss_tier = 2;
 
-        let result = damage_enemy(&mut player, &mut boss, 50.0, 0.0, false, false);
-        assert_eq!(result.damage, 150.0);
-        assert_eq!(result.healed_hp, 25.0);
-        assert_eq!(boss.hp, 20.0);
+        let result = damage_enemy(&mut player, &mut boss, 30.0, 0.0, false, false);
+        assert_eq!(result.damage, 90.0);
+        assert_eq!(result.healed_hp, 22.5);
+        assert_eq!(boss.hp, 30.0);
         assert!(boss.regen_used);
         assert!(!boss.dead);
     }
