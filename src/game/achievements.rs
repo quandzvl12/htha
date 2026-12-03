@@ -46,7 +46,7 @@ impl Achievement {
     }
 }
 
-pub const ACHIEVEMENTS: [Achievement; 14] = [
+pub const ACHIEVEMENTS: [Achievement; 16] = [
     Achievement { id: "kill100", name: "Sát Thủ Tập Sự", description: "Giết 100 quái", reward_gold: 500, target: 100, goal: AchievementGoal::TotalKills },
     Achievement { id: "kill1000", name: "Đồ Tể Chiến Trường", description: "Giết 1.000 quái", reward_gold: 3_000, target: 1_000, goal: AchievementGoal::TotalKills },
     Achievement { id: "kill10000", name: "Thần Chết", description: "Giết 10.000 quái", reward_gold: 20_000, target: 10_000, goal: AchievementGoal::TotalKills },
@@ -61,6 +61,8 @@ pub const ACHIEVEMENTS: [Achievement; 14] = [
     Achievement { id: "gold100k", name: "Đại Gia", description: "Kiếm tổng cộng 100.000 vàng", reward_gold: 10_000, target: 100_000, goal: AchievementGoal::TotalGold },
     Achievement { id: "enhance5", name: "Thợ Rèn Tập Sự", description: "Cường hóa 1 món đồ lên +5", reward_gold: 2_000, target: 5, goal: AchievementGoal::MaximumEnhancement },
     Achievement { id: "enhance10", name: "Đại Sư Rèn Đúc", description: "Cường hóa 1 món đồ lên +10 (tối đa)", reward_gold: 12_000, target: 10, goal: AchievementGoal::MaximumEnhancement },
+    Achievement { id: "pet3", name: "Người Bạn Đồng Hành", description: "Sở hữu 3 loại thú cưng khác nhau", reward_gold: 4_000, target: 3, goal: AchievementGoal::PetVarieties },
+    Achievement { id: "pet5", name: "Vườn Thú Riêng", description: "Sở hữu đủ 5 loại thú cưng", reward_gold: 10_000, target: 5, goal: AchievementGoal::PetVarieties },
 ];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -99,7 +101,7 @@ mod tests {
 
     #[test]
     fn original_achievement_catalog_has_fourteen_entries() {
-        assert_eq!(ACHIEVEMENTS.len(), 14);
+        assert_eq!(ACHIEVEMENTS.len(), 16);
         assert_eq!(ACHIEVEMENTS.iter().find(|a| a.id == "stage3000").unwrap().reward_gold, 300_000);
         assert_eq!(ACHIEVEMENTS.iter().find(|a| a.id == "enhance10").unwrap().target, 10);
     }
