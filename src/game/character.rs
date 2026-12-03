@@ -139,4 +139,12 @@ mod tests {
     fn god_class_is_marked_separately() {
         assert!(definition(ClassId::God).god_class);
     }
+
+    #[test]
+    fn warrior_and_declared_melee_classes_use_melee_auto_attack() {
+        assert!(Character::new(ClassId::Warrior).uses_melee_auto_attack());
+        assert!(Character::new(ClassId::Hero).uses_melee_auto_attack());
+        assert!(Character::new(ClassId::Slime).uses_melee_auto_attack());
+        assert!(!Character::new(ClassId::Archer).uses_melee_auto_attack());
+    }
 }
