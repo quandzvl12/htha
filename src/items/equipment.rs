@@ -601,10 +601,10 @@ mod tests {
 
         assert_eq!(report.changed, vec![EquipmentKind::Weapon]);
         assert_eq!(loadout.weapon, Some(strong_weapon));
-        assert_eq!(
+        assert!(matches!(
             inventory.get(weapon_slot),
-            Ok(&Item::Equipment(weak_weapon))
-        );
+            Ok(Item::Equipment(item)) if item == &weak_weapon
+        ));
     }
 
     #[test]
