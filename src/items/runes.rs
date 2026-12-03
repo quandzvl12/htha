@@ -282,43 +282,48 @@ fn rune_score(rune: &Rune) -> f64 {
 /// Keeps the ten highest-score runes for each color in equipped slots and
 /// moves all remaining runes back to the bag.
 pub fn auto_equip_best_runes(data: &mut RuneData) -> usize {
-    let mut kept_bag = Vec::new();
+    let original_bag = std::mem::take(&mut data.bag);
+    let mut returned_to_bag = Vec::new();
     let mut changed = 0;
+
     for color in RuneColor::ALL {
         let old_equipped: Vec<Rune> = data
             .equipped_mut(color)
             .drain(..)
             .flatten()
             .collect();
-        let mut candidates: Vec<Rune> = old_equipped;
-        let mut remaining = Vec::new();
-        for rune in std::mem::take(&mut data.bag) {
-            if rune.color == color {
-                candidates.push(rune);
+        let mut candidates = old_equipped.clone();
+        candidates.extend(
+            original_bag
+                .iter()
+                .filter(|rune| rune.color == color)
+                .cloned(),
+        );
+        candidates.sort_by(|a, b| rune_score(b).total_cmp(&rune_score(a)));
+
+        let mut used_old = vec![false; old_equipped.len()];
+        for rune in candidates.iter().take(10) {
+            if let Some(index) = old_equipped
+                .iter()
+                .enumerate()
+                .position(|(index, old)| !used_old[index] && old == rune)
+            {
+                used_old[index] = true;
             } else {
-                remaining.push(rune);
+                changed += 1;
             }
         }
-        kept_bag = remaining;
-        candidates.sort_by(|a, b| rune_score(b).total_cmp(&rune_score(a)));
-        let new_count = candidates.len().min(10);
-        let previously_equipped = data.equipped(color).len();
-        changed += candidates
-            .iter()
-            .take(new_count)
-            .filter(|rune| !data.equipped(color).iter().flatten().any(|old| old == *rune))
-            .count();
+
+        let mut candidates = candidates.into_iter();
         let newly_equipped: Vec<Option<Rune>> = candidates
-            .iter()
+            .by_ref()
             .take(10)
-            .cloned()
             .map(Some)
             .collect();
-        let _ = previously_equipped;
+        returned_to_bag.extend(candidates);
         *data.equipped_mut(color) = newly_equipped;
-        kept_bag.extend(candidates.into_iter().skip(10));
     }
-    data.bag = kept_bag;
+    data.bag = returned_to_bag;
     changed
 }
 
