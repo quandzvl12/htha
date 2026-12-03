@@ -287,10 +287,8 @@ pub fn auto_equip_best_runes(data: &mut RuneData) -> usize {
 
     for color in RuneColor::ALL {
         let old_equipped: Vec<Rune> = data.equipped_mut(color).drain(..).flatten().collect();
-        let mut candidates: Vec<(Rune, bool)> = old_equipped
-            .into_iter()
-            .map(|rune| (rune, true))
-            .collect();
+        let mut candidates: Vec<(Rune, bool)> =
+            old_equipped.into_iter().map(|rune| (rune, true)).collect();
         candidates.extend(
             original_bag
                 .iter()
@@ -535,5 +533,4 @@ mod tests {
         assert_eq!(data.equipped_red.len(), 2);
         assert!(data.bag.is_empty());
     }
-
 }
