@@ -6,6 +6,8 @@ pub mod combat;
 pub mod economy;
 pub mod enemy;
 pub mod progression;
+pub mod skills;
+pub mod class_skills;
 
 use macroquad::prelude::*;
 
