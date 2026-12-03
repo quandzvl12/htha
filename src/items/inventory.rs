@@ -107,9 +107,10 @@ impl Inventory {
     }
 
     pub fn contains_pet(&self, key: &str) -> bool {
-        self.slots.iter().flatten().any(|item| {
-            matches!(item, Item::Pet { key: owned_key } if owned_key == key)
-        })
+        self.slots
+            .iter()
+            .flatten()
+            .any(|item| matches!(item, Item::Pet { key: owned_key } if owned_key == key))
     }
 
     /// Returns a flattened slot index. Page and slot are index / 20 and index % 20.
@@ -194,8 +195,6 @@ pub fn unsocket_gem(
     Ok(slot)
 }
 
-
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct PotionUseState {
     pub hp: f64,
@@ -232,8 +231,8 @@ pub fn use_potion(
     match kind {
         PotionKind::Health => {
             let before = state.hp;
-            state.hp = (state.hp + state.max_hp * potion_definition(kind).heal_fraction)
-                .min(state.max_hp);
+            state.hp =
+                (state.hp + state.max_hp * potion_definition(kind).heal_fraction).min(state.max_hp);
             result.hp_restored = state.hp - before;
         }
         PotionKind::Mana => {
@@ -244,7 +243,9 @@ pub fn use_potion(
         }
         PotionKind::Revive => {
             let definition = potion_definition(kind);
-            state.revive_charges = state.revive_charges.saturating_add(definition.revive_charges);
+            state.revive_charges = state
+                .revive_charges
+                .saturating_add(definition.revive_charges);
             state.revive_hp_fraction = state.revive_hp_fraction.max(0.5);
             result.revive_charge_added = definition.revive_charges > 0;
         }
@@ -269,10 +270,7 @@ pub fn sell_value(item: &Item, stage: u32) -> Option<u64> {
             };
             let stage_factor = 1.0 + stage.max(1) as f64 * 0.02;
             let enhance_factor = 1.0 + equipment.enhance as f64 * 0.25;
-            let recalculated = (300.0
-                * stage_factor
-                * rarity.multiplier.powf(0.9)
-                * enhance_factor)
+            let recalculated = (300.0 * stage_factor * rarity.multiplier.powf(0.9) * enhance_factor)
                 .round() as u64;
             let base = base_value.max(recalculated);
             let gem_value = equipment.gems.iter().map(|gem| gem.value).sum::<u64>();
@@ -437,16 +435,25 @@ mod tests {
         let mut inventory = Inventory::default();
         inventory.add(Item::Gem(generate_gem(0, 0))).unwrap();
         let mut state = PotionUseState {
-            hp: 50.0, max_hp: 100.0, mana: 25.0, max_mana: 100.0,
-            revive_charges: 0, revive_hp_fraction: 0.0,
+            hp: 50.0,
+            max_hp: 100.0,
+            mana: 25.0,
+            max_mana: 100.0,
+            revive_charges: 0,
+            revive_hp_fraction: 0.0,
         };
-        assert_eq!(use_potion(&mut inventory, 0, &mut state), Err(InventoryError::NotPotion));
+        assert_eq!(
+            use_potion(&mut inventory, 0, &mut state),
+            Err(InventoryError::NotPotion)
+        );
         assert_eq!(inventory.len(), 1);
     }
 
     #[test]
     fn pet_cannot_be_sold_and_equipment_sale_includes_socketed_gems() {
-        let pet = Item::Pet { key: "fox".to_owned() };
+        let pet = Item::Pet {
+            key: "fox".to_owned(),
+        };
         assert_eq!(sell_value(&pet, 10), None);
 
         let mut weapon = sample_weapon();
@@ -465,8 +472,10 @@ mod tests {
         assert_eq!(sell_from_slot(&mut inventory, 0, 1, &mut coins), Ok(150));
         assert_eq!(coins, 250);
         assert!(inventory.is_empty());
-        assert_eq!(sell_from_slot(&mut inventory, 0, 1, &mut coins), Err(InventoryError::EmptySlot));
+        assert_eq!(
+            sell_from_slot(&mut inventory, 0, 1, &mut coins),
+            Err(InventoryError::EmptySlot)
+        );
         assert_eq!(coins, 250);
     }
-
 }

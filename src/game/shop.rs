@@ -12,15 +12,78 @@ pub struct ShopSkill {
 }
 
 pub const SHOP_SKILLS: [ShopSkill; 9] = [
-    ShopSkill { key: "arrowBurst", name: "Loạt Tên Xuyên Phá", icon: "🏹", tier: 0, price: 700, cooldown_seconds: 6 },
-    ShopSkill { key: "fireBolt", name: "Cầu Lửa Nhỏ", icon: "🔥", tier: 0, price: 550, cooldown_seconds: 5 },
-    ShopSkill { key: "thornShield", name: "Lá Chắn Gai", icon: "🦔", tier: 0, price: 900, cooldown_seconds: 12 },
-    ShopSkill { key: "iceStorm", name: "Bão Băng", icon: "❄️", tier: 1, price: 3_200, cooldown_seconds: 14 },
-    ShopSkill { key: "chainLightning", name: "Tia Chớp Liên Hoàn", icon: "⚡", tier: 1, price: 3_600, cooldown_seconds: 13 },
-    ShopSkill { key: "bigHeal", name: "Hồi Máu Lớn", icon: "💚", tier: 1, price: 2_800, cooldown_seconds: 20 },
-    ShopSkill { key: "heavenDestroy", name: "Thiên Địa Huyền Diệt", icon: "🌟", tier: 2, price: 8_500, cooldown_seconds: 22 },
-    ShopSkill { key: "nineDragons", name: "Cửu Long Giáng Thế", icon: "🐉", tier: 2, price: 9_000, cooldown_seconds: 24 },
-    ShopSkill { key: "godBless", name: "Bất Tử Thần Thánh", icon: "✨", tier: 2, price: 7_800, cooldown_seconds: 26 },
+    ShopSkill {
+        key: "arrowBurst",
+        name: "Loạt Tên Xuyên Phá",
+        icon: "🏹",
+        tier: 0,
+        price: 700,
+        cooldown_seconds: 6,
+    },
+    ShopSkill {
+        key: "fireBolt",
+        name: "Cầu Lửa Nhỏ",
+        icon: "🔥",
+        tier: 0,
+        price: 550,
+        cooldown_seconds: 5,
+    },
+    ShopSkill {
+        key: "thornShield",
+        name: "Lá Chắn Gai",
+        icon: "🦔",
+        tier: 0,
+        price: 900,
+        cooldown_seconds: 12,
+    },
+    ShopSkill {
+        key: "iceStorm",
+        name: "Bão Băng",
+        icon: "❄️",
+        tier: 1,
+        price: 3_200,
+        cooldown_seconds: 14,
+    },
+    ShopSkill {
+        key: "chainLightning",
+        name: "Tia Chớp Liên Hoàn",
+        icon: "⚡",
+        tier: 1,
+        price: 3_600,
+        cooldown_seconds: 13,
+    },
+    ShopSkill {
+        key: "bigHeal",
+        name: "Hồi Máu Lớn",
+        icon: "💚",
+        tier: 1,
+        price: 2_800,
+        cooldown_seconds: 20,
+    },
+    ShopSkill {
+        key: "heavenDestroy",
+        name: "Thiên Địa Huyền Diệt",
+        icon: "🌟",
+        tier: 2,
+        price: 8_500,
+        cooldown_seconds: 22,
+    },
+    ShopSkill {
+        key: "nineDragons",
+        name: "Cửu Long Giáng Thế",
+        icon: "🐉",
+        tier: 2,
+        price: 9_000,
+        cooldown_seconds: 24,
+    },
+    ShopSkill {
+        key: "godBless",
+        name: "Bất Tử Thần Thánh",
+        icon: "✨",
+        tier: 2,
+        price: 7_800,
+        cooldown_seconds: 26,
+    },
 ];
 
 pub fn shop_skill(key: &str) -> Option<&'static ShopSkill> {
@@ -63,11 +126,7 @@ pub enum SkillPurchase {
 
 /// Buys a one-time active shop skill. The caller connects the returned catalog
 /// entry to the runtime ability dispatcher.
-pub fn purchase_skill(
-    key: &str,
-    owned: &mut Vec<String>,
-    coins: &mut u64,
-) -> SkillPurchase {
+pub fn purchase_skill(key: &str, owned: &mut Vec<String>, coins: &mut u64) -> SkillPurchase {
     let Some(skill) = shop_skill(key) else {
         return SkillPurchase::UnknownSkill;
     };
@@ -108,7 +167,12 @@ mod tests {
         }
         let mut coins = 1_000;
         assert_eq!(
-            purchase_item(&mut inventory, Item::Potion(PotionKind::Mana), 350, &mut coins),
+            purchase_item(
+                &mut inventory,
+                Item::Potion(PotionKind::Mana),
+                350,
+                &mut coins
+            ),
             ItemPurchase::InventoryFullCharged
         );
         assert_eq!(coins, 650);
@@ -120,7 +184,12 @@ mod tests {
         let mut inventory = Inventory::default();
         let mut coins = 100;
         assert_eq!(
-            purchase_item(&mut inventory, Item::Potion(PotionKind::Mana), 350, &mut coins),
+            purchase_item(
+                &mut inventory,
+                Item::Potion(PotionKind::Mana),
+                350,
+                &mut coins
+            ),
             ItemPurchase::NotEnoughGold
         );
         assert!(inventory.is_empty());

@@ -172,7 +172,12 @@ pub fn purchase_or_select_pet(
     if *coins < pet.price {
         return PetPurchase::NotEnoughGold;
     }
-    if inventory.add(Item::Pet { key: key.to_owned() }).is_err() {
+    if inventory
+        .add(Item::Pet {
+            key: key.to_owned(),
+        })
+        .is_err()
+    {
         return PetPurchase::BagFull;
     }
     *coins -= pet.price;
@@ -226,7 +231,11 @@ mod tests {
     #[test]
     fn owned_pet_can_be_selected_without_spending_gold() {
         let mut inventory = Inventory::default();
-        inventory.add(Item::Pet { key: "fox".to_owned() }).unwrap();
+        inventory
+            .add(Item::Pet {
+                key: "fox".to_owned(),
+            })
+            .unwrap();
         let mut owned = vec!["fox".to_owned()];
         let mut selected = None;
         let mut coins = 1;
@@ -245,16 +254,32 @@ mod tests {
         let mut selected = None;
         let mut coins = 10_000;
         for _ in 0..crate::items::inventory::INVENTORY_CAPACITY {
-            inventory.add(Item::Pet { key: "occupied".to_owned() }).unwrap();
+            inventory
+                .add(Item::Pet {
+                    key: "occupied".to_owned(),
+                })
+                .unwrap();
         }
         assert_eq!(
-            purchase_or_select_pet("spark", &mut inventory, &mut owned, &mut selected, &mut coins),
+            purchase_or_select_pet(
+                "spark",
+                &mut inventory,
+                &mut owned,
+                &mut selected,
+                &mut coins
+            ),
             PetPurchase::BagFull
         );
         assert_eq!(coins, 10_000);
         inventory.remove(0).unwrap();
         assert_eq!(
-            purchase_or_select_pet("spark", &mut inventory, &mut owned, &mut selected, &mut coins),
+            purchase_or_select_pet(
+                "spark",
+                &mut inventory,
+                &mut owned,
+                &mut selected,
+                &mut coins
+            ),
             PetPurchase::Purchased
         );
         assert_eq!(coins, 4_000);

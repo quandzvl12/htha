@@ -7,8 +7,8 @@ pub mod combat;
 pub mod economy;
 pub mod enemy;
 pub mod progression;
-pub mod skills;
 pub mod shop;
+pub mod skills;
 
 use macroquad::prelude::*;
 
