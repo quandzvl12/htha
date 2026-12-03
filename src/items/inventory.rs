@@ -174,7 +174,7 @@ mod tests {
     fn sample_weapon() -> Equipment {
         generate_weapon(
             2, 10, 10, 20.0,
-            GenerationRolls { stat_variation: 0.0, set_chance: 0.9, table_index: 0 },
+            GenerationRolls { stat_variation: 0.0, set_chance: 0.9, damage_reduction_variation: 0.0, set_index: 0, name_index: 0 },
         )
     }
 
