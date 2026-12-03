@@ -130,12 +130,16 @@ pub struct Equipment {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GenerationRolls {
-    /// Random value used for the +0% to +30% main-stat variation.
+    /// Independent random value for the +0% to +30% main-stat variation.
     pub stat_variation: f64,
-    /// Random value used to decide whether a set is rolled.
+    /// Independent random value used to decide whether a set is rolled.
     pub set_chance: f64,
-    /// Index into the set/weapon/armor name tables.
-    pub table_index: usize,
+    /// Independent random value used for armor's initial damage reduction.
+    pub damage_reduction_variation: f64,
+    /// Independent index into the set definition table.
+    pub set_index: usize,
+    /// Independent index into the weapon or armor name table.
+    pub name_index: usize,
 }
 
 fn variation(roll: f64) -> f64 {
@@ -179,12 +183,12 @@ pub fn generate_weapon(
     let rarity = RARITIES[tier as usize];
     let base = 8.0 + ((item_stage.max(1) as f64 * 0.6).floor());
     let damage = (base * rarity.multiplier * (1.0 + variation(rolls.stat_variation) * 0.3)).round();
-    let set = roll_set(tier, rolls.set_chance, rolls.table_index);
+    let set = roll_set(tier, rolls.set_chance, rolls.set_index);
     let name = format!(
         "{}{} {}",
         set.map(|s| format!("《{}》 ", s.name)).unwrap_or_default(),
         rarity.name,
-        WEAPON_NAMES[rolls.table_index % WEAPON_NAMES.len()]
+        WEAPON_NAMES[rolls.name_index % WEAPON_NAMES.len()]
     );
     let damage_reference = damage_reference.max(1.0);
     let damage_percent = damage / damage_reference;
@@ -223,13 +227,13 @@ pub fn generate_armor(
     let rarity = RARITIES[tier as usize];
     let base = 20.0 + (item_stage.max(1) as f64 * 2.2).floor();
     let hp = (base * rarity.multiplier * (1.0 + variation(rolls.stat_variation) * 0.3)).round();
-    let damage_reduction = (0.02 * tier as f64 + variation(rolls.set_chance) * 0.02).min(0.5);
-    let set = roll_set(tier, rolls.set_chance, rolls.table_index);
+    let damage_reduction = (0.02 * tier as f64 + variation(rolls.damage_reduction_variation) * 0.02).min(0.5);
+    let set = roll_set(tier, rolls.set_chance, rolls.set_index);
     let name = format!(
         "{}{} {}",
         set.map(|s| format!("《{}》 ", s.name)).unwrap_or_default(),
         rarity.name,
-        ARMOR_NAMES[rolls.table_index % ARMOR_NAMES.len()]
+        ARMOR_NAMES[rolls.name_index % ARMOR_NAMES.len()]
     );
     let hp_reference = hp_reference.max(1.0);
     let hp_percent = hp / hp_reference;
@@ -308,8 +312,8 @@ pub fn active_set_bonus<'a>(
 mod tests {
     use super::*;
 
-    fn rolls(stat_variation: f64, set_chance: f64, table_index: usize) -> GenerationRolls {
-        GenerationRolls { stat_variation, set_chance, table_index }
+    fn rolls(stat_variation: f64, set_chance: f64, damage_reduction_variation: f64, set_index: usize, name_index: usize) -> GenerationRolls {
+        GenerationRolls { stat_variation, set_chance, damage_reduction_variation, set_index, name_index }
     }
 
     #[test]
@@ -320,7 +324,7 @@ mod tests {
 
     #[test]
     fn weapon_formula_uses_item_stage_for_damage_and_current_stage_for_value() {
-        let weapon = generate_weapon(1, 100, 50, 20.0, rolls(0.0, 0.9, 0));
+        let weapon = generate_weapon(1, 100, 50, 20.0, rolls(0.0, 0.9, 0.0, 0, 0));
         assert_eq!(weapon.base_damage, 60.0);
         assert_eq!(weapon.value, item_value(1, 50));
         assert_eq!(weapon.damage_percent, 3.0);
@@ -329,7 +333,7 @@ mod tests {
 
     #[test]
     fn armor_formula_caps_initial_damage_reduction() {
-        let armor = generate_armor(4, 100, 100, 500.0, rolls(1.0, 0.0, 2));
+        let armor = generate_armor(4, 100, 100, 500.0, rolls(1.0, 0.0, 1.0, 0, 2));
         assert_eq!(armor.hp, (240.0 * 20.0 * 1.3).round());
         assert_eq!(armor.damage_reduction, 0.5);
         assert_eq!(armor.set_key, Some("bongDem"));
@@ -337,7 +341,7 @@ mod tests {
 
     #[test]
     fn enhancement_matches_linear_stat_and_value_growth() {
-        let mut weapon = generate_weapon(2, 10, 10, 20.0, rolls(0.0, 0.9, 0));
+        let mut weapon = generate_weapon(2, 10, 10, 20.0, rolls(0.0, 0.9, 0.0, 0, 0));
         let original_damage = weapon.damage;
         let original_value = weapon.value;
         let mut coins = 100_000;
@@ -348,7 +352,7 @@ mod tests {
 
     #[test]
     fn failed_enhancement_does_not_change_item_or_currency() {
-        let mut armor = generate_armor(0, 1, 1, 100.0, rolls(0.0, 0.9, 0));
+        let mut armor = generate_armor(0, 1, 1, 100.0, rolls(0.0, 0.9, 0.0, 0, 0));
         let before = armor.clone();
         let mut coins = 0;
         assert_eq!(enhance(&mut armor, &mut coins), Err(EnhanceError::NotEnoughGold));
@@ -358,9 +362,9 @@ mod tests {
 
     #[test]
     fn set_bonus_requires_matching_weapon_and_armor() {
-        let weapon = generate_weapon(3, 10, 10, 30.0, rolls(0.0, 0.1, 0));
-        let armor_same = generate_armor(3, 10, 10, 200.0, rolls(0.0, 0.1, 0));
-        let armor_other = generate_armor(3, 10, 10, 200.0, rolls(0.0, 0.1, 1));
+        let weapon = generate_weapon(3, 10, 10, 30.0, rolls(0.0, 0.1, 0.0, 0, 0));
+        let armor_same = generate_armor(3, 10, 10, 200.0, rolls(0.0, 0.1, 0.0, 0, 0));
+        let armor_other = generate_armor(3, 10, 10, 200.0, rolls(0.0, 0.1, 0.0, 0, 1));
         assert!(active_set_bonus(Some(&weapon), Some(&armor_same)).is_some());
         assert!(active_set_bonus(Some(&weapon), Some(&armor_other)).is_none());
     }
