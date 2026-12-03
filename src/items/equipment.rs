@@ -248,8 +248,16 @@ pub fn gear_damage_reference(class_damage: f64, modifier_damage: f64) -> f64 {
 }
 
 pub fn gear_hp_reference(class_hp: f64, stage: u32, hp_bonus: f64, hp_percent: f64) -> f64 {
-    let class_hp = if class_hp == 0.0 || class_hp.is_nan() { 1.0 } else { class_hp };
-    let hp_percent = if hp_percent == 0.0 || hp_percent.is_nan() { 0.0 } else { hp_percent };
+    let class_hp = if class_hp == 0.0 || class_hp.is_nan() {
+        1.0
+    } else {
+        class_hp
+    };
+    let hp_percent = if hp_percent == 0.0 || hp_percent.is_nan() {
+        0.0
+    } else {
+        hp_percent
+    };
     (((class_hp + stage.saturating_sub(1) as f64 * 100.0 + hp_bonus) * (1.0 + hp_percent)).round())
         .max(1.0)
 }
