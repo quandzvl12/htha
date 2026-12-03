@@ -140,6 +140,25 @@ impl Inventory {
             .ok_or(InventoryError::EmptySlot)
     }
 
+    pub fn iter(&self) -> impl Iterator<Item = (usize, &Item)> {
+        self.slots
+            .iter()
+            .enumerate()
+            .filter_map(|(index, item)| item.as_ref().map(|item| (index, item)))
+    }
+
+    pub fn replace_slot(
+        &mut self,
+        index: usize,
+        item: Option<Item>,
+    ) -> Result<Option<Item>, InventoryError> {
+        let slot = self
+            .slots
+            .get_mut(index)
+            .ok_or(InventoryError::InvalidSlot)?;
+        Ok(std::mem::replace(slot, item))
+    }
+
     pub fn remove(&mut self, index: usize) -> Result<Item, InventoryError> {
         self.slots
             .get_mut(index)
