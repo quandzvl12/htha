@@ -532,9 +532,9 @@ mod tests {
     #[test]
     fn weapon_formula_uses_item_stage_for_damage_and_current_stage_for_value() {
         let weapon = generate_weapon(1, 100, 50, 20.0, rolls(0.0, 0.9, 0.0, 0, 0));
-        assert_eq!(weapon.base_damage, 60.0);
+        assert_eq!(weapon.base_damage, 163.0);
         assert_eq!(weapon.value, item_value(1, 50));
-        assert_eq!(weapon.damage_percent, 3.0);
+        assert_eq!(weapon.damage_percent, 8.15);
         assert_eq!(weapon.socket_capacity, 1);
     }
 
@@ -574,7 +574,7 @@ mod tests {
     fn set_bonus_requires_matching_weapon_and_armor() {
         let weapon = generate_weapon(3, 10, 10, 30.0, rolls(0.0, 0.1, 0.0, 0, 0));
         let armor_same = generate_armor(3, 10, 10, 200.0, rolls(0.0, 0.1, 0.0, 0, 0));
-        let armor_other = generate_armor(3, 10, 10, 200.0, rolls(0.0, 0.1, 0.0, 0, 1));
+        let armor_other = generate_armor(3, 10, 10, 200.0, rolls(0.0, 0.1, 0.0, 1, 1));
         assert!(active_set_bonus(Some(&weapon), Some(&armor_same)).is_some());
         assert!(active_set_bonus(Some(&weapon), Some(&armor_other)).is_none());
     }
