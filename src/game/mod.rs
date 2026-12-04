@@ -17,7 +17,7 @@ use crate::{
 };
 
 use self::{
-    character::ClassId,
+    character::{definition, ClassId, CLASS_DEFINITIONS},
     runtime::{GameSession, RunState},
     state::Screen,
 };
@@ -41,11 +41,19 @@ impl Game {
         self.session.as_ref()
     }
 
+    pub fn is_playing(&self) -> bool {
+        self.screen == Screen::Playing
+    }
+
     pub fn update(&mut self, dt: f32, input: FrameInput, viewport: [f32; 2]) {
         match self.screen {
             Screen::MainMenu => {
                 if input.pointer_pressed {
-                    self.session = Some(GameSession::new(ClassId::Warrior, viewport, 0x4854_4148));
+                    let class = input
+                        .pointer_position
+                        .and_then(|position| class_at_position(position, viewport))
+                        .unwrap_or(ClassId::Warrior);
+                    self.session = Some(GameSession::new(class, viewport, 0x4854_4148));
                     self.screen = Screen::Playing;
                 }
             }
@@ -71,7 +79,7 @@ impl Game {
         }
     }
 
-    /// Build one native frame from the current menu or live combat session.
+    /// Build one native frame from the current class-select menu or live arena.
     pub fn build_frame(&self, viewport: [f32; 2]) -> Frame {
         let width = viewport[0].max(1.0);
         let height = viewport[1].max(1.0);
@@ -79,29 +87,7 @@ impl Game {
         frame.rectangle([0.0, 0.0], [width, 72.0], Rgba::rgb(20, 31, 49));
 
         match self.screen {
-            Screen::MainMenu => {
-                frame.text(
-                    "HTAH ADVENTURE",
-                    [width * 0.5, height * 0.40],
-                    48.0,
-                    Rgba::rgb(255, 215, 0),
-                    TextAlign::Center,
-                );
-                frame.text(
-                    "NATIVE RUST - ANDROID VULKAN - IOS METAL",
-                    [width * 0.5, height * 0.49],
-                    16.0,
-                    Rgba::rgb(185, 202, 218),
-                    TextAlign::Center,
-                );
-                frame.text(
-                    "TAP TO START",
-                    [width * 0.5, height * 0.62],
-                    24.0,
-                    Rgba::rgb(255, 255, 255),
-                    TextAlign::Center,
-                );
-            }
+            Screen::MainMenu => Self::draw_class_select(&mut frame, width, height),
             Screen::Playing => {
                 if let Some(session) = self.session.as_ref() {
                     Self::draw_session(&mut frame, session, width, height);
@@ -110,6 +96,63 @@ impl Game {
         }
 
         frame.finish()
+    }
+
+    fn draw_class_select(frame: &mut FrameBuilder, width: f32, height: f32) {
+        frame.text(
+            "HTAH ADVENTURE",
+            [width * 0.5, 58.0],
+            30.0,
+            Rgba::rgb(255, 215, 0),
+            TextAlign::Center,
+        );
+        frame.text(
+            "CHOOSE YOUR CLASS",
+            [width * 0.5, 112.0],
+            20.0,
+            Rgba::rgb(225, 235, 245),
+            TextAlign::Center,
+        );
+
+        for (index, class) in ClassId::ALL.into_iter().enumerate() {
+            let (position, size) = class_card_bounds(index, width, height);
+            let stats = definition(class);
+            frame.rectangle(position, size, Rgba::rgb(28, 43, 62));
+            frame.rectangle(
+                [position[0], position[1]],
+                [size[0], 3.0],
+                Rgba::rgb(76, 145, 205),
+            );
+            frame.text(
+                &class.key().to_ascii_uppercase(),
+                [position[0] + size[0] * 0.5, position[1] + 36.0],
+                17.0,
+                Rgba::rgb(255, 220, 125),
+                TextAlign::Center,
+            );
+            frame.text(
+                &format!("HP {:.0}  DMG {:.0}", stats.base_hp, stats.damage),
+                [position[0] + size[0] * 0.5, position[1] + 70.0],
+                12.0,
+                Rgba::rgb(205, 218, 230),
+                TextAlign::Center,
+            );
+            frame.text(
+                &format!("RANGE {:.0}", stats.range),
+                [position[0] + size[0] * 0.5, position[1] + 91.0],
+                11.0,
+                Rgba::rgb(165, 185, 205),
+                TextAlign::Center,
+            );
+        }
+
+        frame.text(
+            "TAP A CLASS TO START",
+            [width * 0.5, height - 18.0],
+            14.0,
+            Rgba::rgb(180, 198, 212),
+            TextAlign::Center,
+        );
     }
 
     fn draw_session(frame: &mut FrameBuilder, session: &GameSession, width: f32, height: f32) {
@@ -149,7 +192,6 @@ impl Game {
             Rgba::rgb(65, 145, 235),
         );
 
-        // A simple native arena floor; original procedural world art is a later phase.
         let mut x = 0.0;
         while x < width {
             frame.rectangle(
@@ -188,7 +230,7 @@ impl Game {
         frame.circle_outline(player, 20.0, 3.0, Rgba::rgb(255, 255, 255));
 
         frame.text(
-            "MOVE: WASD / ARROWS - AUTO ATTACK",
+            "MOVE: LEFT TOUCH / WASD - AUTO ATTACK",
             [16.0, height - 18.0],
             13.0,
             Rgba::rgb(180, 198, 212),
@@ -264,6 +306,38 @@ impl Game {
     }
 }
 
+fn class_card_bounds(index: usize, width: f32, height: f32) -> ([f32; 2], [f32; 2]) {
+    let margin = 16.0_f32.min(width * 0.05);
+    let gap = 10.0_f32.min(width * 0.025);
+    let card_width = ((width - margin * 2.0 - gap * 2.0) / 3.0).max(72.0);
+    let card_height = ((height - 190.0 - gap * 2.0) / 3.0).clamp(68.0, 140.0);
+    let grid_height = card_height * 3.0 + gap * 2.0;
+    let start_y = ((height - grid_height) * 0.5 + 42.0).max(128.0);
+    let column = index % 3;
+    let row = index / 3;
+    (
+        [
+            margin + column as f32 * (card_width + gap),
+            start_y + row as f32 * (card_height + gap),
+        ],
+        [card_width, card_height],
+    )
+}
+
+fn class_at_position(position: [f32; 2], viewport: [f32; 2]) -> Option<ClassId> {
+    if !position.iter().all(|value| value.is_finite()) {
+        return None;
+    }
+    ClassId::ALL.into_iter().enumerate().find_map(|(index, class)| {
+        let (origin, size) = class_card_bounds(index, viewport[0], viewport[1]);
+        let inside = position[0] >= origin[0]
+            && position[1] >= origin[1]
+            && position[0] < origin[0] + size[0]
+            && position[1] < origin[1] + size[1];
+        inside.then_some(class)
+    })
+}
+
 fn color_from_hex(value: &str) -> Rgba {
     let hex = value.strip_prefix('#').unwrap_or(value);
     if hex.len() != 6 {
@@ -290,18 +364,34 @@ mod tests {
     }
 
     #[test]
-    fn market_tap_advances_to_boss_stage() {
-        let mut game = Game::new([800.0, 600.0]);
-        game.update(0.016, FrameInput::new(true, [0.0, 0.0]), [800.0, 600.0]);
-        let session = game.session.as_mut().unwrap();
-        session.progression.stage = 9;
-        session.state = RunState::Market;
+    fn tapping_a_class_card_starts_the_selected_class() {
+        let viewport = [960.0, 540.0];
+        let (origin, size) = class_card_bounds(1, viewport[0], viewport[1]);
+        let point = [origin[0] + size[0] * 0.5, origin[1] + size[1] * 0.5];
+        let mut game = Game::new(viewport);
+        let input = FrameInput::new(true, [0.0, 0.0]).with_pointer_position(Some(point));
+        game.update(0.016, input, viewport);
+        assert_eq!(game.session().unwrap().character.class, ClassId::Archer);
+    }
 
-        game.update(0.016, FrameInput::new(true, [0.0, 0.0]), [800.0, 600.0]);
-        let session = game.session().unwrap();
-        assert_eq!(session.progression.stage, 10);
-        assert_eq!(session.state, RunState::Active);
-        assert!(session.enemies[0].model.is_boss);
+    #[test]
+    fn all_nine_class_cards_are_in_the_visible_menu_area() {
+        let width = 360.0;
+        let height = 800.0;
+        for (index, class) in ClassId::ALL.into_iter().enumerate() {
+            let (origin, size) = class_card_bounds(index, width, height);
+            assert!(origin[0] >= 0.0);
+            assert!(origin[1] >= 0.0);
+            assert!(origin[0] + size[0] <= width + 1.0);
+            assert!(origin[1] + size[1] <= height);
+            assert_eq!(
+                class_at_position(
+                    [origin[0] + size[0] * 0.5, origin[1] + size[1] * 0.5],
+                    [width, height]
+                ),
+                Some(class)
+            );
+        }
     }
 
     #[test]

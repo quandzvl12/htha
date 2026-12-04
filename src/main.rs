@@ -19,7 +19,7 @@ mod platform;
 mod render;
 
 use game::Game;
-use input::FrameInput;
+use input::{FrameInput, TouchStick};
 use render::{backend, wgpu_renderer::WgpuRenderer};
 
 #[derive(Default)]
@@ -29,11 +29,18 @@ struct NativeApp {
     game: Option<Game>,
     pressed_keys: HashSet<KeyCode>,
     pointer_pressed: bool,
+    pointer_position: Option<[f32; 2]>,
+    touch_stick: TouchStick,
     last_frame: Option<Instant>,
 }
 
 impl NativeApp {
     fn movement(&self) -> [f32; 2] {
+        let touch_movement = self.touch_stick.movement();
+        if touch_movement != [0.0, 0.0] {
+            return touch_movement;
+        }
+
         let left = self.pressed_keys.contains(&KeyCode::ArrowLeft)
             || self.pressed_keys.contains(&KeyCode::KeyA);
         let right = self.pressed_keys.contains(&KeyCode::ArrowRight)
@@ -68,7 +75,8 @@ impl NativeApp {
         let input = FrameInput::new(
             std::mem::replace(&mut self.pointer_pressed, false),
             self.movement(),
-        );
+        )
+        .with_pointer_position(self.pointer_position);
 
         let viewport = [size.width as f32, size.height as f32];
         let game = self.game.get_or_insert_with(|| Game::new(viewport));
@@ -131,6 +139,8 @@ impl ApplicationHandler for NativeApp {
         self.renderer = None;
         self.window = None;
         self.last_frame = None;
+        self.pressed_keys.clear();
+        self.touch_stick = TouchStick::default();
     }
 
     fn window_event(
@@ -155,6 +165,9 @@ impl ApplicationHandler for NativeApp {
                 }
             }
             WindowEvent::RedrawRequested => self.redraw(event_loop),
+            WindowEvent::CursorMoved { position, .. } => {
+                self.pointer_position = Some([position.x as f32, position.y as f32]);
+            }
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(code) = event.physical_key {
                     match event.state {
@@ -162,6 +175,7 @@ impl ApplicationHandler for NativeApp {
                             self.pressed_keys.insert(code);
                             if code == KeyCode::Enter || code == KeyCode::Space {
                                 self.pointer_pressed = true;
+                                self.pointer_position = None;
                             }
                         }
                         ElementState::Released => {
@@ -175,10 +189,39 @@ impl ApplicationHandler for NativeApp {
                 button: MouseButton::Left,
                 ..
             } => self.pointer_pressed = true,
-            WindowEvent::Touch(touch) if touch.phase == TouchPhase::Started => {
-                self.pointer_pressed = true
+            WindowEvent::Touch(touch) => {
+                let point = [touch.location.x as f32, touch.location.y as f32];
+                match touch.phase {
+                    TouchPhase::Started => {
+                        self.pointer_position = Some(point);
+                        let playing = self.game.as_ref().is_some_and(Game::is_playing);
+                        let viewport = self
+                            .window
+                            .as_ref()
+                            .map(|window| window.inner_size())
+                            .unwrap_or_default();
+                        let is_left_movement_zone = playing
+                            && point[0] <= viewport.width as f32 * 0.48
+                            && point[1] >= viewport.height as f32 * 0.42;
+                        if is_left_movement_zone {
+                            self.touch_stick.begin(touch.id, point);
+                        } else {
+                            self.pointer_pressed = true;
+                        }
+                    }
+                    TouchPhase::Moved => {
+                        self.touch_stick.update(touch.id, point);
+                    }
+                    TouchPhase::Ended | TouchPhase::Cancelled => {
+                        self.touch_stick.end(touch.id);
+                    }
+                }
             }
-            WindowEvent::Focused(false) => self.pressed_keys.clear(),
+            WindowEvent::Focused(false) => {
+                self.pressed_keys.clear();
+                self.touch_stick = TouchStick::default();
+                self.pointer_pressed = false;
+            }
             _ => {}
         }
     }
