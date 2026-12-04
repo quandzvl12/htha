@@ -7,10 +7,7 @@ use wgpu::util::DeviceExt;
 use winit::{dpi::PhysicalSize, window::Window};
 
 use super::{
-    backend::GraphicsBackend,
-    frame::Frame,
-    geometry::frame_batches,
-    texture::TextureData,
+    backend::GraphicsBackend, frame::Frame, geometry::frame_batches, texture::TextureData,
 };
 
 const WHITE_TEXTURE_KEY: &str = "__htah_white";
@@ -322,7 +319,9 @@ impl WgpuRenderer {
     }
 
     pub fn texture_dimensions(&self, key: &str) -> Option<[u32; 2]> {
-        self.textures.get(key).map(|texture| [texture.width, texture.height])
+        self.textures
+            .get(key)
+            .map(|texture| [texture.width, texture.height])
     }
 
     pub fn resize(&mut self, size: PhysicalSize<u32>) {
@@ -358,17 +357,21 @@ impl WgpuRenderer {
 
         let mut gpu_batches = Vec::with_capacity(batches.len());
         for batch in batches {
-            let texture_key = batch.texture_key.unwrap_or_else(|| WHITE_TEXTURE_KEY.to_owned());
+            let texture_key = batch
+                .texture_key
+                .unwrap_or_else(|| WHITE_TEXTURE_KEY.to_owned());
             if !self.textures.contains_key(&texture_key) {
                 return Err(format!(
                     "Frame references texture '{texture_key}', but it has not been loaded"
                 ));
             }
-            let vertex_buffer = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("HTAH frame vertex batch"),
-                contents: cast_slice(&batch.vertices),
-                usage: wgpu::BufferUsages::VERTEX,
-            });
+            let vertex_buffer = self
+                .device
+                .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("HTAH frame vertex batch"),
+                    contents: cast_slice(&batch.vertices),
+                    usage: wgpu::BufferUsages::VERTEX,
+                });
             gpu_batches.push((texture_key, vertex_buffer, batch.vertices.len() as u32));
         }
 
