@@ -10,6 +10,7 @@ on:
       - src/**
       - assets/**
       - .github/workflows/android-vulkan-build.yml
+
   workflow_dispatch:
 
 permissions:
@@ -60,7 +61,7 @@ jobs:
         run: cargo install cargo-apk --locked
 
       - name: Build Rust Android APK
-        run: cargo apk build --target aarch64-linux-android
+        run: cargo apk build --lib --target aarch64-linux-android
 
       - name: Verify and stage APK
         shell: bash
