@@ -36,7 +36,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          yes | sdkmanager --sdk_root="${ANDROID_SDK_ROOT}" \
+          sdkmanager --sdk_root="${ANDROID_SDK_ROOT}" --install \
             "platforms;android-35" \
             "build-tools;35.0.0" \
             "ndk;27.2.12479018"
