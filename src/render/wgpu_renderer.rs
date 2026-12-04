@@ -275,9 +275,7 @@ impl WgpuRenderer {
         if key.trim().is_empty() {
             return Err("Texture key cannot be empty".to_owned());
         }
-        if key == WHITE_TEXTURE_KEY
-            && (width != 1 || height != 1 || rgba8 != [255, 255, 255, 255])
-        {
+        if key == WHITE_TEXTURE_KEY && (width != 1 || height != 1 || rgba8 != [255, 255, 255, 255]) {
             // The built-in white pixel is reserved for solid-color geometry.
             return Err("The built-in white texture key is reserved".to_owned());
         }
