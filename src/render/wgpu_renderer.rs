@@ -45,9 +45,9 @@ impl WgpuRenderer {
                 force_fallback_adapter: false,
             })
             .await
-            .map_err(|error| {
+            .ok_or_else(|| {
                 format!(
-                    "No {} graphics adapter is available for this surface: {error}",
+                    "No {} graphics adapter is available for this surface",
                     backend.name()
                 )
             })?;
@@ -58,7 +58,6 @@ impl WgpuRenderer {
                 required_features: wgpu::Features::empty(),
                 required_limits: wgpu::Limits::default(),
                 memory_hints: wgpu::MemoryHints::Performance,
-                trace: wgpu::Trace::Off,
             })
             .await
             .map_err(|error| format!("Failed to create WGPU device: {error}"))?;
@@ -174,6 +173,9 @@ impl WgpuRenderer {
             Err(wgpu::SurfaceError::Timeout) => return Ok(()),
             Err(wgpu::SurfaceError::OutOfMemory) => {
                 return Err("WGPU ran out of graphics memory".to_owned())
+            }
+            Err(wgpu::SurfaceError::Other) => {
+                return Err("WGPU surface reported an unclassified presentation error".to_owned())
             }
         };
 
