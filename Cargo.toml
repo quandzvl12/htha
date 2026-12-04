@@ -5,6 +5,10 @@ edition = "2021"
 description = "HTAH Adventure - native Rust mobile game"
 license = "UNLICENSED"
 
+[lib]
+name = "htah_adventure"
+crate-type = ["cdylib", "rlib"]
+
 [dependencies]
 bytemuck = { version = "1", features = ["derive"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
