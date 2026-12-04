@@ -399,3 +399,45 @@ The source inventory and subsystem map exist, but the following source-to-Rust b
 - [ ] Trace every persistent key and profile/class/rune save variant into explicit migration fixtures and data validation rules.
 
 These are audit/feature-parity tasks, not permission to simplify or omit the legacy behavior. The original HTML remains the reference until the corresponding Rust replacement passes its checks.
+
+
+## Detailed legacy-rule audit — 2026-12-04
+
+The following facts were verified against the corresponding functions in the legacy `index.html` on `main`. They are source references for future ports; they are not claims that these systems are already present in Rust.
+
+### Boss catalog and hazards
+
+- The `bossCast` path has a separate `hiddenBoss` branch. It emits a tier-scaled fan of up to 13 projectiles, then uses a distinct dash hazard for the `tayhung` hidden boss or a curse plus delayed pool hazard for the other hidden-boss path. It calls `bossCastNew` from tier 9 onward.
+- `BOSS_NEW` begins at tier 9. The baseline catalog grows through tier 100, including a 20-entry special tier catalog. Tier 19–100 also adds a repeating combination of 11 mechanism families and 8 elemental variants.
+- The apex catalog is 20 mechanism families multiplied by 8 elements (160 unlock entries), distributed across tiers 101–300. Unlock tier is calculated from the catalog index rather than from a random roll.
+- `bossCastNew` always includes the newest unlocked entry, then chooses additional entries from the unlocked pool. It chooses up to four concurrent entries below tier 101 and up to five from tier 101; its damage/effect scale is capped at 6. Tier 18+ bosses enrage below 50% HP, increasing speed by 1.5× and outgoing damage by 1.25×.
+- The legacy `bossImmune` predicate is true for bosses when `stage >= 700`. It must be preserved as a separate stage gate and reconciled with the source's other boss damage rules; do not replace it with a generic all-boss immunity flag.
+- `updateHazards` handles at least six distinct hazard families: `blast`, `bolt`, `dash`, `clone`, `beam` and `pool`. It also updates vulnerability, curse, slow and periodic burn state. Each family has its own warning, active lifetime, collision or periodic behavior and must be ported separately.
+
+### Random events and Challenge Mode
+
+- Non-market, non-boss stages can receive a chest at stage creation (22% roll in the current source path). Opening it grants `round(150 + stage * 2.4)` gold and one generated weapon or armor item.
+- The first random meteor event check is scheduled after a random 14–22 seconds. A meteor event lasts 5.5 seconds, emits 9–13 warning/impact hazards at 0.5-second intervals, then the next event is scheduled 32–50 seconds later. Meteor impacts use neutral blast hazards and damage based on player max HP.
+- Heart drops are independently scheduled on a random 16–30 second cadence.
+- Challenge Mode is an infinite-survival mode. `challengeElapsed` accumulates elapsed game time only while the mode is active. The score is `round(challengeElapsed) + stage * 8 + kills * 2`; submission is guarded so it happens once and the local leaderboard keeps the top 20 entries under `hanhTrinhAnhHungLeaderboard`. The entry records name, avatar, profile level, score/time, stage, kills, class and timestamp.
+
+### Multiplayer protocol boundary
+
+- Peer lobby/co-op is a separate PeerJS reliable data-connection path, not the server WebSocket presence path. Host rooms reject new connections once five guests are connected or a run is active; guests join with the short room code.
+- Host-side message types observed in `hostHandleData`: `join`, `startAck`, `ready`, `pos`, `dmg`, `dead` and `reviveRequest`.
+- Guest-side message types observed in `guestHandleData`: `welcome`, `lobby`, `start`, `snap`, `stage`, `revive`, `hurt`, `kill` and `gameover`.
+- The host builds per-guest snapshots. The snapshot includes player state, nearby enemies (with a separate boss inclusion rule), enemy shots, hostile hazards and friendly shots, each with its own spatial distance and item cap. Snapshot cadence is controlled by `SNAP_DT`; this cadence and all list caps need to become explicit protocol constants and tests in Rust.
+- The separate `/ws?token=...` channel remains a distinct presence/position protocol and must not be folded into PeerJS co-op.
+
+### Special-class and rendering/audio facts
+
+- Slime/special-class behavior includes Predator mode (a toggle with a 30%-of-max-mana activation cost), enemy absorption, up to five stored absorbed forms, a 1.5% non-boss stolen-skill chance, a 10-second absorbed-form activation with a 1.5× damage buff, and an Azathoth cast that selects among six named effects. Soul Gluttony creates a 50-second player-following zone that deals periodic damage and returns part of that damage as HP and mana. These are separate mechanics, not a single generic transform skill.
+- `buildGround` produces a repeating 512×512 procedural canvas texture with layered ground ellipses, specks, cracks and glow marks. `drawWorld` clips the playfield, draws decor and adds edge shading; `drawMinimap` caches its terrain/prop base and overlays player/enemy/boss markers and the camera viewport. Replacing these with a flat grid would lose visible source behavior.
+- At the audited source point `musicFor()` is a no-op and background music is commented out; the sound-effects subsystem uses WebAudio synthesis. The audio port should therefore distinguish real active SFX behavior from dormant music hooks rather than inventing a soundtrack.
+
+### Audit coverage still open
+
+- [ ] Read and catalogue every individual `BOSS_NEW` / `BOSS_SPECIAL_2` / `BOSS_APEX_MECH` effect body and its elemental modifier, then create per-mechanic parity fixtures.
+- [ ] Trace the complete host/guest message payload schemas and authority/validation rules, not just the message type names.
+- [ ] Finish extracting all event timing, chest interaction, heart/drop rules and stage transition edge cases into tests.
+- [ ] Trace every special-class effect and its timers/cooldowns into separate Rust behaviors.
