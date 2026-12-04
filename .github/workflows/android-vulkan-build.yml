@@ -1,0 +1,77 @@
+name: Android Vulkan preview APK
+
+on:
+  push:
+    branches:
+      - rust-native-migration
+    paths:
+      - Cargo.toml
+      - Cargo.lock
+      - src/**
+      - assets/**
+      - .github/workflows/android-vulkan-build.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-vulkan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-arm64-apk:
+    name: Build native Rust APK (ARM64 / Vulkan)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out migration branch
+        uses: actions/checkout@v4
+
+      - name: Install Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
+            ndk;27.2.12479018
+
+      - name: Install Rust Android target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Configure Android NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          NDK_DIR="${ANDROID_SDK_ROOT}/ndk/27.2.12479018"
+          test -d "$NDK_DIR"
+          echo "ANDROID_HOME=${ANDROID_SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$NDK_DIR" >> "$GITHUB_ENV"
+
+      - name: Install cargo-apk
+        run: cargo install cargo-apk --locked
+
+      - name: Build Rust Android APK
+        run: cargo apk build --release --target aarch64-linux-android
+
+      - name: Verify and stage APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_PATH="$(find target -type f -name '*.apk' -print -quit)"
+          test -n "$APK_PATH"
+          mkdir -p dist
+          cp "$APK_PATH" dist/htah-adventure-rust-vulkan-arm64.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging dist/htah-adventure-rust-vulkan-arm64.apk | grep -E "package:|sdkVersion|targetSdkVersion"
+          ls -lh dist/htah-adventure-rust-vulkan-arm64.apk
+
+      - name: Upload installable preview APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: htah-rust-vulkan-arm64-apk
+          path: dist/htah-adventure-rust-vulkan-arm64.apk
+          if-no-files-found: error
+          retention-days: 14
