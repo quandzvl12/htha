@@ -27,7 +27,10 @@ impl Vertex {
         let width = viewport[0].max(1.0);
         let height = viewport[1].max(1.0);
         Self {
-            position: [screen[0] / width * 2.0 - 1.0, 1.0 - screen[1] / height * 2.0],
+            position: [
+                screen[0] / width * 2.0 - 1.0,
+                1.0 - screen[1] / height * 2.0,
+            ],
             color: [color.r, color.g, color.b, color.a],
             uv,
         }
@@ -46,11 +49,19 @@ pub fn frame_batches(frame: &Frame, viewport: [f32; 2]) -> Vec<GeometryBatch> {
 
     for command in &frame.commands {
         match command {
-            DrawCommand::Rectangle { origin, size, color } => {
+            DrawCommand::Rectangle {
+                origin,
+                size,
+                color,
+            } => {
                 let batch = batch_for(&mut batches, None);
                 push_rectangle(batch, *origin, *size, *color, frame.camera, viewport);
             }
-            DrawCommand::Circle { center, radius, color } => {
+            DrawCommand::Circle {
+                center,
+                radius,
+                color,
+            } => {
                 let batch = batch_for(&mut batches, None);
                 push_circle(batch, *center, *radius, *color, frame.camera, viewport);
             }
@@ -226,10 +237,22 @@ fn push_ring(
     for index in 0..SEGMENTS {
         let a0 = index as f32 * std::f32::consts::TAU / SEGMENTS as f32;
         let a1 = (index + 1) as f32 * std::f32::consts::TAU / SEGMENTS as f32;
-        let inner0 = [center[0] + a0.cos() * inner_radius, center[1] + a0.sin() * inner_radius];
-        let outer0 = [center[0] + a0.cos() * outer_radius, center[1] + a0.sin() * outer_radius];
-        let inner1 = [center[0] + a1.cos() * inner_radius, center[1] + a1.sin() * inner_radius];
-        let outer1 = [center[0] + a1.cos() * outer_radius, center[1] + a1.sin() * outer_radius];
+        let inner0 = [
+            center[0] + a0.cos() * inner_radius,
+            center[1] + a0.sin() * inner_radius,
+        ];
+        let outer0 = [
+            center[0] + a0.cos() * outer_radius,
+            center[1] + a0.sin() * outer_radius,
+        ];
+        let inner1 = [
+            center[0] + a1.cos() * inner_radius,
+            center[1] + a1.sin() * inner_radius,
+        ];
+        let outer1 = [
+            center[0] + a1.cos() * outer_radius,
+            center[1] + a1.sin() * outer_radius,
+        ];
 
         let i0 = Vertex::new(inner0, color, [0.5, 0.5], camera, viewport);
         let o0 = Vertex::new(outer0, color, [0.5, 0.5], camera, viewport);
@@ -360,7 +383,12 @@ mod tests {
     fn sprite_vertices_keep_requested_uv_region() {
         let mut builder = FrameBuilder::new(Rgba::rgb(0, 0, 0));
         let uv = UvRect::new([0.25, 0.5], [0.5, 0.75]);
-        builder.sprite("hero", [10.0, 20.0, 30.0, 40.0], uv, Rgba::rgb(255, 255, 255));
+        builder.sprite(
+            "hero",
+            [10.0, 20.0, 30.0, 40.0],
+            uv,
+            Rgba::rgb(255, 255, 255),
+        );
         let batches = frame_batches(&builder.finish(), [100.0, 100.0]);
         assert_eq!(batches.len(), 1);
         assert_eq!(batches[0].texture_key.as_deref(), Some("hero"));
@@ -382,8 +410,18 @@ mod tests {
     fn adjacent_commands_with_the_same_texture_are_batched_together() {
         let mut builder = FrameBuilder::new(Rgba::rgb(0, 0, 0));
         let uv = UvRect::new([0.0, 0.0], [1.0, 1.0]);
-        builder.sprite("hero", [0.0, 0.0, 10.0, 10.0], uv, Rgba::rgb(255, 255, 255));
-        builder.sprite("hero", [10.0, 0.0, 10.0, 10.0], uv, Rgba::rgb(255, 255, 255));
+        builder.sprite(
+            "hero",
+            [0.0, 0.0, 10.0, 10.0],
+            uv,
+            Rgba::rgb(255, 255, 255),
+        );
+        builder.sprite(
+            "hero",
+            [10.0, 0.0, 10.0, 10.0],
+            uv,
+            Rgba::rgb(255, 255, 255),
+        );
         builder.rectangle([0.0, 0.0], [5.0, 5.0], Rgba::rgb(255, 0, 0));
         let batches = frame_batches(&builder.finish(), [100.0, 100.0]);
         assert_eq!(batches.len(), 2);
@@ -394,7 +432,13 @@ mod tests {
     #[test]
     fn text_is_rendered_as_bitmap_glyph_geometry() {
         let mut builder = FrameBuilder::new(Rgba::rgb(0, 0, 0));
-        builder.text("HTAH", [100.0, 30.0], 14.0, Rgba::rgb(255, 255, 255), TextAlign::Left);
+        builder.text(
+            "HTAH",
+            [100.0, 30.0],
+            14.0,
+            Rgba::rgb(255, 255, 255),
+            TextAlign::Left,
+        );
         let vertices = frame_vertices(&builder.finish(), [200.0, 100.0]);
         assert!(!vertices.is_empty());
         assert_eq!(vertices.len() % 6, 0);
