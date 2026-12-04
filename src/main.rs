@@ -1,10 +1,6 @@
 #![cfg_attr(target_os = "android", no_main)]
 
-use std::{
-    collections::HashSet,
-    sync::Arc,
-    time::Instant,
-};
+use std::{collections::HashSet, sync::Arc, time::Instant};
 
 use winit::{
     application::ApplicationHandler,
@@ -111,21 +107,19 @@ impl ApplicationHandler for NativeApp {
         );
         let size = window.inner_size();
 
-        match pollster::block_on(WgpuRenderer::new(
-            window.clone(),
-            size,
-            backend::current(),
-        )) {
+        match pollster::block_on(WgpuRenderer::new(window.clone(), size, backend::current())) {
             Ok(renderer) => {
                 self.renderer = Some(renderer);
-                self.game.get_or_insert_with(|| {
-                    Game::new([size.width as f32, size.height as f32])
-                });
+                self.game
+                    .get_or_insert_with(|| Game::new([size.width as f32, size.height as f32]));
                 self.last_frame = Some(Instant::now());
                 self.window = Some(window);
             }
             Err(error) => {
-                eprintln!("HTAH could not initialize {}: {error}", backend::current().name());
+                eprintln!(
+                    "HTAH could not initialize {}: {error}",
+                    backend::current().name()
+                );
                 event_loop.exit();
             }
         }
