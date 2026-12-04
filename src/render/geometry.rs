@@ -410,12 +410,7 @@ mod tests {
     fn adjacent_commands_with_the_same_texture_are_batched_together() {
         let mut builder = FrameBuilder::new(Rgba::rgb(0, 0, 0));
         let uv = UvRect::new([0.0, 0.0], [1.0, 1.0]);
-        builder.sprite(
-            "hero",
-            [0.0, 0.0, 10.0, 10.0],
-            uv,
-            Rgba::rgb(255, 255, 255),
-        );
+        builder.sprite("hero", [0.0, 0.0, 10.0, 10.0], uv, Rgba::rgb(255, 255, 255));
         builder.sprite(
             "hero",
             [10.0, 0.0, 10.0, 10.0],
