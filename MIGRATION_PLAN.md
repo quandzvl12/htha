@@ -441,3 +441,16 @@ The following facts were verified against the corresponding functions in the leg
 - [ ] Trace the complete host/guest message payload schemas and authority/validation rules, not just the message type names.
 - [ ] Finish extracting all event timing, chest interaction, heart/drop rules and stage transition edge cases into tests.
 - [ ] Trace every special-class effect and its timers/cooldowns into separate Rust behaviors.
+
+
+## Renderer micro-stage — safe, copy-free texture upload
+
+- [x] Calculate expected RGBA8 byte length with checked arithmetic.
+- [x] Reject zero dimensions, overflow and short/extra pixel data before allocating a GPU texture.
+- [x] Check device texture dimension limits before validating or copying pixel data.
+- [x] Upload an existing `TextureData` slice directly; do not clone its pixel vector for the renderer.
+- [x] Check the per-row RGBA8 byte count before passing it to WGPU.
+- [x] Add CPU unit tests for valid length, zero dimensions, arithmetic overflow and wrong pixel lengths.
+- [ ] Exercise uploads against actual Vulkan and Metal devices; desktop CI cannot prove mobile-driver behavior.
+
+This is a completed CPU-side validation micro-stage. It does not claim that original game assets or mobile asset-packaging providers have been integrated.

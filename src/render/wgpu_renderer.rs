@@ -248,7 +248,8 @@ impl WgpuRenderer {
         key: impl Into<String>,
         data: &TextureData,
     ) -> Result<(), String> {
-        self.upload_texture_rgba8(&key.into(), data.width, data.height, &data.rgba8)
+        let key = key.into();
+        self.upload_texture_pixels(&key, data.width, data.height, &data.rgba8)
     }
 
     /// Upload decoded RGBA8 pixels. Existing keys are replaced atomically after
@@ -260,22 +261,37 @@ impl WgpuRenderer {
         height: u32,
         rgba8: &[u8],
     ) -> Result<(), String> {
+        self.upload_texture_pixels(key, width, height, rgba8)
+    }
+
+    /// Validate and upload a borrowed pixel slice without making a CPU-side copy.
+    fn upload_texture_pixels(
+        &mut self,
+        key: &str,
+        width: u32,
+        height: u32,
+        rgba8: &[u8],
+    ) -> Result<(), String> {
         if key.trim().is_empty() {
             return Err("Texture key cannot be empty".to_owned());
         }
-        if key == WHITE_TEXTURE_KEY {
+        if key == WHITE_TEXTURE_KEY
+            && (width != 1 || height != 1 || rgba8 != [255, 255, 255, 255])
+        {
             // The built-in white pixel is reserved for solid-color geometry.
-            if width != 1 || height != 1 || rgba8 != [255, 255, 255, 255] {
-                return Err("The built-in white texture key is reserved".to_owned());
-            }
+            return Err("The built-in white texture key is reserved".to_owned());
         }
-        let data = TextureData::from_rgba8(width, height, rgba8.to_vec())?;
+
         let max_dimension = self.device.limits().max_texture_dimension_2d;
         if width > max_dimension || height > max_dimension {
             return Err(format!(
                 "Texture dimensions {width}x{height} exceed the GPU limit {max_dimension}"
             ));
         }
+        TextureData::validate_rgba8(width, height, rgba8)?;
+        let bytes_per_row = width
+            .checked_mul(4)
+            .ok_or_else(|| "Texture row byte count overflows WGPU limits".to_owned())?;
 
         let texture = self.device.create_texture(&wgpu::TextureDescriptor {
             label: Some(key),
@@ -301,7 +317,7 @@ impl WgpuRenderer {
             &data.rgba8,
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(width * 4),
+                bytes_per_row: Some(bytes_per_row),
                 rows_per_image: Some(height),
             },
             wgpu::Extent3d {
