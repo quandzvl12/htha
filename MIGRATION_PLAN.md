@@ -115,6 +115,15 @@ There are also dynamically generated account/profile/rune keys and a separate gu
 ### Phase 5 — Native UI, rendering, assets and audio
 Replace DOM/canvas/WebAudio with native Rust UI/rendering/audio and migrated assets.
 
+- [x] Native Winit host and WGPU surface pipeline for the desktop smoke-test.
+- [x] Textured vertex pipeline, PNG/JPEG decode and RGBA8 GPU texture upload.
+- [x] Sprite commands, named atlas regions, regular sprite-sheet UV calculation and consecutive-texture batching.
+- [x] Renderer-independent 2D camera transform and deterministic sprite-sheet animation helper.
+- [ ] Connect Android APK and iOS bundled-resource loading through a native asset provider.
+- [ ] Migrate original game sprites, UI art and audio; connect animation state to live game entities.
+- [ ] Replace bitmap smoke-test text with a proper glyph/font atlas; add clipping, layers and quality controls.
+- [ ] Profile and optimize vertex-buffer reuse, texture uploads, draw submissions and device performance.
+
 ### Phase 6 — Accounts, cloud and multiplayer
 Implement HTTP, WebSocket and peer networking against the audited server contracts.
 
@@ -126,12 +135,12 @@ Only remove HTML/JavaScript/Capacitor after all feature checks pass and both mob
 
 ## Current status
 
-The Rust app still launches into a smoke-test scene, but the gameplay-domain modules listed below have been implemented and tested independently. GitHub Actions on the migration branch has passed `cargo fmt --all -- --check`, `cargo test --all-targets` (75 tests), and `cargo check --all-targets`. Android/iOS target builds and device tests have not yet been run. The old HTML and Capacitor files remain as migration references.
+The Rust app still launches into a smoke-test scene, but the gameplay-domain modules listed below have been implemented and tested independently. The latest desktop CI run on 2026-12-04 passed `cargo fmt --all -- --check`, `cargo test --all-targets` (106 tests), and `cargo check --all-targets`. Android/iOS target builds, packaging and physical-device tests have not yet been run. The old HTML and Capacitor files remain as migration references.
 
 
 ## Rust implementation checkpoint — 2026-12-03
 
-The following domain logic has now been added to the migration branch and is covered by the current 75-test passing CI run:
+The following domain logic had been added to the migration branch by this checkpoint and was covered by the then-current 75-test CI run:
 
 - game/character.rs: all nine base class stat profiles and class lookup keys.
 - game/combat.rs: deterministic critical damage, enemy damage application, lifesteal/mana-on-hit, boss regeneration, incoming damage reduction, dodge and revive calculations.
@@ -146,7 +155,7 @@ The following domain logic has now been added to the migration branch and is cov
 - items/runes.rs: all 15 rune definitions, level probabilities, chest purchases, equipped bonus aggregation, auto-equip and excess-rune sale.
 - game/achievements.rs: 16 achievement definitions and one-time claim/reward handling.
 
-The rules above are isolated as domain code; they are not all connected to the live game loop yet. The latest green CI run proves the current Rust sources format, compile for the configured desktop targets and pass 74 unit tests; it does not prove feature parity or Android/iOS device readiness. The next integration work must connect these systems to player/enemy runtime state, implement active class ability actions and boss attack/hazard behavior, then complete UI-driven market/shop transactions, auto-equip-on-pickup, pet/summon AI and end-to-end progression.
+The rules above are isolated as domain code; they are not all connected to the live game loop yet. At this historical checkpoint, the green CI run verified formatting, desktop compilation and the then-current unit-test suite; it did not prove feature parity or Android/iOS device readiness. The next integration work must connect these systems to player/enemy runtime state, implement active class ability actions and boss attack/hazard behavior, then complete UI-driven market/shop transactions, auto-equip-on-pickup, pet/summon AI and end-to-end progression.
 
 ### Current gates still open
 
@@ -174,13 +183,15 @@ The selected mobile graphics APIs are fixed:
 - [x] Add a renderer-neutral frame command buffer for rectangles, circles, outlines and text.
 - [x] Move the smoke-test scene's drawing decisions into renderer-neutral frame generation.
 - [x] Confine temporary Macroquad drawing calls to src/render/macroquad_compat.rs.
-- [ ] Create the native WGPU instance, adapter, device, surface and presentation configuration.
-- [ ] Replace the Macroquad window/event loop with a native mobile host and connect the WGPU surface lifecycle.
-- [ ] Implement WGPU pipelines, shaders, text rendering, texture atlases, batching and resize/orientation handling.
-- [ ] Cross-compile Android and iOS targets, package each app and verify Vulkan/Metal on physical devices.
-- [ ] Remove Macroquad after the WGPU renderer and native input/window lifecycle have replaced it.
+- [x] Create the WGPU instance, compatible adapter, device, queue, surface and presentation configuration.
+- [x] Replace the Macroquad window/event loop with a native Winit host and handle native resize/focus/suspend events.
+- [x] Implement WGPU triangle pipeline, WGSL shaders, solid geometry and bitmap smoke-test text.
+- [x] Add sampled textures, sprite/atlas UVs, consecutive-texture batches, a 2D camera transform and sprite-sheet animation timing.
+- [ ] Complete native Android/iOS packaged-asset lookup and cross-compile/package both targets.
+- [ ] Verify Vulkan/Metal on physical devices and profile the renderer.
+- [x] Remove Macroquad from the compiled application dependency path. The legacy compatibility source may remain as an uncompiled reference until final cleanup.
 
-**Important status:** backend policy does not itself create a GPU device or present frames. The current smoke-test still uses the temporary Macroquad adapter. Do not describe this checkpoint as a completed Vulkan/Metal renderer.
+**Important status:** this is a real WGPU renderer validated on desktop CI. The smoke-test is not yet the original playable game; mobile package/device validation, original assets and full gameplay rendering remain open.
 
 
 ## Native WGPU renderer and Winit host — 2026-12-04
@@ -206,9 +217,11 @@ The selected mobile graphics APIs are fixed:
 - [ ] Cross-compile iOS on macOS with Xcode and verify app packaging/signing.
 - [ ] Test Vulkan initialization and surface recreation on real Android hardware.
 - [ ] Test Metal initialization, orientation/resize and suspend/resume on real iOS hardware.
-- [ ] Profile GPU upload cost and CPU tessellation; introduce reusable vertex buffers and batching before the full world renderer.
+- [ ] Profile GPU upload cost and CPU tessellation; introduce reusable vertex buffers and improve batching/texture-switch costs before the full world renderer.
 - [ ] Replace the temporary bitmap font with a proper atlas/font pipeline.
-- [ ] Add texture sampling, sprites, animation, camera transforms, clipping and quality settings.
+- [x] Add the initial texture-sampling, sprite, atlas-UV, camera-transform and animation helper path.
+- [ ] Add clipping, render layers, camera follow/dead zones and quality settings.
+- [ ] Connect filesystem texture loading to Android/iOS packaged assets and load original game art.
 
 **Verification note:** a successful desktop CI run only proves the desktop target compiles and the CPU-side tests pass. It does not prove that Vulkan or Metal initializes on a physical phone or that either native app is packaged and signed correctly.
 
@@ -222,3 +235,31 @@ The native WGPU/Winit renderer checkpoint passed the repository CI workflow on c
 - Desktop `cargo check --all-targets`: passed.
 
 This verifies the desktop build and CPU-side renderer tests only. Android Vulkan and iOS Metal cross-compilation, app packaging/signing and physical-device tests remain unverified and are still release gates.
+
+
+## Textured sprites, atlas, camera and animation — 2026-12-04
+
+Implemented on the migration branch in commit `70ccabac191b221b7cb008cb6dd025bef229c551`:
+
+- `render/frame.rs`: renderer-neutral sprite draw commands, normalized UV rectangles and per-frame camera settings.
+- `render/texture.rs`: validated RGBA8 image data and PNG/JPEG decoding.
+- `render/atlas.rs`: named pixel regions converted to normalized UVs, plus regular row-major sprite-sheet frame selection.
+- `render/animation.rs`: deterministic frame timing, looping/non-looping playback, completion state and reset.
+- `render/camera.rs`: world-to-screen transform with position, zoom and screen offset.
+- `render/geometry.rs`: sprite quad tessellation, UV propagation, camera transforms and consecutive-texture batching.
+- `render/wgpu_renderer.rs` and `assets/shaders/basic.wgsl`: GPU texture upload/bind groups, nearest-neighbour sampling, tinted sprites, PNG/JPEG file loading and a built-in white texture for solid geometry.
+
+### Validation for this checkpoint
+
+- Rust formatting: passed.
+- Unit tests: 106 passed, 0 failed.
+- Desktop `cargo check --all-targets`: passed.
+- CI run: 47290741710.
+
+### Limitations still open
+
+- The smoke-test game does not yet load the original art or use the animation helper on player/enemy entities.
+- The file-path image loader is not yet connected to Android APK assets or iOS bundle resources; a native asset-provider abstraction is still required.
+- The font is still the temporary 5×7 bitmap renderer, not a proper glyph atlas.
+- The current renderer allocates vertex buffers per batch per frame; reusable/dynamic buffers and profiling remain future optimization work.
+- Android Vulkan and iOS Metal compilation, packaging/signing and physical-device rendering/lifecycle tests remain unverified.
