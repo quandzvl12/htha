@@ -7,6 +7,9 @@ license = "UNLICENSED"
 
 [dependencies]
 macroquad = "0.4"
+# WGPU is the target renderer: Vulkan on Android and Metal on iOS.
+# Macroquad remains temporarily as a compatibility adapter during migration.
+wgpu = "24"
 
 [package.metadata.android]
 package = "com.htah.adventure"
