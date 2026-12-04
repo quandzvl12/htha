@@ -144,7 +144,7 @@ Only remove HTML/JavaScript/Capacitor after all feature checks pass and both mob
 
 ## Current status
 
-The Rust app launches into a native nine-class selection screen and a first live single-player arena. The Winit host routes touch input to an analog movement joystick and keeps keyboard movement for desktop. Character stats, enemy pursuit/attacks, melee basic attacks, first-pass ranged projectiles, kill rewards, XP and the stage 9 market/stage 10 boss transition are connected to the runtime. Three active-skill slots have native touch and 1/2/3 keyboard input with mana/cooldown enforcement and provisional class effects. The named Dinh Hanh boss has a first AI/runtime slice with HP cap, blink, slash/meteor/void projectile patterns, Time Stop, skill lock, pull, a warned black-hole hazard and enrage. On 2026-12-04, CI run `47305260522` passed formatting, all-target unit tests (**134 passed, 0 failed**) and desktop `cargo check --all-targets`. This remains a prototype slice, not feature parity. Tier-9+ and hidden-boss mechanics, exact class skill parity, Android/iOS target builds, packaging and physical-device tests remain open. The old HTML and Capacitor files remain as migration references.
+The Rust app launches into a native nine-class selection screen and a first live single-player arena. The Winit host routes touch input to an analog movement joystick and keeps keyboard movement for desktop. Character stats, enemy pursuit/attacks, melee basic attacks, first-pass ranged projectiles, kill rewards, XP and the stage 9 market/stage 10 boss transition are connected to the runtime. Three active-skill slots have native touch and 1/2/3 keyboard input with mana/cooldown enforcement and provisional class effects. The named Dinh Hanh boss has a first AI/runtime slice with HP cap, blink, a separate ranged basic-attack cadence inside 380px, slash/meteor/void projectile patterns, Time Stop, skill lock, pull, a warned black-hole hazard and enrage. On 2026-12-04, CI run `47305260522` passed formatting, all-target unit tests (**134 passed, 0 failed**) and desktop `cargo check --all-targets`. This remains a prototype slice, not feature parity. Tier-9+ and hidden-boss mechanics, exact class skill parity, Android/iOS target builds, packaging and physical-device tests remain open. The old HTML and Capacitor files remain as migration references.
 
 
 
@@ -327,6 +327,7 @@ Implemented on `rust-native-migration` through commit `8d106524fa1c20803709b335c
 - `src/game/mod.rs`: three visible skill buttons display cooldown/mana state; boss HUD shows Dinh Hanh tier/health and Time Stop or skill-disabled status.
 - `src/game/runtime.rs`: active skills validate the slot, availability, mana and cooldown, then run provisional area, projectile-burst, damage-boost, fortify and restore effects. Temporary invulnerability is separated from movement lock so it does not immobilize the player.
 - `src/game/runtime.rs`: Dinh Hanh gets a first source-guided AI slice: boss spawn HP cap, blink-to-range behavior, slash fan, tier-gated meteor and void projectile patterns, Time Stop, skill disable, player pull, black-hole pool warning/damage, and tier-18 enrage.
+- Boss ranged basic attacks have their own cooldown, fire when the player is inside 380px and apply the source-guided damage/speed/nudge behavior independently of contact damage and large skill casts.
 - Hostile boss projectiles use swept collision; the black-hole pool warns before applying repeated damage. These threats and warning zones are drawn through the existing renderer-neutral WGPU frame path.
 
 ### Validation
@@ -339,3 +340,22 @@ Implemented on `rust-native-migration` through commit `8d106524fa1c20803709b335c
 ### Scope and parity boundary
 
 This is not yet an exact port of every legacy class ability or the complete boss system. The first three skill slots are exposed for all classes; the God class's additional slots are not in the UI. Skill effects are provisional first-pass handlers rather than verified replicas of `newSkill` / `useSkill` behaviors. The named Dinh Hanh boss baseline is present, but hidden-boss patterns, tier-9+ `BOSS_NEW` skills, elemental variants, full debuff/immunity interactions and boss skill-lock timers still need a source-by-source port. Normal boss ranged attacks, complete combat feedback/animations and all class-specific projectile variants also remain open. CI verifies desktop formatting/tests/build only; Android Vulkan and iOS Metal device validation is still outstanding.
+
+
+## Boss ranged basic-attack cadence — 2026-12-04
+
+Implemented on `rust-native-migration` through commit `f1bedd694deed88e1979592da4813fd35091c275`:
+
+- `RuntimeEnemy` now keeps a separate ranged-attack cooldown alongside the contact-attack and boss-skill cooldowns.
+- Dinh Hanh fires a basic projectile when the player is within 380px, with a source-guided 120px/s travel speed, 0.7x outgoing damage and a small boss recoil/spacing nudge.
+- The normal ranged attack is processed independently of the boss's slash/meteor/void skill cast, so one timer no longer suppresses or resets the other.
+- Added a runtime test asserting the projectile direction and cooldown are applied inside the attack radius.
+
+### Validation
+
+- CI run: https://github.com/quandzvl12/htha/actions/runs/47305964804
+- `cargo fmt --all -- --check`: passed.
+- `cargo test --all-targets`: 135 passed, 0 failed.
+- `cargo check --all-targets`: passed.
+
+The remaining boss parity work is still open: hidden-boss patterns, tier-9+ `BOSS_NEW` skills, source-faithful immunity/debuff interactions and advanced effects have not been implemented. Android Vulkan and iOS Metal target/device validation also remain open.
