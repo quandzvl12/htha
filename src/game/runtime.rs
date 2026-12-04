@@ -924,9 +924,7 @@ impl GameSession {
             projectile.remaining_seconds -= dt;
             let end = projectile.position;
             let hit_radius = projectile.radius + 18.0;
-            if point_segment_distance_squared(self.position, start, end)
-                <= hit_radius * hit_radius
-            {
+            if point_segment_distance_squared(self.position, start, end) <= hit_radius * hit_radius {
                 let reduction = self.active_damage_reduction();
                 let rolls = [self.next_random(), self.next_random(), self.next_random()];
                 let result = hurt_player(
@@ -966,9 +964,7 @@ impl GameSession {
             hazard.tick_seconds -= dt;
             let dx = self.position.x - hazard.position.x;
             let dy = self.position.y - hazard.position.y;
-            if hazard.tick_seconds <= 0.0
-                && dx * dx + dy * dy <= (hazard.radius + 18.0).powi(2)
-            {
+            if hazard.tick_seconds <= 0.0 && dx * dx + dy * dy <= (hazard.radius + 18.0).powi(2) {
                 let reduction = self.active_damage_reduction();
                 let rolls = [self.next_random(), self.next_random(), self.next_random()];
                 let result = hurt_player(
