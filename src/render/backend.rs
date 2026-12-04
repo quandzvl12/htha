@@ -43,7 +43,7 @@ impl GraphicsBackend {
 }
 
 pub const fn current() -> GraphicsBackend {
-    GraphicsBackend::for_platform(Platform::current())
+    GraphicsBackend::for_platform(crate::platform::current())
 }
 
 #[cfg(test)]
