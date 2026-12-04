@@ -1,13 +1,26 @@
-//! WGPU surface renderer. Backend selection is strict on mobile:
-//! Android uses Vulkan and iOS uses Metal.
+//! WGPU surface renderer with texture sampling and consecutive-texture batching.
 
-use std::sync::Arc;
+use std::{collections::HashMap, path::Path, sync::Arc};
 
 use bytemuck::cast_slice;
 use wgpu::util::DeviceExt;
 use winit::{dpi::PhysicalSize, window::Window};
 
-use super::{backend::GraphicsBackend, frame::Frame, geometry::frame_vertices};
+use super::{
+    backend::GraphicsBackend,
+    frame::Frame,
+    geometry::frame_batches,
+    texture::TextureData,
+};
+
+const WHITE_TEXTURE_KEY: &str = "__htah_white";
+
+struct GpuTexture {
+    _texture: wgpu::Texture,
+    bind_group: wgpu::BindGroup,
+    width: u32,
+    height: u32,
+}
 
 pub struct WgpuRenderer {
     _instance: wgpu::Instance,
@@ -16,6 +29,9 @@ pub struct WgpuRenderer {
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
     pipeline: wgpu::RenderPipeline,
+    texture_layout: wgpu::BindGroupLayout,
+    sampler: wgpu::Sampler,
+    textures: HashMap<String, GpuTexture>,
     size: PhysicalSize<u32>,
 }
 
@@ -101,24 +117,62 @@ impl WgpuRenderer {
         };
         surface.configure(&device, &config);
 
+        let texture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("HTAH sprite texture layout"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        });
+
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("HTAH pixel-art sampler"),
+            address_mode_u: wgpu::AddressMode::ClampToEdge,
+            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            address_mode_w: wgpu::AddressMode::ClampToEdge,
+            mag_filter: wgpu::FilterMode::Nearest,
+            min_filter: wgpu::FilterMode::Nearest,
+            mipmap_filter: wgpu::FilterMode::Nearest,
+            ..Default::default()
+        });
+
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("HTAH basic 2D shader"),
+            label: Some("HTAH textured 2D shader"),
             source: wgpu::ShaderSource::Wgsl(
                 include_str!("../../assets/shaders/basic.wgsl").into(),
             ),
         });
 
-        const ATTRIBUTES: [wgpu::VertexAttribute; 2] =
-            wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x4];
+        const ATTRIBUTES: [wgpu::VertexAttribute; 3] =
+            wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x4, 2 => Float32x2];
         let vertex_layout = wgpu::VertexBufferLayout {
             array_stride: std::mem::size_of::<super::geometry::Vertex>() as wgpu::BufferAddress,
             step_mode: wgpu::VertexStepMode::Vertex,
             attributes: &ATTRIBUTES,
         };
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("HTAH textured 2D pipeline layout"),
+            bind_group_layouts: &[&texture_layout],
+            push_constant_ranges: &[],
+        });
 
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("HTAH 2D triangle pipeline"),
-            layout: None,
+            label: Some("HTAH textured 2D triangle pipeline"),
+            layout: Some(&pipeline_layout),
             vertex: wgpu::VertexState {
                 module: &shader,
                 entry_point: Some("vs_main"),
@@ -145,15 +199,130 @@ impl WgpuRenderer {
             cache: None,
         });
 
-        Ok(Self {
+        let mut renderer = Self {
             _instance: instance,
             surface,
             device,
             queue,
             config,
             pipeline,
+            texture_layout,
+            sampler,
+            textures: HashMap::new(),
             size,
-        })
+        };
+        renderer.upload_texture_rgba8(WHITE_TEXTURE_KEY, 1, 1, &[255, 255, 255, 255])?;
+        Ok(renderer)
+    }
+
+    /// Decode a PNG/JPEG file and upload it under a stable key used by sprite commands.
+    pub fn load_texture(
+        &mut self,
+        key: impl Into<String>,
+        path: impl AsRef<Path>,
+    ) -> Result<(), String> {
+        let data = TextureData::load(path)?;
+        self.upload_texture_data(key, &data)
+    }
+
+    pub fn upload_texture_data(
+        &mut self,
+        key: impl Into<String>,
+        data: &TextureData,
+    ) -> Result<(), String> {
+        self.upload_texture_rgba8(&key.into(), data.width, data.height, &data.rgba8)
+    }
+
+    /// Upload decoded RGBA8 pixels. Existing keys are replaced atomically after
+    /// the new GPU texture and bind group have been created successfully.
+    pub fn upload_texture_rgba8(
+        &mut self,
+        key: &str,
+        width: u32,
+        height: u32,
+        rgba8: &[u8],
+    ) -> Result<(), String> {
+        if key.trim().is_empty() {
+            return Err("Texture key cannot be empty".to_owned());
+        }
+        if key == WHITE_TEXTURE_KEY {
+            // The built-in white pixel is reserved for solid-color geometry.
+            if width != 1 || height != 1 || rgba8 != [255, 255, 255, 255] {
+                return Err("The built-in white texture key is reserved".to_owned());
+            }
+        }
+        let data = TextureData::from_rgba8(width, height, rgba8.to_vec())?;
+        let max_dimension = self.device.limits().max_texture_dimension_2d;
+        if width > max_dimension || height > max_dimension {
+            return Err(format!(
+                "Texture dimensions {width}x{height} exceed the GPU limit {max_dimension}"
+            ));
+        }
+
+        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some(key),
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        self.queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture: &texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            &data.rgba8,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(width * 4),
+                rows_per_image: Some(height),
+            },
+            wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+        );
+
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some(key),
+            layout: &self.texture_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
+            ],
+        });
+
+        self.textures.insert(
+            key.to_owned(),
+            GpuTexture {
+                _texture: texture,
+                bind_group,
+                width,
+                height,
+            },
+        );
+        Ok(())
+    }
+
+    pub fn texture_dimensions(&self, key: &str) -> Option<[u32; 2]> {
+        self.textures.get(key).map(|texture| [texture.width, texture.height])
     }
 
     pub fn resize(&mut self, size: PhysicalSize<u32>) {
@@ -185,19 +354,23 @@ impl WgpuRenderer {
         let view = surface_texture
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
-        let vertices = frame_vertices(frame, [self.size.width as f32, self.size.height as f32]);
-        let vertex_buffer = if vertices.is_empty() {
-            None
-        } else {
-            Some(
-                self.device
-                    .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                        label: Some("HTAH frame vertices"),
-                        contents: cast_slice(&vertices),
-                        usage: wgpu::BufferUsages::VERTEX,
-                    }),
-            )
-        };
+        let batches = frame_batches(frame, [self.size.width as f32, self.size.height as f32]);
+
+        let mut gpu_batches = Vec::with_capacity(batches.len());
+        for batch in batches {
+            let texture_key = batch.texture_key.unwrap_or_else(|| WHITE_TEXTURE_KEY.to_owned());
+            if !self.textures.contains_key(&texture_key) {
+                return Err(format!(
+                    "Frame references texture '{texture_key}', but it has not been loaded"
+                ));
+            }
+            let vertex_buffer = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("HTAH frame vertex batch"),
+                contents: cast_slice(&batch.vertices),
+                usage: wgpu::BufferUsages::VERTEX,
+            });
+            gpu_batches.push((texture_key, vertex_buffer, batch.vertices.len() as u32));
+        }
 
         let mut encoder = self
             .device
@@ -221,17 +394,22 @@ impl WgpuRenderer {
             })];
 
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("HTAH 2D render pass"),
+                label: Some("HTAH textured 2D render pass"),
                 color_attachments: &color_attachments,
                 depth_stencil_attachment: None,
                 timestamp_writes: None,
                 occlusion_query_set: None,
             });
 
-            if let Some(vertex_buffer) = &vertex_buffer {
+            for (texture_key, vertex_buffer, vertex_count) in &gpu_batches {
+                let texture = self
+                    .textures
+                    .get(texture_key)
+                    .expect("texture keys were validated before render pass");
                 pass.set_pipeline(&self.pipeline);
+                pass.set_bind_group(0, &texture.bind_group, &[]);
                 pass.set_vertex_buffer(0, vertex_buffer.slice(..));
-                pass.draw(0..vertices.len() as u32, 0..1);
+                pass.draw(0..*vertex_count, 0..1);
             }
         }
 

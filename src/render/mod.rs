@@ -1,11 +1,16 @@
 //! WGPU rendering implementation shared by Android (Vulkan) and iOS (Metal).
 //!
-//! Game logic emits renderer-neutral frame commands. The native host owns the
-//! winit window and WGPU surface lifecycle; this module owns GPU resources.
+//! Gameplay produces renderer-neutral frames. The WGPU backend owns GPU
+//! resources; atlas, animation and camera calculations are CPU-side modules.
 
+pub mod animation;
+pub mod atlas;
 pub mod backend;
+pub mod camera;
 pub mod frame;
 pub mod geometry;
+pub mod texture;
 pub mod wgpu_renderer;
 
-pub use frame::{Frame, FrameBuilder, Rgba, TextAlign};
+pub use camera::Camera2D;
+pub use frame::{Frame, FrameBuilder, Rect, Rgba, TextAlign, UvRect};
