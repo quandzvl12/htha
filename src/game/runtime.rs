@@ -644,11 +644,12 @@ impl GameSession {
         let lifetime = (self.character.range / speed.max(1.0) + 0.4).clamp(0.3, 3.5);
         for index in 0..count {
             let angle = std::f64::consts::TAU * index as f64 / count as f64;
+            let critical_roll = self.next_random();
             self.launch_projectile_direction(
                 angle.cos(),
                 angle.sin(),
                 damage,
-                self.next_random(),
+                critical_roll,
                 speed.max(1.0),
                 lifetime,
                 5.5,

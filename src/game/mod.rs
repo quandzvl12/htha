@@ -19,7 +19,7 @@ use crate::{
 use self::{
     character::{definition, ClassId},
     class_skills::starting_skills,
-    runtime::{GameSession, RunState, SkillUseResult},
+    runtime::{GameSession, RunState},
     state::Screen,
 };
 
