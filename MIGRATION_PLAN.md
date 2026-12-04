@@ -359,3 +359,43 @@ Implemented on `rust-native-migration` through commit `f1bedd694deed88e1979592da
 - `cargo check --all-targets`: passed.
 
 The remaining boss parity work is still open: hidden-boss patterns, tier-9+ `BOSS_NEW` skills, source-faithful immunity/debuff interactions and advanced effects have not been implemented. Android Vulkan and iOS Metal target/device validation also remain open.
+
+
+## Delivery roadmap — six waves and twelve stages
+
+The delivery schedule is organized into six two-stage waves. The existing technical phases below remain the detailed engineering checklist; this table is the user-facing execution order.
+
+| Wave | Stage A | Stage B | Exit gate |
+|---|---|---|---|
+| 1 | Legacy source audit and parity map | WGPU renderer reliability and frame pipeline | Source gaps are explicit; renderer is stable and tested |
+| 2 | Native asset/audio pipeline and animation | Source-faithful nine-class combat | Original visual assets and class actions are connected |
+| 3 | World, enemy and boss behavior | Items, economy and rewards | Core game loop and progression are integrated |
+| 4 | Complete native UI and input | Save format and legacy import | Complete playable UI and durable compatible saves |
+| 5 | Accounts and networking | Android/iOS packaging and device validation | Required network modes and real-device builds work |
+| 6 | Full parity/regression/performance testing | Remove legacy HTML/JavaScript/Capacitor | No required legacy feature or data path remains |
+
+## Renderer reliability pass — 2026-12-04
+
+The WGPU renderer already had a native surface, strict mobile instance backend filters, a textured pipeline, alpha blending, texture upload, resize handling and surface-loss reconfiguration. This pass hardens the existing path rather than replacing it:
+
+- [x] Verify the concrete WGPU adapter returned for Android/iOS matches the strict Vulkan/Metal policy; fail initialization if it does not.
+- [x] Reuse per-batch GPU vertex buffers across frames and grow capacity only when required, instead of allocating every batch on every frame.
+- [x] Check frame geometry inputs for non-finite coordinates, sizes, colors, camera transforms and viewport dimensions before tessellation.
+- [x] Bound clear-color channels to finite normalized values before creating the render pass.
+- [x] Keep draw order intact; only adjacent commands with the same texture are batched, avoiding transparency/order changes.
+- [ ] Add device-loss recovery/recreation and verify suspend/resume behavior on physical Android/iOS devices.
+- [ ] Add mobile APK/bundle asset providers, original assets, a real font atlas, clipping/layers and live animation integration.
+- [ ] Profile frame allocations, GPU submissions and texture memory on representative mobile devices.
+
+## Phase 1 audit items still open
+
+The source inventory and subsystem map exist, but the following source-to-Rust behavior work is deliberately not marked complete until each legacy rule has been read, ported and covered by parity tests:
+
+- [ ] Extract and port the complete tier-9+ boss skill catalog, hidden-boss casts, immunity windows, hazard timing and special boss transitions.
+- [ ] Extract stage-specific events, market/NPC interaction conditions, challenge-mode timing/scoring and score-submission validation.
+- [ ] Extract the full special-class transformation family, including gates, timers, absorbed/stolen abilities and associated UI state.
+- [ ] Specify server WebSocket presence messages separately from PeerJS/WebRTC lobby and co-op snapshots, including reconnect and authority rules.
+- [ ] Complete the procedural world/rendering inventory, including minimap, quality presets, effect caches and all procedural drawing helpers.
+- [ ] Trace every persistent key and profile/class/rune save variant into explicit migration fixtures and data validation rules.
+
+These are audit/feature-parity tasks, not permission to simplify or omit the legacy behavior. The original HTML remains the reference until the corresponding Rust replacement passes its checks.

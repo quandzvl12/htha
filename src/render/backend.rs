@@ -33,6 +33,16 @@ impl GraphicsBackend {
         }
     }
 
+    /// The concrete adapter backend expected for strict mobile targets.
+    /// Desktop preview deliberately accepts any WGPU primary backend.
+    pub const fn expected_wgpu_backend(self) -> Option<wgpu::Backend> {
+        match self {
+            Self::Vulkan => Some(wgpu::Backend::Vulkan),
+            Self::Metal => Some(wgpu::Backend::Metal),
+            Self::DesktopPrimary => None,
+        }
+    }
+
     pub const fn name(self) -> &'static str {
         match self {
             Self::Vulkan => "Vulkan",
@@ -62,6 +72,19 @@ mod tests {
         let backend = GraphicsBackend::for_platform(Platform::Ios);
         assert_eq!(backend, GraphicsBackend::Metal);
         assert_eq!(backend.wgpu_backends(), wgpu::Backends::METAL);
+    }
+
+    #[test]
+    fn strict_mobile_policies_name_the_required_adapter_backend() {
+        assert_eq!(
+            GraphicsBackend::Vulkan.expected_wgpu_backend(),
+            Some(wgpu::Backend::Vulkan)
+        );
+        assert_eq!(
+            GraphicsBackend::Metal.expected_wgpu_backend(),
+            Some(wgpu::Backend::Metal)
+        );
+        assert_eq!(GraphicsBackend::DesktopPrimary.expected_wgpu_backend(), None);
     }
 
     #[test]

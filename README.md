@@ -10,6 +10,8 @@ This branch is the native Rust rewrite of HTAH Adventure. The target platforms a
 - **Window and lifecycle host:** Winit.
 - **Rendering:** a native WGPU surface/device/pipeline with WGSL shaders. Renderer-neutral frame commands are tessellated into GPU vertices.
 - **Textures and sprites:** upload PNG/JPEG or RGBA8 data, sample textures in the fragment shader, address named sprite-atlas regions through normalized UV coordinates, and group consecutive commands using the same texture.
+- **Frame buffers:** reuse per-batch GPU vertex buffers between frames and grow them only when a larger batch is required; skip invalid non-finite geometry before upload.
+- **Mobile API verification:** after adapter selection, verify that Android actually receives a Vulkan adapter and iOS receives a Metal adapter; fail initialization on a mismatch.
 - **Camera and animation:** a renderer-independent 2D camera transform and deterministic sprite-sheet frame animation helper.
 - **Text:** the smoke-test renderer still uses a built-in 5×7 bitmap glyph set; a proper font/glyph atlas is not implemented yet.
 

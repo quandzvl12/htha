@@ -19,6 +19,12 @@ struct GpuTexture {
     height: u32,
 }
 
+/// Persistent vertex storage for one ordered draw batch slot.
+struct FrameVertexBuffer {
+    buffer: wgpu::Buffer,
+    capacity: u64,
+}
+
 pub struct WgpuRenderer {
     _instance: wgpu::Instance,
     surface: wgpu::Surface<'static>,
@@ -29,6 +35,8 @@ pub struct WgpuRenderer {
     texture_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     textures: HashMap<String, GpuTexture>,
+    /// Reused across frames so the hot render loop does not recreate GPU buffers.
+    frame_vertex_buffers: Vec<FrameVertexBuffer>,
     size: PhysicalSize<u32>,
 }
 
@@ -64,6 +72,19 @@ impl WgpuRenderer {
                     backend.name()
                 )
             })?;
+
+        // Backends are filtered at instance creation; verify the returned adapter too.
+        // This makes an accidental mobile API fallback a hard initialization error.
+        let adapter_info = adapter.get_info();
+        if let Some(expected_backend) = backend.expected_wgpu_backend() {
+            if adapter_info.backend != expected_backend {
+                return Err(format!(
+                    "Strict {} policy rejected adapter backend {:?}",
+                    backend.name(),
+                    adapter_info.backend
+                ));
+            }
+        }
 
         let (device, queue) = adapter
             .request_device(
@@ -206,6 +227,7 @@ impl WgpuRenderer {
             texture_layout,
             sampler,
             textures: HashMap::new(),
+            frame_vertex_buffers: Vec::new(),
             size,
         };
         renderer.upload_texture_rgba8(WHITE_TEXTURE_KEY, 1, 1, &[255, 255, 255, 255])?;
@@ -354,25 +376,44 @@ impl WgpuRenderer {
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
         let batches = frame_batches(frame, [self.size.width as f32, self.size.height as f32]);
+        let maximum_buffer_size = self.device.limits().max_buffer_size;
 
-        let mut gpu_batches = Vec::with_capacity(batches.len());
-        for batch in batches {
-            let texture_key = batch
-                .texture_key
-                .unwrap_or_else(|| WHITE_TEXTURE_KEY.to_owned());
-            if !self.textures.contains_key(&texture_key) {
+        for (index, batch) in batches.iter().enumerate() {
+            let texture_key = batch.texture_key.as_deref().unwrap_or(WHITE_TEXTURE_KEY);
+            if !self.textures.contains_key(texture_key) {
                 return Err(format!(
                     "Frame references texture '{texture_key}', but it has not been loaded"
                 ));
             }
-            let vertex_buffer = self
-                .device
-                .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                    label: Some("HTAH frame vertex batch"),
-                    contents: cast_slice(&batch.vertices),
-                    usage: wgpu::BufferUsages::VERTEX,
+
+            let vertex_bytes = cast_slice(&batch.vertices);
+            let required_size = vertex_bytes.len() as u64;
+            let capacity = vertex_buffer_capacity(required_size, maximum_buffer_size)?;
+
+            if self.frame_vertex_buffers.len() <= index {
+                let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("HTAH reusable frame vertex batch"),
+                    size: capacity,
+                    usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
                 });
-            gpu_batches.push((texture_key, vertex_buffer, batch.vertices.len() as u32));
+                self.frame_vertex_buffers
+                    .push(FrameVertexBuffer { buffer, capacity });
+            } else if self.frame_vertex_buffers[index].capacity < required_size {
+                let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("HTAH grown reusable frame vertex batch"),
+                    size: capacity,
+                    usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                self.frame_vertex_buffers[index] = FrameVertexBuffer { buffer, capacity };
+            }
+
+            self.queue.write_buffer(
+                &self.frame_vertex_buffers[index].buffer,
+                0,
+                vertex_bytes,
+            );
         }
 
         let mut encoder = self
@@ -387,10 +428,10 @@ impl WgpuRenderer {
                 resolve_target: None,
                 ops: wgpu::Operations {
                     load: wgpu::LoadOp::Clear(wgpu::Color {
-                        r: frame.clear_color.r as f64,
-                        g: frame.clear_color.g as f64,
-                        b: frame.clear_color.b as f64,
-                        a: frame.clear_color.a as f64,
+                        r: safe_clear_channel(frame.clear_color.r),
+                        g: safe_clear_channel(frame.clear_color.g),
+                        b: safe_clear_channel(frame.clear_color.b),
+                        a: safe_clear_channel(frame.clear_color.a),
                     }),
                     store: wgpu::StoreOp::Store,
                 },
@@ -404,20 +445,80 @@ impl WgpuRenderer {
                 occlusion_query_set: None,
             });
 
-            for (texture_key, vertex_buffer, vertex_count) in &gpu_batches {
+            pass.set_pipeline(&self.pipeline);
+            for (index, batch) in batches.iter().enumerate() {
+                let texture_key = batch.texture_key.as_deref().unwrap_or(WHITE_TEXTURE_KEY);
                 let texture = self
                     .textures
                     .get(texture_key)
                     .expect("texture keys were validated before render pass");
-                pass.set_pipeline(&self.pipeline);
+                let vertex_buffer = &self.frame_vertex_buffers[index].buffer;
                 pass.set_bind_group(0, &texture.bind_group, &[]);
                 pass.set_vertex_buffer(0, vertex_buffer.slice(..));
-                pass.draw(0..*vertex_count, 0..1);
+                pass.draw(0..batch.vertices.len() as u32, 0..1);
             }
         }
 
         self.queue.submit(Some(encoder.finish()));
         surface_texture.present();
         Ok(())
+    }
+}
+
+fn vertex_buffer_capacity(required_size: u64, maximum_size: u64) -> Result<u64, String> {
+    if required_size == 0 {
+        return Err("Cannot allocate an empty WGPU vertex buffer".to_owned());
+    }
+    if required_size > maximum_size {
+        return Err(format!(
+            "Frame vertex data requires {required_size} bytes, exceeding the GPU buffer limit {maximum_size}"
+        ));
+    }
+
+    let rounded = required_size
+        .max(256)
+        .checked_next_power_of_two()
+        .unwrap_or(required_size);
+    let capacity = rounded.min(maximum_size);
+    if capacity < required_size {
+        return Err(format!(
+            "Unable to allocate {required_size} bytes within the GPU buffer limit {maximum_size}"
+        ));
+    }
+    Ok(capacity)
+}
+
+fn safe_clear_channel(value: f32) -> f64 {
+    if value.is_finite() {
+        value.clamp(0.0, 1.0) as f64
+    } else {
+        0.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reusable_vertex_buffer_capacity_grows_in_power_of_two_steps() {
+        assert_eq!(vertex_buffer_capacity(100, 4096).unwrap(), 256);
+        assert_eq!(vertex_buffer_capacity(300, 4096).unwrap(), 512);
+        assert_eq!(vertex_buffer_capacity(700, 900).unwrap(), 900);
+    }
+
+    #[test]
+    fn reusable_vertex_buffer_respects_device_limit() {
+        assert!(vertex_buffer_capacity(901, 900).is_err());
+        assert!(vertex_buffer_capacity(0, 900).is_err());
+    }
+
+    #[test]
+    fn clear_color_channels_are_finite_and_bounded() {
+        assert_eq!(safe_clear_channel(f32::NAN), 0.0);
+        assert_eq!(safe_clear_channel(f32::INFINITY), 0.0);
+        assert_eq!(safe_clear_channel(-1.0), 0.0);
+        assert_eq!(safe_clear_channel(2.0), 1.0);
+        assert_eq!(safe_clear_channel(0.5), 0.5);
     }
 }

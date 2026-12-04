@@ -45,6 +45,14 @@ pub struct GeometryBatch {
 }
 
 pub fn frame_batches(frame: &Frame, viewport: [f32; 2]) -> Vec<GeometryBatch> {
+    if !frame.camera.is_valid()
+        || !viewport
+            .iter()
+            .all(|value| value.is_finite() && *value > 0.0)
+    {
+        return Vec::new();
+    }
+
     let mut batches: Vec<GeometryBatch> = Vec::new();
 
     for command in &frame.commands {
@@ -53,7 +61,12 @@ pub fn frame_batches(frame: &Frame, viewport: [f32; 2]) -> Vec<GeometryBatch> {
                 origin,
                 size,
                 color,
-            } => {
+            } if finite_pair(*origin)
+                && finite_pair(*size)
+                && size[0] > 0.0
+                && size[1] > 0.0
+                && finite_color(*color) =>
+            {
                 let batch = batch_for(&mut batches, None);
                 push_rectangle(batch, *origin, *size, *color, frame.camera, viewport);
             }
@@ -61,7 +74,11 @@ pub fn frame_batches(frame: &Frame, viewport: [f32; 2]) -> Vec<GeometryBatch> {
                 center,
                 radius,
                 color,
-            } => {
+            } if finite_pair(*center)
+                && radius.is_finite()
+                && *radius > 0.0
+                && finite_color(*color) =>
+            {
                 let batch = batch_for(&mut batches, None);
                 push_circle(batch, *center, *radius, *color, frame.camera, viewport);
             }
@@ -70,7 +87,13 @@ pub fn frame_batches(frame: &Frame, viewport: [f32; 2]) -> Vec<GeometryBatch> {
                 radius,
                 thickness,
                 color,
-            } => {
+            } if finite_pair(*center)
+                && radius.is_finite()
+                && *radius > 0.0
+                && thickness.is_finite()
+                && *thickness > 0.0
+                && finite_color(*color) =>
+            {
                 let batch = batch_for(&mut batches, None);
                 push_ring(
                     batch,
@@ -87,7 +110,12 @@ pub fn frame_batches(frame: &Frame, viewport: [f32; 2]) -> Vec<GeometryBatch> {
                 destination,
                 uv,
                 tint,
-            } => {
+            } if destination.iter().all(|value| value.is_finite())
+                && destination[2] > 0.0
+                && destination[3] > 0.0
+                && uv.is_valid()
+                && finite_color(*tint) =>
+            {
                 let batch = batch_for(&mut batches, Some(texture_key));
                 push_sprite(batch, *destination, *uv, *tint, frame.camera, viewport);
             }
@@ -97,7 +125,12 @@ pub fn frame_batches(frame: &Frame, viewport: [f32; 2]) -> Vec<GeometryBatch> {
                 font_size,
                 color,
                 alignment,
-            } => {
+            } if finite_pair(*position)
+                && font_size.is_finite()
+                && *font_size > 0.0
+                && finite_color(*color)
+                && !value.is_empty() =>
+            {
                 let batch = batch_for(&mut batches, None);
                 push_text(
                     batch,
@@ -110,6 +143,7 @@ pub fn frame_batches(frame: &Frame, viewport: [f32; 2]) -> Vec<GeometryBatch> {
                     viewport,
                 );
             }
+            _ => {}
         }
     }
 
@@ -117,21 +151,14 @@ pub fn frame_batches(frame: &Frame, viewport: [f32; 2]) -> Vec<GeometryBatch> {
     batches
 }
 
-fn batch_for<'a>(
-    batches: &'a mut Vec<GeometryBatch>,
-    texture_key: Option<&str>,
-) -> &'a mut Vec<Vertex> {
-    let key = texture_key.map(str::to_owned);
-    if batches
-        .last()
-        .map_or(true, |batch| batch.texture_key != key)
-    {
-        batches.push(GeometryBatch {
-            texture_key: key,
-            vertices: Vec::new(),
-        });
-    }
-    &mut batches.last_mut().expect("batch was just created").vertices
+fn finite_pair(values: [f32; 2]) -> bool {
+    values.iter().all(|value| value.is_finite())
+}
+
+fn finite_color(color: Rgba) -> bool {
+    [color.r, color.g, color.b, color.a]
+        .iter()
+        .all(|value| value.is_finite())
 }
 
 pub fn frame_vertices(frame: &Frame, viewport: [f32; 2]) -> Vec<Vertex> {
@@ -358,6 +385,35 @@ fn glyph_rows(character: char) -> [u8; 7] {
 mod tests {
     use super::*;
     use crate::render::{FrameBuilder, UvRect};
+
+    #[test]
+    fn non_finite_commands_and_invalid_cameras_are_skipped() {
+        let mut builder = FrameBuilder::new(Rgba::rgb(0, 0, 0));
+        builder.rectangle(
+            [f32::NAN, 0.0],
+            [10.0, 10.0],
+            Rgba::rgb(255, 0, 0),
+        );
+        builder.circle(
+            [20.0, 20.0],
+            f32::INFINITY,
+            Rgba::rgb(0, 255, 0),
+        );
+        assert!(frame_batches(&builder.finish(), [100.0, 100.0]).is_empty());
+
+        let mut invalid_camera_frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
+        invalid_camera_frame.set_camera(Camera2D::new(
+            [0.0, 0.0],
+            [f32::NAN, 1.0],
+            [0.0, 0.0],
+        ));
+        invalid_camera_frame.rectangle(
+            [0.0, 0.0],
+            [10.0, 10.0],
+            Rgba::rgb(255, 255, 255),
+        );
+        assert!(frame_batches(&invalid_camera_frame.finish(), [100.0, 100.0]).is_empty());
+    }
 
     #[test]
     fn rectangle_produces_two_triangles() {
