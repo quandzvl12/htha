@@ -406,29 +406,13 @@ mod tests {
     #[test]
     fn non_finite_commands_and_invalid_cameras_are_skipped() {
         let mut builder = FrameBuilder::new(Rgba::rgb(0, 0, 0));
-        builder.rectangle(
-            [f32::NAN, 0.0],
-            [10.0, 10.0],
-            Rgba::rgb(255, 0, 0),
-        );
-        builder.circle(
-            [20.0, 20.0],
-            f32::INFINITY,
-            Rgba::rgb(0, 255, 0),
-        );
+        builder.rectangle([f32::NAN, 0.0], [10.0, 10.0], Rgba::rgb(255, 0, 0));
+        builder.circle([20.0, 20.0], f32::INFINITY, Rgba::rgb(0, 255, 0));
         assert!(frame_batches(&builder.finish(), [100.0, 100.0]).is_empty());
 
         let mut invalid_camera_frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
-        invalid_camera_frame.set_camera(Camera2D::new(
-            [0.0, 0.0],
-            [f32::NAN, 1.0],
-            [0.0, 0.0],
-        ));
-        invalid_camera_frame.rectangle(
-            [0.0, 0.0],
-            [10.0, 10.0],
-            Rgba::rgb(255, 255, 255),
-        );
+        invalid_camera_frame.set_camera(Camera2D::new([0.0, 0.0], [f32::NAN, 1.0], [0.0, 0.0]));
+        invalid_camera_frame.rectangle([0.0, 0.0], [10.0, 10.0], Rgba::rgb(255, 255, 255));
         assert!(frame_batches(&invalid_camera_frame.finish(), [100.0, 100.0]).is_empty());
     }
 

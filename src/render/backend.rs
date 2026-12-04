@@ -84,7 +84,10 @@ mod tests {
             GraphicsBackend::Metal.expected_wgpu_backend(),
             Some(wgpu::Backend::Metal)
         );
-        assert_eq!(GraphicsBackend::DesktopPrimary.expected_wgpu_backend(), None);
+        assert_eq!(
+            GraphicsBackend::DesktopPrimary.expected_wgpu_backend(),
+            None
+        );
     }
 
     #[test]

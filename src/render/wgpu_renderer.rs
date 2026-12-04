@@ -408,11 +408,8 @@ impl WgpuRenderer {
                 self.frame_vertex_buffers[index] = FrameVertexBuffer { buffer, capacity };
             }
 
-            self.queue.write_buffer(
-                &self.frame_vertex_buffers[index].buffer,
-                0,
-                vertex_bytes,
-            );
+            self.queue
+                .write_buffer(&self.frame_vertex_buffers[index].buffer, 0, vertex_bytes);
         }
 
         let mut encoder = self
