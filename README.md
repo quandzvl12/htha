@@ -15,7 +15,7 @@ This branch is the native Rust rewrite of HTAH Adventure. The target platforms a
 
 The compiled application path uses the native Winit event loop and WGPU renderer, not Macroquad or a WebView. Android backend selection is strict Vulkan; iOS selection is strict Metal, with no implicit mobile GLES fallback.
 
-**Asset packaging boundary:** the renderer can decode PNG/JPEG from a filesystem path and can upload RGBA8 pixel data. Android APK asset-manager access and iOS bundled-resource lookup have not yet been wired into a shared mobile asset provider. The smoke-test game also does not yet load the original game sprites or bind the FrameAnimation helper to gameplay entities.
+**Asset packaging boundary:** the renderer can decode PNG/JPEG from a filesystem path and can upload RGBA8 pixel data. Android APK asset-manager access and iOS bundled-resource lookup have not yet been wired into a shared mobile asset provider. The current arena still uses placeholder geometry rather than the original game sprites, and FrameAnimation is not yet connected to live entities.
 
 **Verification boundary:** CI verifies Rust formatting, unit tests and desktop compilation. It does not prove successful Android/iOS cross-compilation, application packaging, GPU initialization on real phones, device-driver compatibility, app lifecycle behavior or production performance. Those require Android SDK/NDK and an iOS/macOS/Xcode environment plus physical-device tests.
 
@@ -32,9 +32,9 @@ There is no nested rust/ project directory. Rust is the project root.
 
 ## Current migration status
 
-The Rust application has a native Winit host and a WGPU rendering path for its smoke-test scene. The renderer supports solid rectangles, circles, ring outlines, bitmap text and textured sprites; sprite regions can be generated from named atlas rectangles or regular sprite sheets. Consecutive commands using the same texture are batched while preserving draw order, and frame commands can use a camera transform. The animation helper calculates sprite-sheet frame indices but is not yet connected to live game entities.
+The Rust application now has a native Winit host, WGPU renderer and a first live single-player arena. The runtime connects character stats, combat calculations, enemy spawning/scaling, XP, kill rewards and stage progression. The player can move with keyboard input, enemies pursue and attack, and the player automatically attacks the nearest enemy in range. The arena displays health/mana bars, stage, level and currencies. The renderer supports solid geometry and textured sprites, but the game scene still uses placeholder circles and grid lines.
 
-The application is not yet a playable feature-complete game. Real-time combat, enemy AI, active class ability actions, boss attacks/hazards, complete shop/NPC flows, summon and pet AI, procedural world rendering, original art/audio, legacy save import, accounts/cloud, WebSocket and peer multiplayer remain outstanding.
+The application is still not feature-complete and the current combat loop is a first vertical slice, not full behavior parity with the legacy HTML game. Class selection, active class abilities, projectiles, full boss casts/hazards, full item/drop/shop/NPC flows, pet/summon AI, procedural world rendering, original art/audio, legacy save import, accounts/cloud, WebSocket and peer multiplayer remain outstanding.
 
 The isolated game-domain modules cover all nine character stat profiles; deterministic combat and boss damage rules; enemy/boss scaling; 400 generated passive skills plus 51 extra tiers; class ability metadata; run/profile/dungeon progression; drops, pets and shop purchases; equipment generation, enhancement, matching set bonuses and three-pass auto-equip scoring; a 200-slot inventory with potion use, gem sockets and sale transactions; rune chests, bonus aggregation, auto-equip and excess-rune sales; and achievement claims.
 
@@ -42,7 +42,7 @@ Keep the old HTML/Capacitor implementation as a reference until save compatibili
 
 ## Automated checks
 
-The latest Rust migration workflow run passed formatting, **106 unit tests**, and desktop cargo check --all-targets on the rust-native-migration branch. This is desktop CI evidence only, not Android Vulkan or iOS Metal device certification.
+The latest Rust migration workflow run passed formatting, **112 unit tests**, and desktop cargo check --all-targets on the rust-native-migration branch. This is desktop CI evidence only, not Android Vulkan or iOS Metal device certification.
 
 ## Build prerequisites
 

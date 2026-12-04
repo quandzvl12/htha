@@ -94,10 +94,13 @@ There are also dynamically generated account/profile/rune keys and a separate gu
 - [x] Port 400 base passive-skill definitions and 51 extra-skill tiers, including modifier application.
 - [x] Record class-specific starting ability metadata (names, mana costs and cooldowns).
 - [x] Port run XP, profile XP, level caps, stage/dungeon progression and boss/market floor rules.
-- [ ] Implement real-time player/enemy update loop, projectiles, attack targeting, animation and enemy AI.
+- [x] Connect character stats, combat rules, enemy spawning/scaling, kill rewards, XP and stage state to a live single-player GameSession.
+- [x] Add basic real-time movement, enemy pursuit/attacks, automatic target selection and player attacks.
+- [x] Add the stage 9 market transition and stage 10 boss wave to the live runtime.
+- [ ] Port source-faithful projectile/ranged attack behavior, hit effects, animation and full enemy AI.
 - [ ] Implement all active class abilities, boss casts/hazards and special class mechanics.
 
-**Gate:** deterministic domain modules and their unit tests pass; runtime combat and active abilities are not feature-complete yet.
+**Gate:** basic single-player movement/combat and stage transitions are connected; source-faithful attacks, class abilities, full boss AI and UI remain open.
 
 ### Phase 4 — Items, economy, stages and long-term progression
 - [x] Port rarity multipliers, weapon/armor generation, item values, set metadata, gem definitions and socket counts.
@@ -106,16 +109,17 @@ There are also dynamically generated account/profile/rune keys and a separate gu
 - [x] Port the 200-slot inventory, potion consumption, gem socket/unsocket, equipment/gem/potion sale values and pet sale protection.
 - [x] Port rune definitions, chest costs, rune bonus aggregation, auto-equip and excess-rune sale.
 - [x] Port kill rewards, drop/rarity rolls, pet purchases, shop-skill catalog/purchases and 16 achievement claims.
+- [x] Connect enemy kills to live gold, gem and XP rewards; connect stage completion to market/boss progression.
 - [ ] Connect item generation, inventory, equipment, runes, shops, drops and achievements to live gameplay state and UI.
-- [ ] Port every remaining shop/NPC action, auto-equip-on-pickup/save behavior, challenge mode and event/market transitions.
+- [ ] Build the full market/shop/NPC interactions, auto-equip-on-pickup/save behavior, challenge mode and remaining event transitions.
 - [ ] Port pet/summon/ally combat AI and persistent ownership/equipment effects.
 
-**Gate:** current isolated data/rule modules pass unit tests; end-to-end economy and live gameplay integration remain open.
+**Gate:** basic kill rewards and stage transitions are connected; inventory/equipment/runes, drops and full shop/economy workflows remain open.
 
 ### Phase 5 — Native UI, rendering, assets and audio
 Replace DOM/canvas/WebAudio with native Rust UI/rendering/audio and migrated assets.
 
-- [x] Native Winit host and WGPU surface pipeline for the desktop smoke-test.
+- [x] Native Winit host and WGPU surface pipeline for the live gameplay prototype.
 - [x] Textured vertex pipeline, PNG/JPEG decode and RGBA8 GPU texture upload.
 - [x] Sprite commands, named atlas regions, regular sprite-sheet UV calculation and consecutive-texture batching.
 - [x] Renderer-independent 2D camera transform and deterministic sprite-sheet animation helper.
@@ -135,8 +139,31 @@ Only remove HTML/JavaScript/Capacitor after all feature checks pass and both mob
 
 ## Current status
 
-The Rust app still launches into a smoke-test scene, but the gameplay-domain modules listed below have been implemented and tested independently. The latest desktop CI run on 2026-12-04 passed `cargo fmt --all -- --check`, `cargo test --all-targets` (106 tests), and `cargo check --all-targets`. Android/iOS target builds, packaging and physical-device tests have not yet been run. The old HTML and Capacitor files remain as migration references.
+The Rust app now launches into a native menu and a first live single-player arena. Character stats, combat, enemy spawn/scaling, basic enemy pursuit/attacks, automatic player attacks, kill rewards, XP and the stage 9 market/stage 10 boss transition are connected to the runtime. The latest desktop CI run on 2026-12-04 passed `cargo fmt --all -- --check`, `cargo test --all-targets` (112 tests), and `cargo check --all-targets`. This is a playable prototype slice, not feature parity. Android/iOS target builds, packaging and physical-device tests have not yet been run. The old HTML and Capacitor files remain as migration references.
 
+
+
+## Live single-player runtime checkpoint — 2026-12-04
+
+Implemented on the migration branch:
+
+- src/game/runtime.rs adds a live GameSession that owns the player, combat state, stage progression, enemy wave, currencies, XP and deterministic random state.
+- The player can move using the existing normalized input snapshot. Enemies pursue the player and attack at contact range.
+- The player automatically attacks the nearest enemy within class range. The runtime calls the existing combat rules for damage, critical rolls, boss mitigation/reflection and incoming damage.
+- Enemy defeats award the existing gold/gem/XP rewards and update kill/progression state.
+- Completing stage 9 enters a market continuation state; continuing advances to stage 10 and spawns its boss. Other cleared stages advance to the next wave, with a stage-clear heal.
+- src/game/mod.rs replaces the two-state shape-only smoke test with a menu and a live arena HUD that shows the player, enemies, health bars, stage, level and currencies.
+
+### Validation
+
+- cargo fmt --all -- --check: passed.
+- cargo test --all-targets: 112 passed, 0 failed.
+- cargo check --all-targets: passed.
+- CI run: https://github.com/quandzvl12/htha/actions/runs/47292820775
+
+### Deliberate limits of this checkpoint
+
+This is only the first playable vertical slice. It uses a default Warrior, keyboard movement, placeholder arena geometry and automatic basic attacks. It does not yet reproduce the original complete combat loop, class selection, projectiles, active abilities, boss casts/hazards, level-up choices, drops into inventory, shops, pets/summons, native touch controls, original sprites/audio, save compatibility, networking or Android/iOS device builds. Do not interpret the green desktop CI as mobile device validation.
 
 ## Rust implementation checkpoint — 2026-12-03
 
@@ -159,12 +186,13 @@ The rules above are isolated as domain code; they are not all connected to the l
 
 ### Current gates still open
 
-1. Integrate the domain modules into real gameplay instead of the placeholder test scene.
-2. Port and test every active skill, class-specific ability, boss action and enemy AI.
-3. Finish shop/NPC interactions, items and rune-chest workflows, auto-equip, drops and pet/summon behavior.
-4. Port procedural world rendering, UI, assets and original embedded audio.
-5. Port native storage with legacy save import/export, then accounts, server APIs, WebSocket presence and PeerJS/WebRTC-compatible multiplayer.
-6. Build, sign and test on actual Android and iOS devices before removing any legacy files.
+1. Replace the single default class with class selection and connect every class's source-faithful movement, attacks and active abilities.
+2. Complete source-faithful enemy/boss AI, projectiles, hazards, hit effects and special class mechanics.
+3. Connect equipment, passive skills, runes, drops, inventory, shops, NPCs, pets and summons to the live player state and UI.
+4. Port the original procedural world, HUD, menus, sprites, fonts and embedded audio.
+5. Add touch controls, native asset providers, persistent storage and legacy save import/export.
+6. Port accounts, server APIs, WebSocket presence and PeerJS/WebRTC-compatible multiplayer.
+7. Build, sign and test Android Vulkan and iOS Metal on physical devices before removing legacy files.
 
 
 ## Graphics renderer decision — 2026-12-04
