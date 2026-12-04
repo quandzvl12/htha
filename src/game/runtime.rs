@@ -121,11 +121,11 @@ impl Projectile {
 #[derive(Clone, Debug, PartialEq)]
 pub struct HostileProjectile {
     pub position: Position,
-    velocity_x: f64,
-    velocity_y: f64,
+    pub(crate) velocity_x: f64,
+    pub(crate) velocity_y: f64,
     pub damage: f64,
     pub radius: f64,
-    remaining_seconds: f64,
+    pub(crate) remaining_seconds: f64,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -135,7 +135,7 @@ pub struct BossHazard {
     pub warning_seconds: f64,
     pub remaining_seconds: f64,
     pub damage: f64,
-    tick_seconds: f64,
+    pub(crate) tick_seconds: f64,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -232,8 +232,7 @@ impl GameSession {
         self.game_time += dt;
         self.time_stop_remaining = (self.time_stop_remaining - dt).max(0.0);
         self.skill_disabled_remaining = (self.skill_disabled_remaining - dt).max(0.0);
-        self.shared_time_stop_cooldown =
-            (self.shared_time_stop_cooldown - dt).max(0.0);
+        self.shared_time_stop_cooldown = (self.shared_time_stop_cooldown - dt).max(0.0);
         self.update_ability_timers(dt);
 
         // Invulnerability prevents incoming damage but must not freeze movement.
@@ -735,8 +734,7 @@ impl GameSession {
             let tier = self.enemies[index].model.boss_tier;
             if tier >= 18
                 && !self.enemies[index].enraged
-                && self.enemies[index].combat.hp
-                    <= self.enemies[index].combat.max_hp * 0.5
+                && self.enemies[index].combat.hp <= self.enemies[index].combat.max_hp * 0.5
             {
                 self.enemies[index].enraged = true;
                 self.enemies[index].model.speed *= 1.5;
@@ -746,6 +744,9 @@ impl GameSession {
             self.enemies[index].boss_skill_cooldown -= dt;
             if self.enemies[index].boss_skill_cooldown <= 0.0 {
                 self.cast_boss_skill(index);
+                if self.state == RunState::Defeated {
+                    return true;
+                }
                 let enraged = self.enemies[index].enraged;
                 let interval = (7.0 - tier as f64 * 0.03).max(2.5);
                 self.enemies[index].boss_skill_cooldown =
@@ -844,14 +845,7 @@ impl GameSession {
         for ray in 0..ray_count {
             let offset = (ray as f64 - (ray_count - 1) as f64 * 0.5) * 0.16;
             let angle = aim + offset;
-            self.spawn_hostile_projectile(
-                boss_position,
-                angle,
-                190.0,
-                7.0,
-                damage * 0.8,
-                4.0,
-            );
+            self.spawn_hostile_projectile(boss_position, angle, 190.0, 7.0, damage * 0.8, 4.0);
         }
 
         if tier >= 2 {
@@ -878,14 +872,7 @@ impl GameSession {
             for orb in 0..orb_count {
                 let angle =
                     orb as f64 * std::f64::consts::TAU / orb_count as f64 + self.game_time * 0.2;
-                self.spawn_hostile_projectile(
-                    boss_position,
-                    angle,
-                    115.0,
-                    6.0,
-                    damage * 0.65,
-                    4.0,
-                );
+                self.spawn_hostile_projectile(boss_position, angle, 115.0, 6.0, damage * 0.65, 4.0);
             }
         }
 
@@ -937,7 +924,9 @@ impl GameSession {
             projectile.remaining_seconds -= dt;
             let end = projectile.position;
             let hit_radius = projectile.radius + 18.0;
-            if point_segment_distance_squared(self.position, start, end) <= hit_radius * hit_radius {
+            if point_segment_distance_squared(self.position, start, end)
+                <= hit_radius * hit_radius
+            {
                 let reduction = self.active_damage_reduction();
                 let rolls = [self.next_random(), self.next_random(), self.next_random()];
                 let result = hurt_player(
@@ -967,8 +956,10 @@ impl GameSession {
         for mut hazard in pending {
             if hazard.warning_seconds > 0.0 {
                 hazard.warning_seconds = (hazard.warning_seconds - dt).max(0.0);
-                active.push(hazard);
-                continue;
+                if hazard.warning_seconds > 0.0 {
+                    active.push(hazard);
+                    continue;
+                }
             }
 
             hazard.remaining_seconds -= dt;
