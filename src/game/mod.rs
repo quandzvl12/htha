@@ -225,6 +225,20 @@ impl Game {
             );
         }
 
+        for projectile in &session.projectiles {
+            frame.circle(
+                [projectile.position.x as f32, projectile.position.y as f32],
+                projectile.radius as f32,
+                Rgba::rgb(110, 215, 255),
+            );
+            frame.circle_outline(
+                [projectile.position.x as f32, projectile.position.y as f32],
+                projectile.radius as f32 + 1.5,
+                1.0,
+                Rgba::rgb(225, 245, 255),
+            );
+        }
+
         let player = [session.position.x as f32, session.position.y as f32];
         frame.circle(player, 17.0, Rgba::rgb(255, 205, 70));
         frame.circle_outline(player, 20.0, 3.0, Rgba::rgb(255, 255, 255));
