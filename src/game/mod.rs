@@ -233,10 +233,7 @@ impl Game {
         }
 
         for hazard in &session.boss_hazards {
-            let center = [
-                hazard.position.x as f32,
-                hazard.position.y as f32,
-            ];
+            let center = [hazard.position.x as f32, hazard.position.y as f32];
             let warning = hazard.warning_seconds > 0.0;
             frame.circle(
                 center,
@@ -261,18 +258,12 @@ impl Game {
 
         for projectile in &session.hostile_projectiles {
             frame.circle(
-                [
-                    projectile.position.x as f32,
-                    projectile.position.y as f32,
-                ],
+                [projectile.position.x as f32, projectile.position.y as f32],
                 projectile.radius as f32,
                 Rgba::rgb(235, 76, 102),
             );
             frame.circle_outline(
-                [
-                    projectile.position.x as f32,
-                    projectile.position.y as f32,
-                ],
+                [projectile.position.x as f32, projectile.position.y as f32],
                 projectile.radius as f32 + 1.5,
                 1.0,
                 Rgba::rgb(255, 190, 196),
@@ -315,11 +306,7 @@ impl Game {
                 Rgba::rgb(255, 174, 174),
                 TextAlign::Center,
             );
-            frame.rectangle(
-                [bar_x, 96.0],
-                [bar_width, 5.0],
-                Rgba::rgb(76, 35, 48),
-            );
+            frame.rectangle([bar_x, 96.0], [bar_width, 5.0], Rgba::rgb(76, 35, 48));
             frame.rectangle(
                 [bar_x, 96.0],
                 [bar_width * boss.health_fraction(), 5.0],
@@ -624,14 +611,16 @@ mod tests {
             damage: 25.0,
             tick_seconds: 0.0,
         });
-        session.hostile_projectiles.push(crate::game::runtime::HostileProjectile {
-            position: crate::game::enemy::Position { x: 280.0, y: 280.0 },
-            velocity_x: 120.0,
-            velocity_y: 0.0,
-            damage: 20.0,
-            radius: 7.0,
-            remaining_seconds: 2.0,
-        });
+        session
+            .hostile_projectiles
+            .push(crate::game::runtime::HostileProjectile {
+                position: crate::game::enemy::Position { x: 280.0, y: 280.0 },
+                velocity_x: 120.0,
+                velocity_y: 0.0,
+                damage: 20.0,
+                radius: 7.0,
+                remaining_seconds: 2.0,
+            });
         let frame = game.build_frame(viewport);
         assert!(frame.commands.len() > 15);
     }
