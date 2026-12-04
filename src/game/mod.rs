@@ -10,14 +10,15 @@ pub mod progression;
 pub mod shop;
 pub mod skills;
 
-use macroquad::prelude::*;
+use macroquad::prelude::{is_key_pressed, screen_height, screen_width, vec2, KeyCode, Vec2};
 
 use crate::input::FrameInput;
+use crate::render::{Frame, FrameBuilder, Rgba, TextAlign};
 
 use self::state::Screen;
 
 /// Temporary native smoke-test scene. Real HTAH gameplay is migrated in
-/// later phases; this scene only verifies the app loop, drawing and input.
+/// later phases; this scene verifies state updates and renderer-neutral frames.
 pub struct Game {
     screen: Screen,
     player_position: Vec2,
@@ -47,73 +48,81 @@ impl Game {
         }
     }
 
-    pub fn draw(&self) {
-        clear_background(Color::from_rgba(12, 17, 31, 255));
+    /// Build a graphics-API-independent frame for the selected renderer.
+    pub fn build_frame(&self, viewport: [f32; 2]) -> Frame {
+        let width = viewport[0].max(1.0);
+        let height = viewport[1].max(1.0);
+        let mut frame = FrameBuilder::new(Rgba::rgb(12, 17, 31));
 
-        draw_rectangle(
-            0.0,
-            0.0,
-            screen_width(),
-            76.0,
-            Color::from_rgba(20, 30, 52, 255),
+        frame.rectangle([0.0, 0.0], [width, 76.0], Rgba::rgb(20, 30, 52));
+        frame.text(
+            "HANH TRINH ANH HUNG",
+            [28.0, 48.0],
+            30.0,
+            Rgba::rgb(255, 215, 0),
+            TextAlign::Left,
         );
-        draw_text("HANH TRINH ANH HUNG", 28.0, 48.0, 30.0, GOLD);
 
         match self.screen {
             Screen::MainMenu => {
-                let title = "HTAH ADVENTURE";
-                let title_size = 52.0;
-                let width = measure_text(title, None, title_size as u16, 1.0).width;
-                draw_text(
-                    title,
-                    (screen_width() - width) * 0.5,
-                    screen_height() * 0.42,
-                    title_size,
-                    WHITE,
+                frame.text(
+                    "HTAH ADVENTURE",
+                    [width * 0.5, height * 0.42],
+                    52.0,
+                    Rgba::rgb(255, 255, 255),
+                    TextAlign::Center,
                 );
-                draw_centered(
+                frame.text(
                     "Cham man hinh de bat dau",
-                    screen_height() * 0.55,
+                    [width * 0.5, height * 0.55],
                     24.0,
-                    LIGHTGRAY,
+                    Rgba::rgb(211, 211, 211),
+                    TextAlign::Center,
                 );
-                draw_centered(
+                frame.text(
                     "Ban Rust native cho Android va iOS",
-                    screen_height() * 0.62,
+                    [width * 0.5, height * 0.62],
                     18.0,
-                    GRAY,
+                    Rgba::rgb(128, 128, 128),
+                    TextAlign::Center,
                 );
             }
             Screen::Playing => {
-                draw_text("KHU VUC THU NGHIEM", 28.0, 116.0, 24.0, SKYBLUE);
-                draw_text(
-                    "Dieu khien: WASD / phim mui ten",
-                    28.0,
-                    148.0,
-                    18.0,
-                    LIGHTGRAY,
+                frame.text(
+                    "KHU VUC THU NGHIEM",
+                    [28.0, 116.0],
+                    24.0,
+                    Rgba::rgb(135, 206, 235),
+                    TextAlign::Left,
                 );
-                draw_circle(self.player_position.x, self.player_position.y, 20.0, GOLD);
-                draw_circle_lines(
-                    self.player_position.x,
-                    self.player_position.y,
+                frame.text(
+                    "Dieu khien: WASD / phim mui ten",
+                    [28.0, 148.0],
+                    18.0,
+                    Rgba::rgb(211, 211, 211),
+                    TextAlign::Left,
+                );
+                frame.circle(
+                    [self.player_position.x, self.player_position.y],
+                    20.0,
+                    Rgba::rgb(255, 215, 0),
+                );
+                frame.circle_outline(
+                    [self.player_position.x, self.player_position.y],
                     23.0,
                     3.0,
-                    WHITE,
+                    Rgba::rgb(255, 255, 255),
                 );
-                draw_text(
+                frame.text(
                     "Cham man hinh de quay lai",
-                    28.0,
-                    screen_height() - 24.0,
+                    [28.0, height - 24.0],
                     18.0,
-                    GRAY,
+                    Rgba::rgb(128, 128, 128),
+                    TextAlign::Left,
                 );
             }
         }
-    }
-}
 
-fn draw_centered(text: &str, y: f32, size: f32, color: Color) {
-    let width = measure_text(text, None, size as u16, 1.0).width;
-    draw_text(text, (screen_width() - width) * 0.5, y, size, color);
+        frame.finish()
+    }
 }
