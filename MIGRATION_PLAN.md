@@ -95,12 +95,15 @@ There are also dynamically generated account/profile/rune keys and a separate gu
 - [x] Record class-specific starting ability metadata (names, mana costs and cooldowns).
 - [x] Port run XP, profile XP, level caps, stage/dungeon progression and boss/market floor rules.
 - [x] Connect character stats, combat rules, enemy spawning/scaling, kill rewards, XP and stage state to a live single-player GameSession.
+- [x] Add a native class-selection screen for all nine classes with base-stat previews.
+- [x] Add an analog touch joystick with movement-finger tracking, dead zone and bounded direction; retain WASD/arrow controls.
 - [x] Add basic real-time movement, enemy pursuit/attacks, automatic target selection and player attacks.
 - [x] Add the stage 9 market transition and stage 10 boss wave to the live runtime.
-- [ ] Port source-faithful projectile/ranged attack behavior, hit effects, animation and full enemy AI.
+- [x] Add the first ranged basic-attack path: straight-travelling projectiles, finite lifetime and swept collision checks; keep melee attacks direct.
+- [ ] Match every original class's complete attack/projectile mechanics, hit effects and animation.
 - [ ] Implement all active class abilities, boss casts/hazards and special class mechanics.
 
-**Gate:** basic single-player movement/combat and stage transitions are connected; source-faithful attacks, class abilities, full boss AI and UI remain open.
+**Gate:** nine-class selection, basic touch movement and first-pass melee/ranged basic attacks are connected. Full source-faithful class mechanics, active abilities, boss AI and gameplay UI remain open.
 
 ### Phase 4 — Items, economy, stages and long-term progression
 - [x] Port rarity multipliers, weapon/armor generation, item values, set metadata, gem definitions and socket counts.
@@ -139,7 +142,7 @@ Only remove HTML/JavaScript/Capacitor after all feature checks pass and both mob
 
 ## Current status
 
-The Rust app now launches into a native menu and a first live single-player arena. Character stats, combat, enemy spawn/scaling, basic enemy pursuit/attacks, automatic player attacks, kill rewards, XP and the stage 9 market/stage 10 boss transition are connected to the runtime. The latest desktop CI run on 2026-12-04 passed `cargo fmt --all -- --check`, `cargo test --all-targets` (112 tests), and `cargo check --all-targets`. This is a playable prototype slice, not feature parity. Android/iOS target builds, packaging and physical-device tests have not yet been run. The old HTML and Capacitor files remain as migration references.
+The Rust app now launches into a native nine-class selection screen and a first live single-player arena. The Winit host routes touch input to an analog movement joystick and keeps keyboard movement for desktop. Character stats, enemy pursuit/attacks, melee basic attacks, first-pass ranged projectiles, kill rewards, XP and the stage 9 market/stage 10 boss transition are connected to the runtime. On 2026-12-04, CI run `47297607200` passed `cargo fmt --all -- --check`, `cargo test --all-targets` (119 passed, 0 failed) and `cargo check --all-targets`. This remains a prototype slice, not feature parity. Android/iOS target builds, packaging and physical-device tests have not yet been run. The old HTML and Capacitor files remain as migration references.
 
 
 
@@ -186,11 +189,11 @@ The rules above are isolated as domain code; they are not all connected to the l
 
 ### Current gates still open
 
-1. Replace the single default class with class selection and connect every class's source-faithful movement, attacks and active abilities.
-2. Complete source-faithful enemy/boss AI, projectiles, hazards, hit effects and special class mechanics.
+1. Connect source-faithful per-class movement/passives, active abilities and special transformations; the nine-class picker and first-pass basic attacks are in place.
+2. Complete source-faithful enemy/boss AI, boss casts/hazards, richer projectile types, hit effects and class-specific combat mechanics.
 3. Connect equipment, passive skills, runes, drops, inventory, shops, NPCs, pets and summons to the live player state and UI.
 4. Port the original procedural world, HUD, menus, sprites, fonts and embedded audio.
-5. Add touch controls, native asset providers, persistent storage and legacy save import/export.
+5. Expand touch controls into the complete native action/skill/shop UI; add native asset providers, persistent storage and legacy save import/export.
 6. Port accounts, server APIs, WebSocket presence and PeerJS/WebRTC-compatible multiplayer.
 7. Build, sign and test Android Vulkan and iOS Metal on physical devices before removing legacy files.
 
@@ -291,3 +294,25 @@ Implemented on the migration branch in commit `70ccabac191b221b7cb008cb6dd025bef
 - The font is still the temporary 5×7 bitmap renderer, not a proper glyph atlas.
 - The current renderer allocates vertex buffers per batch per frame; reusable/dynamic buffers and profiling remain future optimization work.
 - Android Vulkan and iOS Metal compilation, packaging/signing and physical-device rendering/lifecycle tests remain unverified.
+
+
+## Native class selection, touch movement and ranged basic attacks — 2026-12-04
+
+Implemented on `rust-native-migration`:
+
+- `src/game/mod.rs`: a nine-class picker with base HP, damage and range previews; selected class becomes the run's character.
+- `src/input.rs`: finite input sanitization and a reusable analog `TouchStick` with finger-ID tracking, a dead zone and circular movement cap.
+- `src/main.rs`: native Winit cursor/touch routing; a lower-left gameplay touch begins movement, and WASD/arrow input remains available for desktop testing. Focus loss and Android suspension clear held input.
+- `src/game/runtime.rs`: melee classes keep direct basic hits; ranged classes launch projectiles toward the selected target. Projectiles move independently, expire after a bounded lifetime, use swept-circle collision checks and apply the existing combat/reflection rules.
+- `src/game/mod.rs`: projectile positions are emitted as renderer-neutral draw commands for the WGPU renderer.
+
+### Validation
+
+- CI run: https://github.com/quandzvl12/htha/actions/runs/47297607200
+- `cargo fmt --all -- --check`: passed.
+- `cargo test --all-targets`: 119 passed, 0 failed.
+- `cargo check --all-targets`: passed.
+
+### Scope boundary
+
+This does not yet implement the original full class-specific skill actions, boss casts/hazards, advanced projectile variants, combat impact animations or the full touch button layout. The picker and projectile art are first-pass native UI/prototype implementations. Android Vulkan/iOS Metal cross-compilation, packaging/signing and physical-device testing remain unverified.

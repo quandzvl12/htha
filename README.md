@@ -32,9 +32,9 @@ There is no nested rust/ project directory. Rust is the project root.
 
 ## Current migration status
 
-The Rust application now has a native Winit host, WGPU renderer and a first live single-player arena. The runtime connects character stats, combat calculations, enemy spawning/scaling, XP, kill rewards and stage progression. The player can move with keyboard input, enemies pursue and attack, and the player automatically attacks the nearest enemy in range. The arena displays health/mana bars, stage, level and currencies. The renderer supports solid geometry and textured sprites, but the game scene still uses placeholder circles and grid lines.
+The Rust application now has a native Winit host, WGPU renderer and a first playable single-player arena slice. A native class-selection screen exposes all nine class profiles; a Winit touch joystick provides analog movement on mobile, while WASD/arrows remain available on desktop. Enemies pursue and attack. Melee classes use direct basic attacks, while ranged classes launch visible straight-travelling projectiles with swept collision checks. The HUD displays health/mana, stage, level and currencies. Projectiles and arena objects are submitted through renderer-neutral frame commands to WGPU; the live scene still uses placeholder circles and grid lines rather than the original artwork.
 
-The application is still not feature-complete and the current combat loop is a first vertical slice, not full behavior parity with the legacy HTML game. Class selection, active class abilities, projectiles, full boss casts/hazards, full item/drop/shop/NPC flows, pet/summon AI, procedural world rendering, original art/audio, legacy save import, accounts/cloud, WebSocket and peer multiplayer remain outstanding.
+The application is still not feature-complete and the current combat loop is an early vertical slice, not full behavior parity with the legacy HTML game. The nine-class picker, basic touch joystick and first ranged-projectile path are in place, but active class abilities, source-faithful class mechanics, advanced projectiles/hit effects, full boss casts/hazards, integrated item/drop/shop/NPC flows, pet/summon AI, procedural world rendering, original art/audio, native asset packaging, legacy save import, accounts/cloud, WebSocket and peer multiplayer remain outstanding.
 
 The isolated game-domain modules cover all nine character stat profiles; deterministic combat and boss damage rules; enemy/boss scaling; 400 generated passive skills plus 51 extra tiers; class ability metadata; run/profile/dungeon progression; drops, pets and shop purchases; equipment generation, enhancement, matching set bonuses and three-pass auto-equip scoring; a 200-slot inventory with potion use, gem sockets and sale transactions; rune chests, bonus aggregation, auto-equip and excess-rune sales; and achievement claims.
 
@@ -42,7 +42,7 @@ Keep the old HTML/Capacitor implementation as a reference until save compatibili
 
 ## Automated checks
 
-The latest Rust migration workflow run passed formatting, **112 unit tests**, and desktop cargo check --all-targets on the rust-native-migration branch. This is desktop CI evidence only, not Android Vulkan or iOS Metal device certification.
+The latest gameplay integration workflow run (`47297607200`) passed `cargo fmt --all -- --check`, `cargo test --all-targets` (**119 passed, 0 failed**) and `cargo check --all-targets` on the rust-native-migration branch. This is desktop CI evidence only, not Android Vulkan or iOS Metal device certification.
 
 ## Build prerequisites
 
