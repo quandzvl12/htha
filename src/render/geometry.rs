@@ -34,13 +34,7 @@ pub fn frame_vertices(frame: &Frame, viewport: [f32; 2]) -> Vec<Vertex> {
                 origin,
                 size,
                 color,
-            } => push_rectangle(
-                &mut vertices,
-                *origin,
-                *size,
-                *color,
-                viewport,
-            ),
+            } => push_rectangle(&mut vertices, *origin, *size, *color, viewport),
             DrawCommand::Circle {
                 center,
                 radius,
@@ -119,14 +113,8 @@ fn push_circle(
     for index in 0..SEGMENTS {
         let a0 = index as f32 * std::f32::consts::TAU / SEGMENTS as f32;
         let a1 = (index + 1) as f32 * std::f32::consts::TAU / SEGMENTS as f32;
-        let p0 = [
-            center[0] + a0.cos() * radius,
-            center[1] + a0.sin() * radius,
-        ];
-        let p1 = [
-            center[0] + a1.cos() * radius,
-            center[1] + a1.sin() * radius,
-        ];
+        let p0 = [center[0] + a0.cos() * radius, center[1] + a0.sin() * radius];
+        let p1 = [center[0] + a1.cos() * radius, center[1] + a1.sin() * radius];
         vertices.push(center_vertex);
         vertices.push(Vertex::new(p0, color, viewport));
         vertices.push(Vertex::new(p1, color, viewport));
@@ -291,7 +279,13 @@ mod tests {
     #[test]
     fn text_is_rendered_as_bitmap_glyph_geometry() {
         let mut builder = FrameBuilder::new(Rgba::rgb(0, 0, 0));
-        builder.text("HTAH", [100.0, 30.0], 14.0, Rgba::rgb(255, 255, 255), TextAlign::Left);
+        builder.text(
+            "HTAH",
+            [100.0, 30.0],
+            14.0,
+            Rgba::rgb(255, 255, 255),
+            TextAlign::Left,
+        );
         let vertices = frame_vertices(&builder.finish(), [200.0, 100.0]);
         assert!(!vertices.is_empty());
         assert_eq!(vertices.len() % 6, 0);
