@@ -63,18 +63,54 @@ jobs:
       - name: Build Rust Android APK
         run: cargo apk build --lib --target aarch64-linux-android
 
-      - name: Verify and stage APK
+      - name: Sign APK and verify Android certificates
         shell: bash
         run: |
           set -euo pipefail
-          APK_PATH="$(find target -type f -name '*.apk' -print -quit)"
-          test -n "$APK_PATH"
-          mkdir -p dist
-          cp "$APK_PATH" dist/htah-adventure-rust-vulkan-arm64.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging dist/htah-adventure-rust-vulkan-arm64.apk | grep -E "package:|sdkVersion|targetSdkVersion"
-          ls -lh dist/htah-adventure-rust-vulkan-arm64.apk
+          APK_PATH="target/debug/apk/htah_adventure.apk"
+          test -s "$APK_PATH"
 
-      - name: Upload installable preview APK
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          ZIPALIGN="$BUILD_TOOLS/zipalign"
+          AAPT="$BUILD_TOOLS/aapt"
+          test -x "$APKSIGNER"
+          test -x "$ZIPALIGN"
+          test -x "$AAPT"
+
+          mkdir -p dist
+          KEYSTORE="$RUNNER_TEMP/htah-debug-signing.keystore"
+          SIGNED_APK="dist/htah-adventure-rust-vulkan-arm64.apk"
+
+          keytool -genkeypair -noprompt \
+            -keystore "$KEYSTORE" \
+            -storepass android \
+            -keypass android \
+            -alias htahdebug \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=HTAH Debug,O=HTAH,C=VN"
+
+          "$ZIPALIGN" -f -p 4 "$APK_PATH" "$RUNNER_TEMP/htah-aligned.apk"
+          "$APKSIGNER" sign \
+            --ks "$KEYSTORE" \
+            --ks-key-alias htahdebug \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$SIGNED_APK" \
+            "$RUNNER_TEMP/htah-aligned.apk"
+
+          "$APKSIGNER" verify --verbose --print-certs "$SIGNED_APK"
+          "$ZIPALIGN" -c -v 4 "$SIGNED_APK"
+          "$AAPT" dump badging "$SIGNED_APK" | grep -E "package:|sdkVersion|targetSdkVersion"
+          test -s "$SIGNED_APK"
+          ls -lh "$SIGNED_APK"
+
+      - name: Upload signed installable preview APK
         uses: actions/upload-artifact@v4
         with:
           name: htah-rust-vulkan-arm64-apk
