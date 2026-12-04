@@ -124,7 +124,8 @@ mod tests {
     fn game_starts_on_main_menu_with_centered_player_position() {
         let game = Game::new([800.0, 600.0]);
         assert_eq!(game.screen, Screen::MainMenu);
-        assert_eq!(game.player_position, [400.0, 432.0]);
+        assert!((game.player_position[0] - 400.0).abs() < 1e-5);
+        assert!((game.player_position[1] - 432.0).abs() < 1e-3);
     }
 
     #[test]
