@@ -92,13 +92,7 @@ impl FrameBuilder {
         });
     }
 
-    pub fn circle_outline(
-        &mut self,
-        center: [f32; 2],
-        radius: f32,
-        thickness: f32,
-        color: Rgba,
-    ) {
+    pub fn circle_outline(&mut self, center: [f32; 2], radius: f32, thickness: f32, color: Rgba) {
         self.frame.commands.push(DrawCommand::CircleOutline {
             center,
             radius,
@@ -138,7 +132,13 @@ mod tests {
         let clear = Rgba::rgb(12, 17, 31);
         let mut builder = FrameBuilder::new(clear);
         builder.rectangle([0.0, 0.0], [40.0, 20.0], Rgba::rgb(255, 255, 255));
-        builder.text("HTAH", [20.0, 18.0], 16.0, Rgba::rgb(255, 215, 0), TextAlign::Center);
+        builder.text(
+            "HTAH",
+            [20.0, 18.0],
+            16.0,
+            Rgba::rgb(255, 215, 0),
+            TextAlign::Center,
+        );
 
         let frame = builder.finish();
         assert_eq!(frame.clear_color, clear);
