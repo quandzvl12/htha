@@ -534,6 +534,7 @@ impl GameSession {
                 self.damage_reduction = reduction.clamp(0.0, 0.75);
                 self.damage_reduction_remaining = duration.max(0.0);
                 self.invulnerability_remaining = invulnerable_seconds.max(0.0);
+                self.combat.invulnerable = self.invulnerability_remaining > 0.0;
                 self.combat.hp = (self.combat.hp
                     + self.combat.max_hp * heal_fraction.clamp(0.0, 1.0))
                 .min(self.combat.max_hp);
