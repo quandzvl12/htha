@@ -8,4 +8,4 @@ pub mod frame;
 pub mod geometry;
 pub mod wgpu_renderer;
 
-pub use frame::{DrawCommand, Frame, FrameBuilder, Rgba, TextAlign};
+pub use frame::{Frame, FrameBuilder, Rgba, TextAlign};
