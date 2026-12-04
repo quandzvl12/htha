@@ -161,37 +161,21 @@ impl Game {
         }
         let mut y = 104.0;
         while y < height {
-            frame.rectangle(
-                [0.0, y],
-                [width, 1.0],
-                Rgba::new(0.16, 0.22, 0.25, 0.22),
-            );
+            frame.rectangle([0.0, y], [width, 1.0], Rgba::new(0.16, 0.22, 0.25, 0.22));
             y += 64.0;
         }
 
         for enemy in &session.enemies {
-            let center = [
-                enemy.model.position.x as f32,
-                enemy.model.position.y as f32,
-            ];
+            let center = [enemy.model.position.x as f32, enemy.model.position.y as f32];
             let radius = enemy.model.radius as f32;
             let color = color_from_hex(enemy.model.color);
             frame.circle(center, radius, color);
-            frame.circle_outline(
-                center,
-                radius + 2.0,
-                2.0,
-                Rgba::rgb(235, 235, 235),
-            );
+            frame.circle_outline(center, radius + 2.0, 2.0, Rgba::rgb(235, 235, 235));
 
             let hp_width = (radius * 2.4).max(34.0);
             let hp_x = center[0] - hp_width * 0.5;
             let hp_y = center[1] - radius - 9.0;
-            frame.rectangle(
-                [hp_x, hp_y],
-                [hp_width, 4.0],
-                Rgba::rgb(72, 35, 39),
-            );
+            frame.rectangle([hp_x, hp_y], [hp_width, 4.0], Rgba::rgb(72, 35, 39));
             frame.rectangle(
                 [hp_x, hp_y],
                 [hp_width * enemy.health_fraction(), 4.0],

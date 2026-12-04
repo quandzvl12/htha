@@ -7,9 +7,7 @@
 
 use super::{
     character::{Character, ClassId},
-    combat::{
-        damage_enemy, hurt_player, DamageTaken, EnemyCombatState, PlayerCombatState,
-    },
+    combat::{damage_enemy, hurt_player, DamageTaken, EnemyCombatState, PlayerCombatState},
     economy::KillReward,
     enemy::{spawn_enemy, Enemy, Position, SpawnRolls, WorldBounds},
     progression::{LevelProgress, StageProgress, MAX_STAGES},
@@ -99,14 +97,22 @@ impl GameSession {
             player_attack_cooldown: 0.0,
             stage_clear_delay: 0.0,
             spawn_index: 0,
-            rng_state: if seed == 0 { 0x9E37_79B9_7F4A_7C15 } else { seed },
+            rng_state: if seed == 0 {
+                0x9E37_79B9_7F4A_7C15
+            } else {
+                seed
+            },
         };
         session.spawn_wave();
         session
     }
 
     pub fn update(&mut self, dt: f32, input: FrameInput) {
-        let dt = if dt.is_finite() { f64::from(dt.max(0.0)) } else { 0.0 };
+        let dt = if dt.is_finite() {
+            f64::from(dt.max(0.0))
+        } else {
+            0.0
+        };
         if self.state != RunState::Active || dt == 0.0 {
             return;
         }
@@ -116,10 +122,13 @@ impl GameSession {
             .clamp(24.0, (self.world.width - 24.0).max(24.0));
         self.position.y = (self.position.y
             + f64::from(input.movement[1]) * self.character.move_speed * dt)
-            .clamp(90.0_f64.min(self.world.height - 24.0), (self.world.height - 24.0).max(24.0));
+            .clamp(
+                90.0_f64.min(self.world.height - 24.0),
+                (self.world.height - 24.0).max(24.0),
+            );
 
-        self.combat.mana = (self.combat.mana + self.character.mana_regen * dt)
-            .min(self.combat.max_mana);
+        self.combat.mana =
+            (self.combat.mana + self.character.mana_regen * dt).min(self.combat.max_mana);
         self.player_attack_cooldown = (self.player_attack_cooldown - dt).max(0.0);
 
         let player_position = self.position;
@@ -180,9 +189,7 @@ impl GameSession {
                     let dy = enemy.model.position.y - self.position.y;
                     (index, (dx * dx + dy * dy).sqrt(), enemy.model.radius)
                 })
-                .filter(|(_, distance, radius)| {
-                    *distance <= self.character.range + *radius
-                })
+                .filter(|(_, distance, radius)| *distance <= self.character.range + *radius)
                 .min_by(|left, right| left.1.total_cmp(&right.1))
                 .map(|(index, _, _)| index);
 
@@ -201,8 +208,7 @@ impl GameSession {
                     enemy.model.hp = enemy.combat.hp.max(0.0).min(u64::MAX as f64) as u64;
                     result
                 };
-                self.player_attack_cooldown =
-                    (self.character.attack_rate_ms / 1000.0).max(0.05);
+                self.player_attack_cooldown = (self.character.attack_rate_ms / 1000.0).max(0.05);
 
                 if result.reflected_damage > 0.0 {
                     let rolls = [self.next_random(), self.next_random(), self.next_random()];
@@ -251,10 +257,8 @@ impl GameSession {
 
         self.character.max_hp += f64::from(advance.max_hp_increase);
         self.combat.max_hp += f64::from(advance.max_hp_increase);
-        self.combat.hp = (self.combat.hp + f64::from(advance.direct_heal))
-            .min(self.combat.max_hp);
-        self.combat.hp = (self.combat.hp + self.combat.max_hp * 0.25)
-            .min(self.combat.max_hp);
+        self.combat.hp = (self.combat.hp + f64::from(advance.direct_heal)).min(self.combat.max_hp);
+        self.combat.hp = (self.combat.hp + self.combat.max_hp * 0.25).min(self.combat.max_hp);
         self.state = RunState::Active;
         self.stage_clear_delay = 0.0;
         self.spawn_wave();
@@ -350,8 +354,7 @@ impl GameSession {
         }
 
         self.progression.stage += 1;
-        self.combat.hp = (self.combat.hp + self.combat.max_hp * 0.25)
-            .min(self.combat.max_hp);
+        self.combat.hp = (self.combat.hp + self.combat.max_hp * 0.25).min(self.combat.max_hp);
         self.spawn_wave();
     }
 
