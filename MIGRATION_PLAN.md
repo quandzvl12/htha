@@ -201,7 +201,7 @@ The selected mobile graphics APIs are fixed:
 
 ### Remaining verification and renderer work
 
-- [ ] Run cargo fmt, all unit tests and desktop cargo check on the final renderer commit.
+- [x] Run cargo fmt, all unit tests and desktop cargo check on the final renderer commit (88 tests passed; CI run 47289316587).
 - [ ] Cross-compile Android with the Android NDK and verify NativeActivity packaging.
 - [ ] Cross-compile iOS on macOS with Xcode and verify app packaging/signing.
 - [ ] Test Vulkan initialization and surface recreation on real Android hardware.
@@ -211,3 +211,14 @@ The selected mobile graphics APIs are fixed:
 - [ ] Add texture sampling, sprites, animation, camera transforms, clipping and quality settings.
 
 **Verification note:** a successful desktop CI run only proves the desktop target compiles and the CPU-side tests pass. It does not prove that Vulkan or Metal initializes on a physical phone or that either native app is packaged and signed correctly.
+
+
+### Desktop CI verification — 2026-12-04
+
+The native WGPU/Winit renderer checkpoint passed the repository CI workflow on commit `ad4099a4e6a226f8b2b97165d90a7cbd82ee37ae`:
+
+- Rust formatting: passed.
+- Unit tests: 88 passed, 0 failed.
+- Desktop `cargo check --all-targets`: passed.
+
+This verifies the desktop build and CPU-side renderer tests only. Android Vulkan and iOS Metal cross-compilation, app packaging/signing and physical-device tests remain unverified and are still release gates.
