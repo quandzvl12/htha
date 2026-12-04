@@ -53,7 +53,9 @@ impl SpriteAtlas {
             .checked_add(region.height)
             .ok_or_else(|| format!("Sprite atlas region '{name}' overflows its y coordinate"))?;
         if right > self.texture_size[0] || bottom > self.texture_size[1] {
-            return Err(format!("Sprite atlas region '{name}' is outside the texture bounds"));
+            return Err(format!(
+                "Sprite atlas region '{name}' is outside the texture bounds"
+            ));
         }
         if self.regions.contains_key(&name) {
             return Err(format!("Sprite atlas region '{name}' already exists"));
@@ -109,7 +111,9 @@ impl SpriteSheet {
             return Err("Sprite sheet and frame dimensions must be non-zero".to_owned());
         }
         if texture_size[0] % frame_size[0] != 0 || texture_size[1] % frame_size[1] != 0 {
-            return Err("Sprite sheet dimensions must be exact multiples of its frame size".to_owned());
+            return Err(
+                "Sprite sheet dimensions must be exact multiples of its frame size".to_owned(),
+            );
         }
 
         Ok(Self {
@@ -162,7 +166,9 @@ mod tests {
     #[test]
     fn atlas_regions_convert_pixel_bounds_to_normalized_uvs() {
         let mut atlas = SpriteAtlas::new("characters", [256, 128]).unwrap();
-        atlas.add_region("hero_idle", Rect::new(64, 32, 32, 48)).unwrap();
+        atlas
+            .add_region("hero_idle", Rect::new(64, 32, 32, 48))
+            .unwrap();
         assert_eq!(
             atlas.uv("hero_idle").unwrap(),
             UvRect::new([0.25, 0.25], [0.375, 0.625])
@@ -174,7 +180,9 @@ mod tests {
         let mut atlas = SpriteAtlas::new("ui", [64, 64]).unwrap();
         assert!(atlas.add_region("bad", Rect::new(60, 0, 8, 8)).is_err());
         atlas.add_region("button", Rect::new(0, 0, 16, 16)).unwrap();
-        assert!(atlas.add_region("button", Rect::new(16, 0, 16, 16)).is_err());
+        assert!(atlas
+            .add_region("button", Rect::new(16, 0, 16, 16))
+            .is_err());
     }
 
     #[test]
