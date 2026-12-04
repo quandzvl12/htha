@@ -161,6 +161,23 @@ fn finite_color(color: Rgba) -> bool {
         .all(|value| value.is_finite())
 }
 
+fn batch_for<'a>(
+    batches: &'a mut Vec<GeometryBatch>,
+    texture_key: Option<&str>,
+) -> &'a mut Vec<Vertex> {
+    let key = texture_key.map(str::to_owned);
+    if batches
+        .last()
+        .map_or(true, |batch| batch.texture_key != key)
+    {
+        batches.push(GeometryBatch {
+            texture_key: key,
+            vertices: Vec::new(),
+        });
+    }
+    &mut batches.last_mut().expect("batch was just created").vertices
+}
+
 pub fn frame_vertices(frame: &Frame, viewport: [f32; 2]) -> Vec<Vertex> {
     frame_batches(frame, viewport)
         .into_iter()

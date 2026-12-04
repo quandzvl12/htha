@@ -3,7 +3,6 @@
 use std::{collections::HashMap, path::Path, sync::Arc};
 
 use bytemuck::cast_slice;
-use wgpu::util::DeviceExt;
 use winit::{dpi::PhysicalSize, window::Window};
 
 use super::{
