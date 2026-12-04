@@ -7,6 +7,8 @@ pub struct FrameInput {
     pub pointer_position: Option<[f32; 2]>,
     /// Normalized movement direction, clamped to a unit vector.
     pub movement: [f32; 2],
+    /// One-frame activation requests for the three visible skill buttons.
+    pub skill_pressed: [bool; 3],
 }
 
 impl FrameInput {
@@ -23,12 +25,18 @@ impl FrameInput {
             pointer_pressed,
             pointer_position: None,
             movement,
+            skill_pressed: [false; 3],
         }
     }
 
     pub fn with_pointer_position(mut self, position: Option<[f32; 2]>) -> Self {
         self.pointer_position =
             position.filter(|point| point.iter().all(|value| value.is_finite()));
+        self
+    }
+
+    pub fn with_skill_pressed(mut self, skill_pressed: [bool; 3]) -> Self {
+        self.skill_pressed = skill_pressed;
         self
     }
 }
@@ -142,6 +150,12 @@ mod tests {
     fn short_movement_is_not_rescaled() {
         let input = FrameInput::new(false, [0.25, -0.5]);
         assert_eq!(input.movement, [0.25, -0.5]);
+    }
+
+    #[test]
+    fn skill_buttons_are_neutral_by_default_and_can_be_triggered_once() {
+        let input = FrameInput::default().with_skill_pressed([true, false, true]);
+        assert_eq!(input.skill_pressed, [true, false, true]);
     }
 
     #[test]

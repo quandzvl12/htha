@@ -30,6 +30,7 @@ struct NativeApp {
     pressed_keys: HashSet<KeyCode>,
     pointer_pressed: bool,
     pointer_position: Option<[f32; 2]>,
+    skill_pressed: [bool; 3],
     touch_stick: TouchStick,
     last_frame: Option<Instant>,
 }
@@ -76,7 +77,8 @@ impl NativeApp {
             std::mem::replace(&mut self.pointer_pressed, false),
             self.movement(),
         )
-        .with_pointer_position(self.pointer_position);
+        .with_pointer_position(self.pointer_position)
+        .with_skill_pressed(std::mem::replace(&mut self.skill_pressed, [false; 3]));
 
         let viewport = [size.width as f32, size.height as f32];
         let game = self.game.get_or_insert_with(|| Game::new(viewport));
@@ -140,6 +142,7 @@ impl ApplicationHandler for NativeApp {
         self.window = None;
         self.last_frame = None;
         self.pressed_keys.clear();
+        self.skill_pressed = [false; 3];
         self.touch_stick = TouchStick::default();
     }
 
@@ -176,6 +179,15 @@ impl ApplicationHandler for NativeApp {
                             if code == KeyCode::Enter || code == KeyCode::Space {
                                 self.pointer_pressed = true;
                                 self.pointer_position = None;
+                            }
+                            let skill_slot = match code {
+                                KeyCode::Digit1 => Some(0),
+                                KeyCode::Digit2 => Some(1),
+                                KeyCode::Digit3 => Some(2),
+                                _ => None,
+                            };
+                            if let Some(slot) = skill_slot {
+                                self.skill_pressed[slot] = true;
                             }
                         }
                         ElementState::Released => {
@@ -219,6 +231,7 @@ impl ApplicationHandler for NativeApp {
             }
             WindowEvent::Focused(false) => {
                 self.pressed_keys.clear();
+                self.skill_pressed = [false; 3];
                 self.touch_stick = TouchStick::default();
                 self.pointer_pressed = false;
             }

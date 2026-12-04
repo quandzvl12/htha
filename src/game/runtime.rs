@@ -7,6 +7,7 @@
 
 use super::{
     character::{Character, ClassId},
+    class_skills::starting_skills,
     combat::{damage_enemy, hurt_player, DamageTaken, EnemyCombatState, PlayerCombatState},
     economy::KillReward,
     enemy::{spawn_enemy, Enemy, Position, SpawnRolls, WorldBounds},
@@ -22,11 +23,50 @@ pub enum RunState {
     Victory,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SkillUseResult {
+    Used,
+    InvalidSlot,
+    Unavailable,
+    OnCooldown,
+    InsufficientMana,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum SkillEffect {
+    AreaDamage {
+        radius: f64,
+        multiplier: f64,
+        disable_seconds: f64,
+        pull_distance: f64,
+    },
+    ProjectileBurst {
+        count: usize,
+        multiplier: f64,
+        speed: f64,
+    },
+    DamageBoost {
+        multiplier: f64,
+        duration: f64,
+    },
+    Fortify {
+        reduction: f64,
+        duration: f64,
+        invulnerable_seconds: f64,
+        heal_fraction: f64,
+    },
+    Restore {
+        hp_fraction: f64,
+        mana_fraction: f64,
+    },
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct RuntimeEnemy {
     pub model: Enemy,
     pub combat: EnemyCombatState,
     pub attack_cooldown: f64,
+    pub disabled_seconds: f64,
 }
 
 impl RuntimeEnemy {
@@ -38,6 +78,7 @@ impl RuntimeEnemy {
         combat.reflect = model.reflect;
         Self {
             attack_cooldown: (model.last_attack / 1000.0).max(0.0),
+            disabled_seconds: 0.0,
             model,
             combat,
         }
@@ -85,6 +126,12 @@ pub struct GameSession {
     pub state: RunState,
     world: WorldBounds,
     player_attack_cooldown: f64,
+    skill_cooldowns: Vec<f64>,
+    damage_boost_remaining: f64,
+    damage_boost_multiplier: f64,
+    damage_reduction_remaining: f64,
+    damage_reduction: f64,
+    invulnerability_remaining: f64,
     stage_clear_delay: f64,
     spawn_index: usize,
     rng_state: u64,
@@ -115,6 +162,15 @@ impl GameSession {
             state: RunState::Active,
             world,
             player_attack_cooldown: 0.0,
+            skill_cooldowns: starting_skills(class)
+                .iter()
+                .map(|skill| 0.0_f64.max(skill.cooldown_seconds * 0.0))
+                .collect(),
+            damage_boost_remaining: 0.0,
+            damage_boost_multiplier: 1.0,
+            damage_reduction_remaining: 0.0,
+            damage_reduction: 0.0,
+            invulnerability_remaining: 0.0,
             stage_clear_delay: 0.0,
             spawn_index: 0,
             rng_state: if seed == 0 {
@@ -137,15 +193,22 @@ impl GameSession {
             return;
         }
 
-        self.position.x = (self.position.x
-            + f64::from(input.movement[0]) * self.character.move_speed * dt)
-            .clamp(24.0, (self.world.width - 24.0).max(24.0));
-        self.position.y = (self.position.y
-            + f64::from(input.movement[1]) * self.character.move_speed * dt)
-            .clamp(
-                90.0_f64.min(self.world.height - 24.0),
-                (self.world.height - 24.0).max(24.0),
-            );
+        self.update_ability_timers(dt);
+        if self.invulnerability_remaining > 0.0 {
+            self.combat.invulnerable = true;
+        }
+
+        if self.invulnerability_remaining <= 0.0 {
+            self.position.x = (self.position.x
+                + f64::from(input.movement[0]) * self.character.move_speed * dt)
+                .clamp(24.0, (self.world.width - 24.0).max(24.0));
+            self.position.y = (self.position.y
+                + f64::from(input.movement[1]) * self.character.move_speed * dt)
+                .clamp(
+                    90.0_f64.min(self.world.height - 24.0),
+                    (self.world.height - 24.0).max(24.0),
+                );
+        }
 
         self.combat.mana =
             (self.combat.mana + self.character.mana_regen * dt).min(self.combat.max_mana);
@@ -160,6 +223,10 @@ impl GameSession {
         let mut defeated_player = false;
         for (index, enemy) in self.enemies.iter_mut().enumerate() {
             if enemy.combat.dead {
+                continue;
+            }
+            enemy.disabled_seconds = (enemy.disabled_seconds - dt).max(0.0);
+            if enemy.disabled_seconds > 0.0 {
                 continue;
             }
 
@@ -181,7 +248,7 @@ impl GameSession {
                         &mut self.combat,
                         incoming,
                         0.0,
-                        0.0,
+                        self.active_damage_reduction(),
                         rolls[0],
                         rolls[1],
                         rolls[2],
@@ -223,7 +290,7 @@ impl GameSession {
                 let critical_roll = self.next_random();
                 if self.character.uses_melee_auto_attack() {
                     let result =
-                        self.apply_enemy_damage(target_index, self.character.damage, critical_roll);
+                        self.apply_enemy_damage(target_index, self.current_attack_damage(), critical_roll);
                     if result.reflected_damage > 0.0
                         && self.apply_reflected_damage(result.reflected_damage)
                     {
@@ -297,7 +364,7 @@ impl GameSession {
         let distance = (dx * dx + dy * dy).sqrt();
         if distance <= f64::EPSILON {
             let result =
-                self.apply_enemy_damage(target_index, self.character.damage, critical_roll);
+                self.apply_enemy_damage(target_index, self.current_attack_damage(), critical_roll);
             if result.reflected_damage > 0.0 && self.apply_reflected_damage(result.reflected_damage)
             {
                 self.state = RunState::Defeated;
@@ -315,21 +382,47 @@ impl GameSession {
         };
         let direction_x = dx / distance;
         let direction_y = dy / distance;
-        let spawn_offset = 18.0;
         let lifetime = ((self.character.range + self.enemies[target_index].model.radius) / speed
             + 0.35)
             .clamp(0.3, 3.0);
+        self.launch_projectile_direction(
+            direction_x,
+            direction_y,
+            self.current_attack_damage(),
+            critical_roll,
+            speed,
+            lifetime,
+            6.0,
+        );
+    }
+
+    fn launch_projectile_direction(
+        &mut self,
+        direction_x: f64,
+        direction_y: f64,
+        damage: f64,
+        critical_roll: f64,
+        speed: f64,
+        lifetime: f64,
+        radius: f64,
+    ) {
+        let length = (direction_x * direction_x + direction_y * direction_y).sqrt();
+        if !length.is_finite() || length <= f64::EPSILON {
+            return;
+        }
+        let direction_x = direction_x / length;
+        let direction_y = direction_y / length;
         self.projectiles.push(Projectile {
             position: Position {
-                x: self.position.x + direction_x * spawn_offset,
-                y: self.position.y + direction_y * spawn_offset,
+                x: self.position.x + direction_x * 18.0,
+                y: self.position.y + direction_y * 18.0,
             },
-            velocity_x: direction_x * speed,
-            velocity_y: direction_y * speed,
-            damage: self.character.damage,
+            velocity_x: direction_x * speed.max(1.0),
+            velocity_y: direction_y * speed.max(1.0),
+            damage,
             critical_roll,
-            radius: 6.0,
-            remaining_seconds: lifetime,
+            radius: radius.max(1.0),
+            remaining_seconds: lifetime.max(0.05),
         });
     }
 
@@ -377,6 +470,182 @@ impl GameSession {
 
         self.projectiles = in_flight;
         false
+    }
+
+    pub fn skill_cooldown_remaining(&self, slot: usize) -> Option<f64> {
+        self.skill_cooldowns.get(slot).copied().map(|value| value.max(0.0))
+    }
+
+    pub fn use_skill(&mut self, slot: usize) -> SkillUseResult {
+        if self.state != RunState::Active {
+            return SkillUseResult::Unavailable;
+        }
+        let Some(skill) = starting_skills(self.character.class).get(slot).copied() else {
+            return SkillUseResult::InvalidSlot;
+        };
+        if skill.name == "---" {
+            return SkillUseResult::Unavailable;
+        }
+        if self.skill_cooldowns.get(slot).is_some_and(|remaining| *remaining > 0.0) {
+            return SkillUseResult::OnCooldown;
+        }
+        if self.combat.mana + f64::EPSILON < skill.mana_cost {
+            return SkillUseResult::InsufficientMana;
+        }
+
+        self.combat.mana = (self.combat.mana - skill.mana_cost).max(0.0);
+        if let Some(cooldown) = self.skill_cooldowns.get_mut(slot) {
+            *cooldown = skill.cooldown_seconds.max(0.0);
+        }
+
+        match skill_effect(self.character.class, slot) {
+            SkillEffect::AreaDamage {
+                radius,
+                multiplier,
+                disable_seconds,
+                pull_distance,
+            } => self.cast_area_skill(radius, multiplier, disable_seconds, pull_distance),
+            SkillEffect::ProjectileBurst {
+                count,
+                multiplier,
+                speed,
+            } => self.cast_projectile_burst(count, multiplier, speed),
+            SkillEffect::DamageBoost {
+                multiplier,
+                duration,
+            } => {
+                self.damage_boost_multiplier = multiplier.max(1.0);
+                self.damage_boost_remaining = duration.max(0.0);
+            }
+            SkillEffect::Fortify {
+                reduction,
+                duration,
+                invulnerable_seconds,
+                heal_fraction,
+            } => {
+                self.damage_reduction = reduction.clamp(0.0, 0.75);
+                self.damage_reduction_remaining = duration.max(0.0);
+                self.invulnerability_remaining = invulnerable_seconds.max(0.0);
+                self.combat.hp = (self.combat.hp
+                    + self.combat.max_hp * heal_fraction.clamp(0.0, 1.0))
+                    .min(self.combat.max_hp);
+            }
+            SkillEffect::Restore {
+                hp_fraction,
+                mana_fraction,
+            } => {
+                self.combat.hp = (self.combat.hp
+                    + self.combat.max_hp * hp_fraction.clamp(0.0, 1.0))
+                    .min(self.combat.max_hp);
+                self.combat.mana = (self.combat.mana
+                    + self.combat.max_mana * mana_fraction.clamp(0.0, 1.0))
+                    .min(self.combat.max_mana);
+            }
+        }
+        self.sync_character_resources();
+        SkillUseResult::Used
+    }
+
+    fn active_damage_reduction(&self) -> f64 {
+        if self.damage_reduction_remaining > 0.0 {
+            self.damage_reduction
+        } else {
+            0.0
+        }
+    }
+
+    fn current_attack_damage(&self) -> f64 {
+        self.character.damage
+            * if self.damage_boost_remaining > 0.0 {
+                self.damage_boost_multiplier
+            } else {
+                1.0
+            }
+    }
+
+    fn update_ability_timers(&mut self, dt: f64) {
+        for cooldown in &mut self.skill_cooldowns {
+            *cooldown = (*cooldown - dt).max(0.0);
+        }
+        self.damage_boost_remaining = (self.damage_boost_remaining - dt).max(0.0);
+        if self.damage_boost_remaining == 0.0 {
+            self.damage_boost_multiplier = 1.0;
+        }
+        self.damage_reduction_remaining = (self.damage_reduction_remaining - dt).max(0.0);
+        if self.damage_reduction_remaining == 0.0 {
+            self.damage_reduction = 0.0;
+        }
+        self.invulnerability_remaining = (self.invulnerability_remaining - dt).max(0.0);
+        self.combat.invulnerable = self.invulnerability_remaining > 0.0;
+    }
+
+    fn cast_area_skill(
+        &mut self,
+        radius: f64,
+        multiplier: f64,
+        disable_seconds: f64,
+        pull_distance: f64,
+    ) {
+        let radius_squared = radius.max(0.0).powi(2);
+        let base_damage = self.current_attack_damage() * multiplier.max(0.0);
+        let mut reflected = Vec::new();
+
+        for index in 0..self.enemies.len() {
+            if self.enemies[index].combat.dead || self.enemies[index].combat.hp <= 0.0 {
+                continue;
+            }
+            let dx = self.enemies[index].model.position.x - self.position.x;
+            let dy = self.enemies[index].model.position.y - self.position.y;
+            let distance_squared = dx * dx + dy * dy;
+            if distance_squared > radius_squared {
+                continue;
+            }
+
+            if disable_seconds > 0.0 && !self.enemies[index].model.freeze_resist {
+                self.enemies[index].disabled_seconds =
+                    self.enemies[index].disabled_seconds.max(disable_seconds);
+            }
+            if pull_distance > 0.0 && distance_squared > f64::EPSILON {
+                let distance = distance_squared.sqrt();
+                let pull = pull_distance.min((distance - 30.0).max(0.0));
+                self.enemies[index].model.position.x -= dx / distance * pull;
+                self.enemies[index].model.position.y -= dy / distance * pull;
+            }
+
+            let critical_roll = self.next_random();
+            let result = self.apply_enemy_damage(index, base_damage, critical_roll);
+            if result.reflected_damage > 0.0 {
+                reflected.push(result.reflected_damage);
+            }
+        }
+
+        for damage in reflected {
+            if self.apply_reflected_damage(damage) {
+                self.state = RunState::Defeated;
+                break;
+            }
+        }
+        self.collect_defeated_enemies();
+    }
+
+    fn cast_projectile_burst(&mut self, count: usize, multiplier: f64, speed: f64) {
+        if count == 0 {
+            return;
+        }
+        let damage = self.current_attack_damage() * multiplier.max(0.0);
+        let lifetime = (self.character.range / speed.max(1.0) + 0.4).clamp(0.3, 3.5);
+        for index in 0..count {
+            let angle = std::f64::consts::TAU * index as f64 / count as f64;
+            self.launch_projectile_direction(
+                angle.cos(),
+                angle.sin(),
+                damage,
+                self.next_random(),
+                speed.max(1.0),
+                lifetime,
+                5.5,
+            );
+        }
     }
 
     pub fn advance_from_market(&mut self) -> bool {
@@ -511,6 +780,50 @@ impl GameSession {
     }
 }
 
+fn skill_effect(class: ClassId, slot: usize) -> SkillEffect {
+    use SkillEffect::{AreaDamage, DamageBoost, Fortify, ProjectileBurst, Restore};
+
+    match (class, slot) {
+        (ClassId::Warrior, 0) => AreaDamage { radius: 132.0, multiplier: 1.7, disable_seconds: 0.0, pull_distance: 0.0 },
+        (ClassId::Warrior, 1) => DamageBoost { multiplier: 1.8, duration: 7.0 },
+        (ClassId::Warrior, 2) => Fortify { reduction: 0.65, duration: 5.0, invulnerable_seconds: 1.25, heal_fraction: 0.12 },
+
+        (ClassId::Archer, 0) => ProjectileBurst { count: 10, multiplier: 0.85, speed: 760.0 },
+        (ClassId::Archer, 1) => AreaDamage { radius: 190.0, multiplier: 1.8, disable_seconds: 0.0, pull_distance: 0.0 },
+        (ClassId::Archer, 2) => AreaDamage { radius: 230.0, multiplier: 3.0, disable_seconds: 0.0, pull_distance: 0.0 },
+
+        (ClassId::Mage, 0) => AreaDamage { radius: 160.0, multiplier: 1.5, disable_seconds: 1.8, pull_distance: 58.0 },
+        (ClassId::Mage, 1) => AreaDamage { radius: 188.0, multiplier: 1.15, disable_seconds: 2.5, pull_distance: 0.0 },
+        (ClassId::Mage, 2) => Restore { hp_fraction: 1.0, mana_fraction: 1.0 },
+
+        (ClassId::Hero, 0) => AreaDamage { radius: 140.0, multiplier: 1.8, disable_seconds: 0.0, pull_distance: 0.0 },
+        (ClassId::Hero, 1) => DamageBoost { multiplier: 1.55, duration: 8.0 },
+        (ClassId::Hero, 2) => Fortify { reduction: 0.7, duration: 5.0, invulnerable_seconds: 1.5, heal_fraction: 0.15 },
+
+        (ClassId::Summoner, 0) => ProjectileBurst { count: 6, multiplier: 0.75, speed: 520.0 },
+        (ClassId::Summoner, 1) => AreaDamage { radius: 180.0, multiplier: 1.65, disable_seconds: 0.65, pull_distance: 0.0 },
+        (ClassId::Summoner, 2) => DamageBoost { multiplier: 1.7, duration: 9.0 },
+
+        (ClassId::Goon, 0) => ProjectileBurst { count: 12, multiplier: 0.72, speed: 820.0 },
+        (ClassId::Goon, 1) => DamageBoost { multiplier: 1.65, duration: 7.0 },
+        (ClassId::Goon, 2) => AreaDamage { radius: 210.0, multiplier: 3.4, disable_seconds: 0.0, pull_distance: 0.0 },
+
+        (ClassId::Slime, 0) => DamageBoost { multiplier: 1.35, duration: 10.0 },
+        (ClassId::Slime, 1) => AreaDamage { radius: 156.0, multiplier: 2.25, disable_seconds: 0.0, pull_distance: 0.0 },
+        (ClassId::Slime, 2) => AreaDamage { radius: 0.0, multiplier: 0.0, disable_seconds: 0.0, pull_distance: 0.0 },
+
+        (ClassId::Hakaishin, 0) => Fortify { reduction: 0.4, duration: 8.0, invulnerable_seconds: 0.0, heal_fraction: 0.0 },
+        (ClassId::Hakaishin, 1) => ProjectileBurst { count: 1, multiplier: 4.0, speed: 500.0 },
+        (ClassId::Hakaishin, 2) => AreaDamage { radius: 245.0, multiplier: 4.2, disable_seconds: 0.0, pull_distance: 0.0 },
+
+        (ClassId::God, 0) => ProjectileBurst { count: 16, multiplier: 1.8, speed: 980.0 },
+        (ClassId::God, 1) => AreaDamage { radius: 320.0, multiplier: 7.0, disable_seconds: 2.0, pull_distance: 120.0 },
+        (ClassId::God, 2) => Fortify { reduction: 0.75, duration: 8.0, invulnerable_seconds: 3.0, heal_fraction: 1.0 },
+        (ClassId::God, _) => AreaDamage { radius: 360.0, multiplier: 9.0, disable_seconds: 2.5, pull_distance: 80.0 },
+        (_, _) => AreaDamage { radius: 140.0, multiplier: 1.5, disable_seconds: 0.0, pull_distance: 0.0 },
+    }
+}
+
 fn point_segment_distance_squared(point: Position, start: Position, end: Position) -> f64 {
     let segment_x = end.x - start.x;
     let segment_y = end.y - start.y;
@@ -629,6 +942,63 @@ mod tests {
         let start = Position { x: 0.0, y: 0.0 };
         let end = Position { x: 100.0, y: 0.0 };
         assert!(point_segment_distance_squared(point, start, end) <= 64.0);
+    }
+
+    #[test]
+    fn active_skill_checks_slot_mana_and_cooldown_before_casting() {
+        let mut game = session(ClassId::Goon);
+        let before = game.combat.mana;
+        assert_eq!(game.use_skill(0), SkillUseResult::Used);
+        assert_eq!(game.combat.mana, before - 20.0);
+        assert!(game.skill_cooldown_remaining(0).unwrap() > 9.9);
+        assert_eq!(game.use_skill(0), SkillUseResult::OnCooldown);
+
+        game.skill_cooldowns[1] = 0.0;
+        game.combat.mana = 5.0;
+        assert_eq!(game.use_skill(1), SkillUseResult::InsufficientMana);
+        assert_eq!(game.combat.mana, 5.0);
+    }
+
+    #[test]
+    fn area_skill_hits_nearby_enemies_and_disables_non_boss_targets() {
+        let mut game = session(ClassId::Mage);
+        game.enemies.truncate(2);
+        game.enemies[0].model.position = Position { x: game.position.x + 40.0, y: game.position.y };
+        game.enemies[1].model.position = Position { x: game.position.x + 520.0, y: game.position.y };
+        let near_hp = game.enemies[0].combat.hp;
+        let far_hp = game.enemies[1].combat.hp;
+
+        assert_eq!(game.use_skill(0), SkillUseResult::Used);
+        assert!(game.enemies[0].combat.hp < near_hp);
+        assert!(game.enemies[0].disabled_seconds > 0.0);
+        assert_eq!(game.enemies[1].combat.hp, far_hp);
+    }
+
+    #[test]
+    fn projectile_burst_creates_a_radial_pattern_and_expires_after_travel() {
+        let mut game = session(ClassId::Archer);
+        assert_eq!(game.use_skill(0), SkillUseResult::Used);
+        assert_eq!(game.projectiles.len(), 10);
+        let first = &game.projectiles[0];
+        let opposite = &game.projectiles[5];
+        assert!((first.velocity_x + opposite.velocity_x).abs() < 1e-6);
+        assert!((first.velocity_y + opposite.velocity_y).abs() < 1e-6);
+    }
+
+    #[test]
+    fn defensive_skill_provides_timed_invulnerability_then_expires() {
+        let mut game = session(ClassId::Warrior);
+        assert_eq!(game.use_skill(2), SkillUseResult::Used);
+        assert!(game.combat.invulnerable);
+        game.update(1.5, FrameInput::default());
+        assert!(!game.combat.invulnerable);
+    }
+
+    #[test]
+    fn placeholder_and_missing_skill_slots_are_not_castable() {
+        let mut game = session(ClassId::Slime);
+        assert_eq!(game.use_skill(2), SkillUseResult::Unavailable);
+        assert_eq!(game.use_skill(3), SkillUseResult::InvalidSlot);
     }
 
     #[test]

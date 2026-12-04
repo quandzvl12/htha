@@ -17,8 +17,9 @@ use crate::{
 };
 
 use self::{
-    character::{definition, ClassId, CLASS_DEFINITIONS},
-    runtime::{GameSession, RunState},
+    character::{definition, ClassId},
+    class_skills::starting_skills,
+    runtime::{GameSession, RunState, SkillUseResult},
     state::Screen,
 };
 
@@ -58,21 +59,27 @@ impl Game {
                 }
             }
             Screen::Playing => {
-                if input.pointer_pressed {
-                    if let Some(session) = self.session.as_mut() {
-                        match session.state {
-                            RunState::Market => {
-                                session.advance_from_market();
-                            }
-                            RunState::Defeated | RunState::Victory => {
-                                session.restart(viewport, 0x4854_4148);
-                            }
-                            RunState::Active => {}
-                        }
-                    }
-                }
-
                 if let Some(session) = self.session.as_mut() {
+                    match session.state {
+                        RunState::Market if input.pointer_pressed => {
+                            session.advance_from_market();
+                        }
+                        RunState::Defeated | RunState::Victory if input.pointer_pressed => {
+                            session.restart(viewport, 0x4854_4148);
+                        }
+                        RunState::Active => {
+                            for slot in 0..3 {
+                                let pointer_hit = input.pointer_pressed
+                                    && input.pointer_position.is_some_and(|position| {
+                                        skill_at_position(position, slot, viewport).is_some()
+                                    });
+                                if input.skill_pressed[slot] || pointer_hit {
+                                    let _ = session.use_skill(slot);
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
                     session.update(dt, input);
                 }
             }
@@ -251,6 +258,57 @@ impl Game {
             TextAlign::Left,
         );
 
+        if session.state == RunState::Active {
+            for slot in 0..3 {
+                let Some(skill) = starting_skills(session.character.class).get(slot) else {
+                    continue;
+                };
+                let (origin, size) = skill_button_bounds(slot, width, height);
+                let cooldown = session.skill_cooldown_remaining(slot).unwrap_or(0.0);
+                let unavailable = skill.name == "---";
+                let ready = cooldown <= 0.0 && !unavailable;
+                frame.rectangle(
+                    origin,
+                    size,
+                    if ready {
+                        Rgba::rgb(35, 67, 91)
+                    } else {
+                        Rgba::rgb(43, 48, 60)
+                    },
+                );
+                frame.rectangle(
+                    origin,
+                    [size[0], 3.0],
+                    if ready {
+                        Rgba::rgb(82, 190, 235)
+                    } else {
+                        Rgba::rgb(105, 112, 125)
+                    },
+                );
+                frame.text(
+                    &format!("SKILL {}", slot + 1),
+                    [origin[0] + size[0] * 0.5, origin[1] + 23.0],
+                    11.0,
+                    Rgba::rgb(255, 235, 190),
+                    TextAlign::Center,
+                );
+                let status = if unavailable {
+                    "LOCKED".to_owned()
+                } else if cooldown > 0.0 {
+                    format!("CD {:.0}", cooldown.ceil())
+                } else {
+                    format!("MP {:.0}", skill.mana_cost)
+                };
+                frame.text(
+                    &status,
+                    [origin[0] + size[0] * 0.5, origin[1] + 42.0],
+                    10.0,
+                    Rgba::rgb(205, 220, 235),
+                    TextAlign::Center,
+                );
+            }
+        }
+
         match session.state {
             RunState::Active => {}
             RunState::Market => {
@@ -355,6 +413,27 @@ fn class_at_position(position: [f32; 2], viewport: [f32; 2]) -> Option<ClassId> 
         })
 }
 
+fn skill_button_bounds(index: usize, width: f32, height: f32) -> ([f32; 2], [f32; 2]) {
+    let margin = 14.0_f32.min(width * 0.04);
+    let gap = 7.0_f32.min(width * 0.02);
+    let button_width = ((width - margin * 2.0 - gap * 2.0) * 0.48 / 3.0).clamp(40.0, 68.0);
+    let total_width = button_width * 3.0 + gap * 2.0;
+    let x = (width - margin - total_width) + index as f32 * (button_width + gap);
+    ([x, (height - 78.0).max(78.0)], [button_width, 54.0])
+}
+
+fn skill_at_position(position: [f32; 2], index: usize, viewport: [f32; 2]) -> Option<usize> {
+    if index >= 3 || !position.iter().all(|value| value.is_finite()) {
+        return None;
+    }
+    let (origin, size) = skill_button_bounds(index, viewport[0], viewport[1]);
+    let inside = position[0] >= origin[0]
+        && position[1] >= origin[1]
+        && position[0] < origin[0] + size[0]
+        && position[1] < origin[1] + size[1];
+    inside.then_some(index)
+}
+
 fn color_from_hex(value: &str) -> Rgba {
     let hex = value.strip_prefix('#').unwrap_or(value);
     if hex.len() != 6 {
@@ -409,6 +488,34 @@ mod tests {
                 Some(class)
             );
         }
+    }
+
+    #[test]
+    fn tapping_a_skill_button_activates_its_matching_slot() {
+        let viewport = [960.0, 540.0];
+        let mut game = Game::new(viewport);
+        game.update(0.016, FrameInput::new(true, [0.0, 0.0]), viewport);
+        let session = game.session.as_mut().unwrap();
+        session.position = crate::game::enemy::Position { x: 500.0, y: 250.0 };
+        session.enemies.clear();
+        let (origin, size) = skill_button_bounds(0, viewport[0], viewport[1]);
+        let point = [origin[0] + size[0] * 0.5, origin[1] + size[1] * 0.5];
+        let before = session.skill_cooldown_remaining(0).unwrap();
+        game.update(
+            0.016,
+            FrameInput::new(true, [0.0, 0.0]).with_pointer_position(Some(point)),
+            viewport,
+        );
+        assert!(game.session().unwrap().skill_cooldown_remaining(0).unwrap() > before);
+    }
+
+    #[test]
+    fn keyboard_skill_input_reaches_the_runtime() {
+        let viewport = [960.0, 540.0];
+        let mut game = Game::new(viewport);
+        game.update(0.016, FrameInput::new(true, [0.0, 0.0]), viewport);
+        game.update(0.016, FrameInput::default().with_skill_pressed([false, true, false]), viewport);
+        assert!(game.session().unwrap().skill_cooldown_remaining(1).unwrap() > 0.0);
     }
 
     #[test]
