@@ -8,27 +8,33 @@ This branch is the native Rust rewrite of HTAH Adventure. The target platforms a
 - **iPhone/iOS:** WGPU using Metal only.
 - **Application/game logic:** Rust.
 - **Window and lifecycle host:** Winit.
-- **Rendering:** a native WGPU surface/device/pipeline with a small WGSL shader. Frame commands are tessellated into triangle geometry on the CPU and submitted through a WGPU vertex buffer.
-- **Text:** the smoke-test renderer uses a built-in 5×7 bitmap glyph set, so it does not depend on a browser font or a platform text service.
+- **Rendering:** a native WGPU surface/device/pipeline with WGSL shaders. Renderer-neutral frame commands are tessellated into GPU vertices.
+- **Textures and sprites:** upload PNG/JPEG or RGBA8 data, sample textures in the fragment shader, address named sprite-atlas regions through normalized UV coordinates, and group consecutive commands using the same texture.
+- **Camera and animation:** a renderer-independent 2D camera transform and deterministic sprite-sheet frame animation helper.
+- **Text:** the smoke-test renderer still uses a built-in 5×7 bitmap glyph set; a proper font/glyph atlas is not implemented yet.
 
-The Macroquad application loop and draw adapter have been replaced in the compiled application path. The native host creates the Winit window, requests a WGPU adapter compatible with its surface, creates the device/queue and renders the scene through WGPU. Android backend selection is strict Vulkan; iOS selection is strict Metal, with no implicit mobile GLES fallback.
+The compiled application path uses the native Winit event loop and WGPU renderer, not Macroquad or a WebView. Android backend selection is strict Vulkan; iOS selection is strict Metal, with no implicit mobile GLES fallback.
 
-**Verification boundary:** CI verifies Rust formatting, tests and desktop compilation. It does not prove successful Android/iOS cross-compilation, application packaging, GPU initialization on real phones, device-driver compatibility, app lifecycle behavior or production performance. Those require Android SDK/NDK and an iOS/macOS/Xcode environment plus physical-device tests.
+**Asset packaging boundary:** the renderer can decode PNG/JPEG from a filesystem path and can upload RGBA8 pixel data. Android APK asset-manager access and iOS bundled-resource lookup have not yet been wired into a shared mobile asset provider. The smoke-test game also does not yet load the original game sprites or bind the FrameAnimation helper to gameplay entities.
+
+**Verification boundary:** CI verifies Rust formatting, unit tests and desktop compilation. It does not prove successful Android/iOS cross-compilation, application packaging, GPU initialization on real phones, device-driver compatibility, app lifecycle behavior or production performance. Those require Android SDK/NDK and an iOS/macOS/Xcode environment plus physical-device tests.
 
 ## Project layout
 
 - Cargo.toml — Rust application and native rendering dependencies
 - src/main.rs — Winit application host and native event loop
 - src/game/ — gameplay code and game state
-- src/render/ — backend policy, frame commands, geometry tessellation and WGPU renderer
-- assets/shaders/basic.wgsl — WGPU vertex/fragment shader
+- src/render/ — backend policy, renderer-neutral frames, 2D camera, sprite atlas/sheet, animation, texture decoding, geometry batches and WGPU renderer
+- assets/shaders/basic.wgsl — WGPU textured vertex/fragment shader
 - assets/ — game art, audio, fonts and other runtime assets (to be migrated)
 
 There is no nested rust/ project directory. Rust is the project root.
 
 ## Current migration status
 
-The Rust application has a native Winit host and a WGPU rendering path for its smoke-test scene. The renderer currently supports rectangles, circles, ring outlines and basic ASCII bitmap text. The application is not yet a playable feature-complete game. Real-time combat, enemy AI, active class ability actions, boss attacks/hazards, complete shop/NPC flows, summon and pet AI, procedural world rendering, original art/audio, legacy save import, accounts/cloud, WebSocket and peer multiplayer remain outstanding.
+The Rust application has a native Winit host and a WGPU rendering path for its smoke-test scene. The renderer supports solid rectangles, circles, ring outlines, bitmap text and textured sprites; sprite regions can be generated from named atlas rectangles or regular sprite sheets. Consecutive commands using the same texture are batched while preserving draw order, and frame commands can use a camera transform. The animation helper calculates sprite-sheet frame indices but is not yet connected to live game entities.
+
+The application is not yet a playable feature-complete game. Real-time combat, enemy AI, active class ability actions, boss attacks/hazards, complete shop/NPC flows, summon and pet AI, procedural world rendering, original art/audio, legacy save import, accounts/cloud, WebSocket and peer multiplayer remain outstanding.
 
 The isolated game-domain modules cover all nine character stat profiles; deterministic combat and boss damage rules; enemy/boss scaling; 400 generated passive skills plus 51 extra tiers; class ability metadata; run/profile/dungeon progression; drops, pets and shop purchases; equipment generation, enhancement, matching set bonuses and three-pass auto-equip scoring; a 200-slot inventory with potion use, gem sockets and sale transactions; rune chests, bonus aggregation, auto-equip and excess-rune sales; and achievement claims.
 
@@ -36,7 +42,7 @@ Keep the old HTML/Capacitor implementation as a reference until save compatibili
 
 ## Automated checks
 
-The Rust migration workflow runs formatting, unit tests and an all-target desktop check on the rust-native-migration branch. A successful desktop build is not a substitute for Android Vulkan and iOS Metal device testing.
+The latest Rust migration workflow run passed formatting, **106 unit tests**, and desktop cargo check --all-targets on the rust-native-migration branch. This is desktop CI evidence only, not Android Vulkan or iOS Metal device certification.
 
 ## Build prerequisites
 
@@ -48,11 +54,11 @@ Install Rust and the native prerequisites for your platform. Android builds need
 
 ### Android
 
-The selected WGPU backend is Vulkan. Build and package using an Android native activity host, then verify GPU initialization and lifecycle on physical Android devices.
+The selected WGPU backend is Vulkan. Before release, connect texture loading to Android packaged assets, build/package through the Android native activity host, and verify GPU initialization, rendering and lifecycle on physical Android devices.
 
 ### iOS
 
-The selected WGPU backend is Metal. Package and sign through Xcode, then verify rendering, resizing/orientation, suspension and resume on physical iPhone/iPad devices.
+The selected WGPU backend is Metal. Before release, connect texture loading to iOS bundled resources, package/sign through Xcode, and verify rendering, orientation/resize, suspension and resume on physical iPhone/iPad devices.
 
 ## Migration principles
 
