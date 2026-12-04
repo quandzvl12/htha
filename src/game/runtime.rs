@@ -69,6 +69,7 @@ pub struct RuntimeEnemy {
     pub attack_cooldown: f64,
     pub disabled_seconds: f64,
     pub boss_skill_cooldown: f64,
+    ranged_attack_cooldown: f64,
     pub enraged: bool,
 }
 
@@ -83,6 +84,7 @@ impl RuntimeEnemy {
             attack_cooldown: (model.last_attack / 1000.0).max(0.0),
             disabled_seconds: 0.0,
             boss_skill_cooldown: if model.is_boss { 4.0 } else { f64::INFINITY },
+            ranged_attack_cooldown: (model.last_attack / 1000.0).max(0.0),
             enraged: false,
             model,
             combat,
@@ -732,6 +734,34 @@ impl GameSession {
             }
 
             let tier = self.enemies[index].model.boss_tier;
+
+            // The legacy boss has a separate ranged basic attack timer as well
+            // as its skill cast timer and contact attack cooldown.
+            let boss_position = self.enemies[index].model.position;
+            let dx = self.position.x - boss_position.x;
+            let dy = self.position.y - boss_position.y;
+            let distance = (dx * dx + dy * dy).sqrt();
+            self.enemies[index].ranged_attack_cooldown -= dt;
+            if distance < 380.0
+                && distance > f64::EPSILON
+                && self.enemies[index].ranged_attack_cooldown <= 0.0
+            {
+                let damage = self.enemies[index].model.damage as f64
+                    * 0.7
+                    * self.enemies[index].model.damage_out_multiplier;
+                let angle = dy.atan2(dx);
+                self.spawn_hostile_projectile(boss_position, angle, 120.0, 8.0, damage, 3.0);
+                self.enemies[index].ranged_attack_cooldown =
+                    self.enemies[index].model.attack_rate_ms / 1000.0;
+
+                let world = self.world;
+                let boss = &mut self.enemies[index].model;
+                boss.position.x =
+                    (boss.position.x - dx / distance * 8.0).clamp(40.0, (world.width - 40.0).max(40.0));
+                boss.position.y =
+                    (boss.position.y - dy / distance * 8.0).clamp(40.0, (world.height - 40.0).max(40.0));
+            }
+
             if tier >= 18
                 && !self.enemies[index].enraged
                 && self.enemies[index].combat.hp <= self.enemies[index].combat.max_hp * 0.5
@@ -1437,8 +1467,29 @@ mod tests {
         game.spawn_wave();
         game.enemies[0].boss_skill_cooldown = 0.0;
         game.enemies[0].attack_cooldown = 100.0;
+        game.enemies[0].ranged_attack_cooldown = 100.0;
         game.update(0.016, FrameInput::default());
         assert_eq!(game.hostile_projectiles.len(), 6);
+    }
+
+    #[test]
+    fn boss_fires_a_separate_ranged_basic_attack_inside_its_attack_radius() {
+        let mut game = session(ClassId::Archer);
+        game.progression.stage = 10;
+        game.spawn_wave();
+        let boss = &mut game.enemies[0];
+        boss.model.position = Position {
+            x: game.position.x + 300.0,
+            y: game.position.y,
+        };
+        boss.attack_cooldown = 100.0;
+        boss.boss_skill_cooldown = 100.0;
+        boss.ranged_attack_cooldown = 0.0;
+
+        game.update(0.016, FrameInput::default());
+        assert_eq!(game.hostile_projectiles.len(), 1);
+        assert!(game.hostile_projectiles[0].velocity_x < 0.0);
+        assert!(game.enemies[0].ranged_attack_cooldown > 0.0);
     }
 
     #[test]
@@ -1486,6 +1537,7 @@ mod tests {
         game.enemies[0].model.black_hole_timer = Some(0.0);
         game.enemies[0].boss_skill_cooldown = 100.0;
         game.enemies[0].attack_cooldown = 100.0;
+        game.enemies[0].ranged_attack_cooldown = 100.0;
 
         game.update(0.01, FrameInput::default());
         let boss = &game.enemies[0];
