@@ -232,6 +232,53 @@ impl Game {
             );
         }
 
+        for hazard in &session.boss_hazards {
+            let center = [
+                hazard.position.x as f32,
+                hazard.position.y as f32,
+            ];
+            let warning = hazard.warning_seconds > 0.0;
+            frame.circle(
+                center,
+                hazard.radius as f32,
+                if warning {
+                    Rgba::new(0.55, 0.22, 0.12, 0.18)
+                } else {
+                    Rgba::new(0.34, 0.12, 0.52, 0.26)
+                },
+            );
+            frame.circle_outline(
+                center,
+                hazard.radius as f32,
+                3.0,
+                if warning {
+                    Rgba::rgb(255, 170, 85)
+                } else {
+                    Rgba::rgb(175, 100, 245)
+                },
+            );
+        }
+
+        for projectile in &session.hostile_projectiles {
+            frame.circle(
+                [
+                    projectile.position.x as f32,
+                    projectile.position.y as f32,
+                ],
+                projectile.radius as f32,
+                Rgba::rgb(235, 76, 102),
+            );
+            frame.circle_outline(
+                [
+                    projectile.position.x as f32,
+                    projectile.position.y as f32,
+                ],
+                projectile.radius as f32 + 1.5,
+                1.0,
+                Rgba::rgb(255, 190, 196),
+            );
+        }
+
         for projectile in &session.projectiles {
             frame.circle(
                 [projectile.position.x as f32, projectile.position.y as f32],
@@ -258,6 +305,46 @@ impl Game {
             TextAlign::Left,
         );
 
+        if let Some(boss) = session.enemies.iter().find(|enemy| enemy.model.is_boss) {
+            let bar_width = (width * 0.36).clamp(110.0, 280.0);
+            let bar_x = width * 0.5 - bar_width * 0.5;
+            frame.text(
+                &format!("DINH HANH  ·  TIER {}", boss.model.boss_tier),
+                [width * 0.5, 88.0],
+                12.0,
+                Rgba::rgb(255, 174, 174),
+                TextAlign::Center,
+            );
+            frame.rectangle(
+                [bar_x, 96.0],
+                [bar_width, 5.0],
+                Rgba::rgb(76, 35, 48),
+            );
+            frame.rectangle(
+                [bar_x, 96.0],
+                [bar_width * boss.health_fraction(), 5.0],
+                Rgba::rgb(235, 75, 105),
+            );
+        }
+
+        if session.time_stop_remaining() > 0.0 {
+            frame.text(
+                &format!("TIME STOP {:.1}s", session.time_stop_remaining()),
+                [width * 0.5, 118.0],
+                12.0,
+                Rgba::rgb(150, 215, 255),
+                TextAlign::Center,
+            );
+        } else if session.skills_locked() {
+            frame.text(
+                "SKILLS DISABLED",
+                [width * 0.5, 118.0],
+                12.0,
+                Rgba::rgb(255, 150, 150),
+                TextAlign::Center,
+            );
+        }
+
         if session.state == RunState::Active {
             for slot in 0..3 {
                 let Some(skill) = starting_skills(session.character.class).get(slot) else {
@@ -266,7 +353,8 @@ impl Game {
                 let (origin, size) = skill_button_bounds(slot, width, height);
                 let cooldown = session.skill_cooldown_remaining(slot).unwrap_or(0.0);
                 let unavailable = skill.name == "---";
-                let ready = cooldown <= 0.0 && !unavailable;
+                let locked = session.skills_locked();
+                let ready = cooldown <= 0.0 && !unavailable && !locked;
                 frame.rectangle(
                     origin,
                     size,
@@ -292,7 +380,7 @@ impl Game {
                     Rgba::rgb(255, 235, 190),
                     TextAlign::Center,
                 );
-                let status = if unavailable {
+                let status = if unavailable || locked {
                     "LOCKED".to_owned()
                 } else if cooldown > 0.0 {
                     format!("CD {:.0}", cooldown.ceil())
@@ -520,6 +608,32 @@ mod tests {
             viewport,
         );
         assert!(game.session().unwrap().skill_cooldown_remaining(1).unwrap() > 0.0);
+    }
+
+    #[test]
+    fn boss_hazards_and_hostile_projectiles_are_included_in_the_native_frame() {
+        let viewport = [800.0, 600.0];
+        let mut game = Game::new(viewport);
+        game.update(0.016, FrameInput::new(true, [0.0, 0.0]), viewport);
+        let session = game.session.as_mut().unwrap();
+        session.boss_hazards.push(crate::game::runtime::BossHazard {
+            position: crate::game::enemy::Position { x: 240.0, y: 280.0 },
+            radius: 150.0,
+            warning_seconds: 0.8,
+            remaining_seconds: 3.0,
+            damage: 25.0,
+            tick_seconds: 0.0,
+        });
+        session.hostile_projectiles.push(crate::game::runtime::HostileProjectile {
+            position: crate::game::enemy::Position { x: 280.0, y: 280.0 },
+            velocity_x: 120.0,
+            velocity_y: 0.0,
+            damage: 20.0,
+            radius: 7.0,
+            remaining_seconds: 2.0,
+        });
+        let frame = game.build_frame(viewport);
+        assert!(frame.commands.len() > 15);
     }
 
     #[test]
