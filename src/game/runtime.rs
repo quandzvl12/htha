@@ -30,6 +30,7 @@ pub enum SkillUseResult {
     Unavailable,
     OnCooldown,
     InsufficientMana,
+    SkillLocked,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -67,6 +68,8 @@ pub struct RuntimeEnemy {
     pub combat: EnemyCombatState,
     pub attack_cooldown: f64,
     pub disabled_seconds: f64,
+    pub boss_skill_cooldown: f64,
+    pub enraged: bool,
 }
 
 impl RuntimeEnemy {
@@ -79,6 +82,8 @@ impl RuntimeEnemy {
         Self {
             attack_cooldown: (model.last_attack / 1000.0).max(0.0),
             disabled_seconds: 0.0,
+            boss_skill_cooldown: if model.is_boss { 4.0 } else { f64::INFINITY },
+            enraged: false,
             model,
             combat,
         }
@@ -111,6 +116,28 @@ impl Projectile {
     }
 }
 
+/// A hostile projectile emitted by boss attacks. Collision uses the same swept
+/// segment test as player projectiles so a fast shot cannot skip a narrow target.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HostileProjectile {
+    pub position: Position,
+    velocity_x: f64,
+    velocity_y: f64,
+    pub damage: f64,
+    pub radius: f64,
+    remaining_seconds: f64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct BossHazard {
+    pub position: Position,
+    pub radius: f64,
+    pub warning_seconds: f64,
+    pub remaining_seconds: f64,
+    pub damage: f64,
+    tick_seconds: f64,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct GameSession {
     pub character: Character,
@@ -123,8 +150,14 @@ pub struct GameSession {
     pub kills: u64,
     pub enemies: Vec<RuntimeEnemy>,
     pub projectiles: Vec<Projectile>,
+    pub hostile_projectiles: Vec<HostileProjectile>,
+    pub boss_hazards: Vec<BossHazard>,
     pub state: RunState,
     world: WorldBounds,
+    game_time: f64,
+    time_stop_remaining: f64,
+    skill_disabled_remaining: f64,
+    shared_time_stop_cooldown: f64,
     player_attack_cooldown: f64,
     skill_cooldowns: Vec<f64>,
     damage_boost_remaining: f64,
@@ -159,8 +192,14 @@ impl GameSession {
             kills: 0,
             enemies: Vec::new(),
             projectiles: Vec::new(),
+            hostile_projectiles: Vec::new(),
+            boss_hazards: Vec::new(),
             state: RunState::Active,
             world,
+            game_time: 0.0,
+            time_stop_remaining: 0.0,
+            skill_disabled_remaining: 0.0,
+            shared_time_stop_cooldown: 0.0,
             player_attack_cooldown: 0.0,
             skill_cooldowns: vec![0.0; starting_skills(class).len()],
             damage_boost_remaining: 0.0,
@@ -190,12 +229,16 @@ impl GameSession {
             return;
         }
 
+        self.game_time += dt;
+        self.time_stop_remaining = (self.time_stop_remaining - dt).max(0.0);
+        self.skill_disabled_remaining = (self.skill_disabled_remaining - dt).max(0.0);
+        self.shared_time_stop_cooldown =
+            (self.shared_time_stop_cooldown - dt).max(0.0);
         self.update_ability_timers(dt);
-        if self.invulnerability_remaining > 0.0 {
-            self.combat.invulnerable = true;
-        }
 
-        if self.invulnerability_remaining <= 0.0 {
+        // Invulnerability prevents incoming damage but must not freeze movement.
+        // Only the boss's explicit Time Stop effect suspends player movement.
+        if self.time_stop_remaining <= 0.0 {
             self.position.x = (self.position.x
                 + f64::from(input.movement[0]) * self.character.move_speed * dt)
                 .clamp(24.0, (self.world.width - 24.0).max(24.0));
@@ -263,7 +306,19 @@ impl GameSession {
             return;
         }
 
+        if self.update_bosses(dt) {
+            self.state = RunState::Defeated;
+            self.sync_character_resources();
+            return;
+        }
+
         if self.update_projectiles(dt) {
+            self.state = RunState::Defeated;
+            self.sync_character_resources();
+            return;
+        }
+
+        if self.update_hostile_projectiles(dt) || self.update_boss_hazards(dt) {
             self.state = RunState::Defeated;
             self.sync_character_resources();
             return;
@@ -473,6 +528,14 @@ impl GameSession {
         false
     }
 
+    pub fn skills_locked(&self) -> bool {
+        self.skill_disabled_remaining > 0.0 && self.time_stop_remaining <= 0.0
+    }
+
+    pub fn time_stop_remaining(&self) -> f64 {
+        self.time_stop_remaining.max(0.0)
+    }
+
     pub fn skill_cooldown_remaining(&self, slot: usize) -> Option<f64> {
         self.skill_cooldowns
             .get(slot)
@@ -483,6 +546,9 @@ impl GameSession {
     pub fn use_skill(&mut self, slot: usize) -> SkillUseResult {
         if self.state != RunState::Active {
             return SkillUseResult::Unavailable;
+        }
+        if self.skills_locked() {
+            return SkillUseResult::SkillLocked;
         }
         let Some(skill) = starting_skills(self.character.class).get(slot).copied() else {
             return SkillUseResult::InvalidSlot;
@@ -658,6 +724,288 @@ impl GameSession {
         }
     }
 
+    /// Drives the named Dinh Hanh boss timers and its first native attack set.
+    /// Advanced tier 9+ skill unlocks remain a separate parity task.
+    fn update_bosses(&mut self, dt: f64) -> bool {
+        for index in 0..self.enemies.len() {
+            if self.enemies[index].combat.dead || !self.enemies[index].model.is_boss {
+                continue;
+            }
+
+            let tier = self.enemies[index].model.boss_tier;
+            if tier >= 18
+                && !self.enemies[index].enraged
+                && self.enemies[index].combat.hp
+                    <= self.enemies[index].combat.max_hp * 0.5
+            {
+                self.enemies[index].enraged = true;
+                self.enemies[index].model.speed *= 1.5;
+                self.enemies[index].model.damage_out_multiplier *= 1.25;
+            }
+
+            self.enemies[index].boss_skill_cooldown -= dt;
+            if self.enemies[index].boss_skill_cooldown <= 0.0 {
+                self.cast_boss_skill(index);
+                let enraged = self.enemies[index].enraged;
+                let interval = (7.0 - tier as f64 * 0.03).max(2.5);
+                self.enemies[index].boss_skill_cooldown =
+                    interval * if enraged { 0.65 } else { 1.0 };
+            }
+
+            let teleport_due = self.tick_optional_enemy_timer(index, 0, dt);
+            if teleport_due {
+                self.boss_blink(index, 230.0);
+                self.enemies[index].model.teleport_timer = Some(15.0);
+            }
+
+            let time_stop_due = self.tick_optional_enemy_timer(index, 1, dt);
+            if time_stop_due {
+                self.enemies[index].model.time_stop_timer = Some(10.0);
+                if tier < 9 && self.shared_time_stop_cooldown <= 0.0 {
+                    self.time_stop_remaining = self.time_stop_remaining.max(3.0);
+                    self.shared_time_stop_cooldown = 60.0;
+                }
+            }
+
+            let black_hole_due = self.tick_optional_enemy_timer(index, 2, dt);
+            if black_hole_due {
+                let position = self.position;
+                let damage = self.enemies[index].model.damage as f64 * 0.5;
+                self.boss_hazards.push(BossHazard {
+                    position,
+                    radius: 150.0,
+                    warning_seconds: 0.8,
+                    remaining_seconds: 3.0,
+                    damage,
+                    tick_seconds: 0.0,
+                });
+                self.enemies[index].model.black_hole_timer = Some(20.0);
+            }
+        }
+        false
+    }
+
+    /// timer_kind: 0 teleport, 1 time stop, 2 black hole.
+    fn tick_optional_enemy_timer(&mut self, index: usize, timer_kind: u8, dt: f64) -> bool {
+        let timer = match timer_kind {
+            0 => &mut self.enemies[index].model.teleport_timer,
+            1 => &mut self.enemies[index].model.time_stop_timer,
+            _ => &mut self.enemies[index].model.black_hole_timer,
+        };
+        let Some(remaining) = *timer else {
+            return false;
+        };
+        let next = remaining - dt;
+        *timer = Some(next.max(0.0));
+        next <= 0.0
+    }
+
+    fn boss_blink(&mut self, index: usize, keep_distance: f64) {
+        let boss_position = self.enemies[index].model.position;
+        let dx = self.position.x - boss_position.x;
+        let dy = self.position.y - boss_position.y;
+        let distance = (dx * dx + dy * dy).sqrt();
+        if distance <= keep_distance || distance <= f64::EPSILON {
+            return;
+        }
+
+        let jitter = self.next_random() * 50.0 - 25.0;
+        let travel = (distance - keep_distance + jitter).max(0.0);
+        let world = self.world;
+        let boss = &mut self.enemies[index].model;
+        boss.position.x =
+            (boss.position.x + dx / distance * travel).clamp(40.0, (world.width - 40.0).max(40.0));
+        boss.position.y =
+            (boss.position.y + dy / distance * travel).clamp(40.0, (world.height - 40.0).max(40.0));
+    }
+
+    fn cast_boss_skill(&mut self, index: usize) {
+        self.boss_blink(index, 230.0);
+        let boss_position = self.enemies[index].model.position;
+        let tier = self.enemies[index].model.boss_tier;
+        let damage = self.enemies[index].model.damage as f64;
+        let dx = self.position.x - boss_position.x;
+        let dy = self.position.y - boss_position.y;
+        let aim = dy.atan2(dx);
+
+        if (2..9).contains(&tier) && self.shared_time_stop_cooldown <= 0.0 {
+            self.time_stop_remaining = self.time_stop_remaining.max(5.0);
+            self.shared_time_stop_cooldown = 60.0;
+        }
+        if tier >= 4 {
+            self.skill_disabled_remaining = self.skill_disabled_remaining.max(5.0);
+        }
+        if tier >= 6 {
+            self.position.x = self.position.x * 0.55 + boss_position.x * 0.45;
+            self.position.y = self.position.y * 0.55 + boss_position.y * 0.45;
+        }
+
+        let ray_count = 6 + (tier / 2).min(10) as usize;
+        for ray in 0..ray_count {
+            let offset = (ray as f64 - (ray_count - 1) as f64 * 0.5) * 0.16;
+            let angle = aim + offset;
+            self.spawn_hostile_projectile(
+                boss_position,
+                angle,
+                190.0,
+                7.0,
+                damage * 0.8,
+                4.0,
+            );
+        }
+
+        if tier >= 2 {
+            let meteor_count = (4 + tier / 3).min(12) as usize;
+            for _ in 0..meteor_count {
+                let x = (self.position.x + self.next_random() * 340.0 - 170.0)
+                    .clamp(40.0, (self.world.width - 40.0).max(40.0));
+                let y = (self.position.y - 150.0 - self.next_random() * 80.0)
+                    .clamp(40.0, (self.world.height - 40.0).max(40.0));
+                let angle = (self.position.y - y).atan2(self.position.x - x);
+                self.spawn_hostile_projectile(
+                    Position { x, y },
+                    angle,
+                    150.0,
+                    10.0,
+                    damage * 0.95,
+                    4.0,
+                );
+            }
+        }
+
+        if tier >= 3 {
+            let orb_count = (8 + tier / 4).min(18) as usize;
+            for orb in 0..orb_count {
+                let angle =
+                    orb as f64 * std::f64::consts::TAU / orb_count as f64 + self.game_time * 0.2;
+                self.spawn_hostile_projectile(
+                    boss_position,
+                    angle,
+                    115.0,
+                    6.0,
+                    damage * 0.65,
+                    4.0,
+                );
+            }
+        }
+
+        if tier >= 5 {
+            let incoming = (self.combat.max_hp * 0.06).min(6.0 + tier as f64);
+            let reduction = self.active_damage_reduction();
+            let rolls = [self.next_random(), self.next_random(), self.next_random()];
+            let result = hurt_player(
+                &mut self.combat,
+                incoming,
+                0.0,
+                reduction,
+                rolls[0],
+                rolls[1],
+                rolls[2],
+            );
+            if matches!(result, DamageTaken::Defeated { .. }) {
+                self.state = RunState::Defeated;
+            }
+        }
+    }
+
+    fn spawn_hostile_projectile(
+        &mut self,
+        origin: Position,
+        angle: f64,
+        speed: f64,
+        radius: f64,
+        damage: f64,
+        lifetime: f64,
+    ) {
+        self.hostile_projectiles.push(HostileProjectile {
+            position: origin,
+            velocity_x: angle.cos() * speed,
+            velocity_y: angle.sin() * speed,
+            damage,
+            radius,
+            remaining_seconds: lifetime,
+        });
+    }
+
+    fn update_hostile_projectiles(&mut self, dt: f64) -> bool {
+        let pending = std::mem::take(&mut self.hostile_projectiles);
+        let mut in_flight = Vec::with_capacity(pending.len());
+        for mut projectile in pending {
+            let start = projectile.position;
+            projectile.position.x += projectile.velocity_x * dt;
+            projectile.position.y += projectile.velocity_y * dt;
+            projectile.remaining_seconds -= dt;
+            let end = projectile.position;
+            let hit_radius = projectile.radius + 18.0;
+            if point_segment_distance_squared(self.position, start, end) <= hit_radius * hit_radius {
+                let reduction = self.active_damage_reduction();
+                let rolls = [self.next_random(), self.next_random(), self.next_random()];
+                let result = hurt_player(
+                    &mut self.combat,
+                    projectile.damage,
+                    0.0,
+                    reduction,
+                    rolls[0],
+                    rolls[1],
+                    rolls[2],
+                );
+                if matches!(result, DamageTaken::Defeated { .. }) {
+                    self.hostile_projectiles = in_flight;
+                    return true;
+                }
+            } else if projectile.remaining_seconds > 0.0 {
+                in_flight.push(projectile);
+            }
+        }
+        self.hostile_projectiles = in_flight;
+        false
+    }
+
+    fn update_boss_hazards(&mut self, dt: f64) -> bool {
+        let pending = std::mem::take(&mut self.boss_hazards);
+        let mut active = Vec::with_capacity(pending.len());
+        for mut hazard in pending {
+            if hazard.warning_seconds > 0.0 {
+                hazard.warning_seconds = (hazard.warning_seconds - dt).max(0.0);
+                active.push(hazard);
+                continue;
+            }
+
+            hazard.remaining_seconds -= dt;
+            hazard.tick_seconds -= dt;
+            let dx = self.position.x - hazard.position.x;
+            let dy = self.position.y - hazard.position.y;
+            if hazard.tick_seconds <= 0.0
+                && dx * dx + dy * dy <= (hazard.radius + 18.0).powi(2)
+            {
+                let reduction = self.active_damage_reduction();
+                let rolls = [self.next_random(), self.next_random(), self.next_random()];
+                let result = hurt_player(
+                    &mut self.combat,
+                    hazard.damage,
+                    0.0,
+                    reduction,
+                    rolls[0],
+                    rolls[1],
+                    rolls[2],
+                );
+                hazard.tick_seconds = 0.4;
+                if matches!(result, DamageTaken::Defeated { .. }) {
+                    self.boss_hazards = active;
+                    return true;
+                }
+            } else if hazard.tick_seconds <= 0.0 {
+                hazard.tick_seconds = 0.1;
+            }
+
+            if hazard.remaining_seconds > 0.0 {
+                active.push(hazard);
+            }
+        }
+        self.boss_hazards = active;
+        false
+    }
+
     pub fn advance_from_market(&mut self) -> bool {
         if self.state != RunState::Market {
             return false;
@@ -703,8 +1051,14 @@ impl GameSession {
     fn spawn_wave(&mut self) {
         self.enemies.clear();
         self.projectiles.clear();
+        self.hostile_projectiles.clear();
+        self.boss_hazards.clear();
         self.spawn_index = 0;
         let boss = StageProgress::is_boss_stage(self.progression.stage);
+        if boss {
+            self.shared_time_stop_cooldown = 0.0;
+        }
+        let mut hp_cap_fraction: Option<f64> = None;
         let count = if boss {
             1
         } else {
@@ -718,7 +1072,7 @@ impl GameSession {
                 elite: self.next_random(),
                 last_attack: self.next_random() * 1000.0,
             };
-            let (enemy, _) = spawn_enemy(
+            let (enemy, effects) = spawn_enemy(
                 self.progression.stage,
                 boss,
                 index,
@@ -728,8 +1082,16 @@ impl GameSession {
                 self.world,
                 rolls,
             );
+            if let Some(cap) = effects.player_hp_cap_fraction {
+                hp_cap_fraction = Some(cap);
+            }
             self.enemies.push(RuntimeEnemy::from_model(enemy));
             self.spawn_index += 1;
+        }
+
+        if let Some(cap) = hp_cap_fraction {
+            self.combat.hp = self.combat.hp.min(self.combat.max_hp * cap.clamp(0.0, 1.0));
+            self.sync_character_resources();
         }
     }
 
@@ -1054,6 +1416,102 @@ mod tests {
         let mut game = session(ClassId::Slime);
         assert_eq!(game.use_skill(2), SkillUseResult::Unavailable);
         assert_eq!(game.use_skill(3), SkillUseResult::InvalidSlot);
+    }
+
+    #[test]
+    fn temporary_invulnerability_does_not_prevent_player_movement() {
+        let mut game = session(ClassId::Warrior);
+        let initial = game.position;
+        assert_eq!(game.use_skill(2), SkillUseResult::Used);
+        assert!(game.combat.invulnerable);
+        game.update(0.1, FrameInput::new(false, [1.0, 0.0]));
+        assert!(game.position.x > initial.x);
+        assert!(game.combat.invulnerable);
+    }
+
+    #[test]
+    fn boss_spawn_applies_hp_cap_and_initializes_its_skill_cadence() {
+        let mut game = session(ClassId::Warrior);
+        game.progression.stage = 10;
+        game.combat.hp = game.combat.max_hp;
+        game.spawn_wave();
+        assert_eq!(game.combat.hp, game.combat.max_hp * 0.5);
+        assert_eq!(game.enemies.len(), 1);
+        assert!(game.enemies[0].model.is_boss);
+        assert_eq!(game.enemies[0].boss_skill_cooldown, 4.0);
+        assert_eq!(game.enemies[0].model.teleport_timer, Some(15.0));
+    }
+
+    #[test]
+    fn boss_cast_emits_a_fan_of_hostile_projectiles() {
+        let mut game = session(ClassId::Archer);
+        game.progression.stage = 10;
+        game.spawn_wave();
+        game.enemies[0].boss_skill_cooldown = 0.0;
+        game.enemies[0].attack_cooldown = 100.0;
+        game.update(0.016, FrameInput::default());
+        assert_eq!(game.hostile_projectiles.len(), 6);
+    }
+
+    #[test]
+    fn hostile_projectile_uses_swept_collision_and_can_defeat_player() {
+        let mut game = session(ClassId::Warrior);
+        game.enemies.clear();
+        game.hostile_projectiles.push(HostileProjectile {
+            position: Position {
+                x: game.position.x - 30.0,
+                y: game.position.y,
+            },
+            velocity_x: 300.0,
+            velocity_y: 0.0,
+            damage: 1_000.0,
+            radius: 8.0,
+            remaining_seconds: 1.0,
+        });
+        game.update(0.1, FrameInput::default());
+        assert_eq!(game.state, RunState::Defeated);
+    }
+
+    #[test]
+    fn boss_time_stop_suspends_movement_and_skill_disable_blocks_casting() {
+        let mut game = session(ClassId::Warrior);
+        game.time_stop_remaining = 1.0;
+        let initial = game.position;
+        game.update(0.1, FrameInput::new(false, [1.0, 0.0]));
+        assert_eq!(game.position, initial);
+        game.time_stop_remaining = 0.0;
+        game.skill_disabled_remaining = 2.0;
+        assert_eq!(game.use_skill(0), SkillUseResult::SkillLocked);
+    }
+
+    #[test]
+    fn boss_teleport_blinks_toward_player_and_hazard_warns_before_damage() {
+        let mut game = session(ClassId::Warrior);
+        game.progression.stage = 70;
+        game.spawn_wave();
+        game.enemies[0].model.position = Position {
+            x: game.position.x - 340.0,
+            y: game.position.y,
+        };
+        game.enemies[0].model.teleport_timer = Some(0.0);
+        game.enemies[0].model.time_stop_timer = Some(100.0);
+        game.enemies[0].model.black_hole_timer = Some(0.0);
+        game.enemies[0].boss_skill_cooldown = 100.0;
+        game.enemies[0].attack_cooldown = 100.0;
+
+        game.update(0.01, FrameInput::default());
+        let boss = &game.enemies[0];
+        let distance = ((boss.model.position.x - game.position.x).powi(2)
+            + (boss.model.position.y - game.position.y).powi(2))
+        .sqrt();
+        assert!(distance <= 260.0);
+        assert_eq!(boss.model.teleport_timer, Some(15.0));
+        assert_eq!(game.boss_hazards.len(), 1);
+        assert!(game.boss_hazards[0].warning_seconds > 0.0);
+        let hp_before = game.combat.hp;
+
+        game.update(0.85, FrameInput::default());
+        assert!(game.combat.hp < hp_before);
     }
 
     #[test]
