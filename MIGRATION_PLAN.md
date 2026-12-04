@@ -181,3 +181,33 @@ The selected mobile graphics APIs are fixed:
 - [ ] Remove Macroquad after the WGPU renderer and native input/window lifecycle have replaced it.
 
 **Important status:** backend policy does not itself create a GPU device or present frames. The current smoke-test still uses the temporary Macroquad adapter. Do not describe this checkpoint as a completed Vulkan/Metal renderer.
+
+
+## Native WGPU renderer and Winit host — 2026-12-04
+
+### Implemented in this checkpoint
+
+- [x] Remove Macroquad from the compiled application dependency path.
+- [x] Replace Macroquad input polling with Winit keyboard, mouse and touch events.
+- [x] Add Winit application lifecycle handling, resize, redraw, focus loss and Android suspend/resume surface recreation.
+- [x] Create a WGPU instance using the selected platform backend.
+- [x] Create a surface compatible adapter, WGPU device and queue.
+- [x] Select a supported surface format, present mode and alpha mode, then configure the surface.
+- [x] Add a triangle-list render pipeline and WGSL vertex/fragment shader.
+- [x] Tessellate rectangles, filled circles and circle outlines into GPU vertices.
+- [x] Render smoke-test text using a small built-in 5x7 bitmap glyph set.
+- [x] Handle surface lost/outdated/timeout and out-of-memory cases.
+- [x] Replace the Macroquad main loop with the Winit native event loop.
+
+### Remaining verification and renderer work
+
+- [ ] Run cargo fmt, all unit tests and desktop cargo check on the final renderer commit.
+- [ ] Cross-compile Android with the Android NDK and verify NativeActivity packaging.
+- [ ] Cross-compile iOS on macOS with Xcode and verify app packaging/signing.
+- [ ] Test Vulkan initialization and surface recreation on real Android hardware.
+- [ ] Test Metal initialization, orientation/resize and suspend/resume on real iOS hardware.
+- [ ] Profile GPU upload cost and CPU tessellation; introduce reusable vertex buffers and batching before the full world renderer.
+- [ ] Replace the temporary bitmap font with a proper atlas/font pipeline.
+- [ ] Add texture sampling, sprites, animation, camera transforms, clipping and quality settings.
+
+**Verification note:** a successful desktop CI run only proves the desktop target compiles and the CPU-side tests pass. It does not prove that Vulkan or Metal initializes on a physical phone or that either native app is packaged and signed correctly.
