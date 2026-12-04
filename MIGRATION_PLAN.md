@@ -156,3 +156,28 @@ The rules above are isolated as domain code; they are not all connected to the l
 4. Port procedural world rendering, UI, assets and original embedded audio.
 5. Port native storage with legacy save import/export, then accounts, server APIs, WebSocket presence and PeerJS/WebRTC-compatible multiplayer.
 6. Build, sign and test on actual Android and iOS devices before removing any legacy files.
+
+
+## Graphics renderer decision — 2026-12-04
+
+The selected mobile graphics APIs are fixed:
+
+- Android uses Vulkan through WGPU.
+- iPhone/iOS uses Metal through WGPU.
+- The game and renderer-facing frame descriptions remain Rust and graphics-API-independent.
+- Mobile backend selection is intentionally strict: no implicit OpenGL ES fallback. If the selected API is unavailable, initialization must return a visible, actionable error.
+
+### Renderer migration checkpoint
+
+- [x] Add WGPU as the planned graphics backend dependency.
+- [x] Add platform backend policy and tests: Android → Vulkan, iOS → Metal.
+- [x] Add a renderer-neutral frame command buffer for rectangles, circles, outlines and text.
+- [x] Move the smoke-test scene's drawing decisions into renderer-neutral frame generation.
+- [x] Confine temporary Macroquad drawing calls to src/render/macroquad_compat.rs.
+- [ ] Create the native WGPU instance, adapter, device, surface and presentation configuration.
+- [ ] Replace the Macroquad window/event loop with a native mobile host and connect the WGPU surface lifecycle.
+- [ ] Implement WGPU pipelines, shaders, text rendering, texture atlases, batching and resize/orientation handling.
+- [ ] Cross-compile Android and iOS targets, package each app and verify Vulkan/Metal on physical devices.
+- [ ] Remove Macroquad after the WGPU renderer and native input/window lifecycle have replaced it.
+
+**Important status:** backend policy does not itself create a GPU device or present frames. The current smoke-test still uses the temporary Macroquad adapter. Do not describe this checkpoint as a completed Vulkan/Metal renderer.
