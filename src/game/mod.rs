@@ -10,41 +10,39 @@ pub mod progression;
 pub mod shop;
 pub mod skills;
 
-use macroquad::prelude::{is_key_pressed, screen_height, screen_width, vec2, KeyCode, Vec2};
-
 use crate::input::FrameInput;
 use crate::render::{Frame, FrameBuilder, Rgba, TextAlign};
 
 use self::state::Screen;
 
-/// Temporary native smoke-test scene. Real HTAH gameplay is migrated in
-/// later phases; this scene verifies state updates and renderer-neutral frames.
+/// Temporary native smoke-test scene. The game simulation is independent of
+/// the mobile graphics API and emits renderer-neutral frame commands.
 pub struct Game {
     screen: Screen,
-    player_position: Vec2,
+    player_position: [f32; 2],
 }
 
 impl Game {
-    pub fn new() -> Self {
+    pub fn new(viewport: [f32; 2]) -> Self {
         Self {
             screen: Screen::MainMenu,
-            player_position: vec2(screen_width() * 0.5, screen_height() * 0.72),
+            player_position: [viewport[0] * 0.5, viewport[1] * 0.72],
         }
     }
 
-    pub fn update(&mut self, dt: f32, input: FrameInput) {
-        if input.pointer_pressed || is_key_pressed(KeyCode::Enter) || is_key_pressed(KeyCode::Space)
-        {
+    pub fn update(&mut self, dt: f32, input: FrameInput, viewport: [f32; 2]) {
+        if input.pointer_pressed {
             self.screen = self.screen.after_primary_action();
         }
 
         if self.screen == Screen::Playing {
-            self.player_position += input.movement * (260.0 * dt);
+            self.player_position[0] += input.movement[0] * (260.0 * dt);
+            self.player_position[1] += input.movement[1] * (260.0 * dt);
 
-            let max_x = (screen_width() - 24.0).max(24.0);
-            let max_y = (screen_height() - 24.0).max(24.0);
-            self.player_position.x = self.player_position.x.clamp(24.0, max_x);
-            self.player_position.y = self.player_position.y.clamp(100.0_f32.min(max_y), max_y);
+            let max_x = (viewport[0] - 24.0).max(24.0);
+            let max_y = (viewport[1] - 24.0).max(24.0);
+            self.player_position[0] = self.player_position[0].clamp(24.0, max_x);
+            self.player_position[1] = self.player_position[1].clamp(100.0_f32.min(max_y), max_y);
         }
     }
 
@@ -103,12 +101,12 @@ impl Game {
                     TextAlign::Left,
                 );
                 frame.circle(
-                    [self.player_position.x, self.player_position.y],
+                    self.player_position,
                     20.0,
                     Rgba::rgb(255, 215, 0),
                 );
                 frame.circle_outline(
-                    [self.player_position.x, self.player_position.y],
+                    self.player_position,
                     23.0,
                     3.0,
                     Rgba::rgb(255, 255, 255),
@@ -124,5 +122,40 @@ impl Game {
         }
 
         frame.finish()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn game_starts_on_main_menu_with_centered_player_position() {
+        let game = Game::new([800.0, 600.0]);
+        assert_eq!(game.screen, Screen::MainMenu);
+        assert_eq!(game.player_position, [400.0, 432.0]);
+    }
+
+    #[test]
+    fn pointer_press_switches_screen() {
+        let mut game = Game::new([800.0, 600.0]);
+        game.update(0.016, FrameInput::new(true, [0.0, 0.0]), [800.0, 600.0]);
+        assert_eq!(game.screen, Screen::Playing);
+    }
+
+    #[test]
+    fn movement_is_clamped_to_viewport() {
+        let mut game = Game::new([320.0, 240.0]);
+        game.screen = Screen::Playing;
+        game.update(1.0, FrameInput::new(false, [1.0, 1.0]), [320.0, 240.0]);
+        assert_eq!(game.player_position[0], 296.0);
+        assert_eq!(game.player_position[1], 216.0);
+    }
+
+    #[test]
+    fn frame_contains_smoke_scene_commands() {
+        let game = Game::new([800.0, 600.0]);
+        let frame = game.build_frame([800.0, 600.0]);
+        assert!(frame.commands.len() >= 4);
     }
 }

@@ -1,44 +1,20 @@
-use macroquad::prelude::{
-    is_key_down, is_mouse_button_pressed, touches, KeyCode, MouseButton, TouchPhase, Vec2,
-};
-
-/// Input snapshot for one frame. Game logic consumes this value rather than
-/// polling platform-specific input APIs throughout the gameplay code.
+/// Platform-neutral input snapshot consumed by the game simulation.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FrameInput {
+    /// A one-frame pointer/touch press event.
     pub pointer_pressed: bool,
-    pub movement: Vec2,
+    /// Normalized movement direction, clamped to a unit vector.
+    pub movement: [f32; 2],
 }
 
 impl FrameInput {
-    pub fn poll() -> Self {
-        let mut movement = Vec2::ZERO;
-
-        if is_key_down(KeyCode::Left) || is_key_down(KeyCode::A) {
-            movement.x -= 1.0;
+    pub fn new(pointer_pressed: bool, mut movement: [f32; 2]) -> Self {
+        let length_squared = movement[0] * movement[0] + movement[1] * movement[1];
+        if length_squared > 1.0 {
+            let inverse_length = length_squared.sqrt().recip();
+            movement[0] *= inverse_length;
+            movement[1] *= inverse_length;
         }
-        if is_key_down(KeyCode::Right) || is_key_down(KeyCode::D) {
-            movement.x += 1.0;
-        }
-        if is_key_down(KeyCode::Up) || is_key_down(KeyCode::W) {
-            movement.y -= 1.0;
-        }
-        if is_key_down(KeyCode::Down) || is_key_down(KeyCode::S) {
-            movement.y += 1.0;
-        }
-
-        // Normalize diagonal keyboard movement so it is not faster than
-        // movement along one axis. Touch movement controls are added with
-        // the native HUD migration; for now touch starts are used as taps.
-        if movement.length_squared() > 1.0 {
-            movement = movement.normalize();
-        }
-
-        let pointer_pressed = is_mouse_button_pressed(MouseButton::Left)
-            || touches()
-                .iter()
-                .any(|touch| touch.phase == TouchPhase::Started);
-
         Self {
             pointer_pressed,
             movement,
@@ -52,14 +28,19 @@ mod tests {
 
     #[test]
     fn default_input_is_neutral() {
-        let input = FrameInput::default();
-        assert!(!input.pointer_pressed);
-        assert_eq!(input.movement, Vec2::ZERO);
+        assert_eq!(FrameInput::default(), FrameInput::new(false, [0.0, 0.0]));
     }
 
     #[test]
     fn diagonal_movement_is_normalized() {
-        let diagonal = Vec2::new(1.0, 1.0).normalize();
-        assert!((diagonal.length() - 1.0).abs() < 1e-6);
+        let input = FrameInput::new(false, [1.0, 1.0]);
+        let length = (input.movement[0].powi(2) + input.movement[1].powi(2)).sqrt();
+        assert!((length - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn short_movement_is_not_rescaled() {
+        let input = FrameInput::new(false, [0.25, -0.5]);
+        assert_eq!(input.movement, [0.25, -0.5]);
     }
 }

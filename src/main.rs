@@ -1,4 +1,19 @@
-use macroquad::prelude::{next_frame, screen_height, screen_width};
+#![cfg_attr(target_os = "android", no_main)]
+
+use std::{
+    collections::HashSet,
+    sync::Arc,
+    time::Instant,
+};
+
+use winit::{
+    application::ApplicationHandler,
+    dpi::PhysicalSize,
+    event::{ElementState, MouseButton, TouchPhase, WindowEvent},
+    event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
+    keyboard::{KeyCode, PhysicalKey},
+    window::{Window, WindowId},
+};
 
 mod config;
 mod game;
@@ -7,25 +22,202 @@ mod items;
 mod platform;
 mod render;
 
-fn window_conf() -> macroquad::prelude::Conf {
-    config::window_conf()
+use game::Game;
+use input::FrameInput;
+use render::{backend, wgpu_renderer::WgpuRenderer};
+
+#[derive(Default)]
+struct NativeApp {
+    window: Option<Arc<Window>>,
+    renderer: Option<WgpuRenderer>,
+    game: Option<Game>,
+    pressed_keys: HashSet<KeyCode>,
+    pointer_pressed: bool,
+    last_frame: Option<Instant>,
 }
 
-#[macroquad::main(window_conf)]
-async fn main() {
-    // The selected WGPU backend is Vulkan on Android and Metal on iOS.
-    // GPU surface/device creation is the next renderer integration step.
-    let _graphics_backend = render::backend::current();
-    let _platform = platform::current();
-    let mut game = game::Game::new();
+impl NativeApp {
+    fn movement(&self) -> [f32; 2] {
+        let left = self.pressed_keys.contains(&KeyCode::ArrowLeft)
+            || self.pressed_keys.contains(&KeyCode::KeyA);
+        let right = self.pressed_keys.contains(&KeyCode::ArrowRight)
+            || self.pressed_keys.contains(&KeyCode::KeyD);
+        let up = self.pressed_keys.contains(&KeyCode::ArrowUp)
+            || self.pressed_keys.contains(&KeyCode::KeyW);
+        let down = self.pressed_keys.contains(&KeyCode::ArrowDown)
+            || self.pressed_keys.contains(&KeyCode::KeyS);
 
-    loop {
-        let dt = macroquad::prelude::get_frame_time().min(config::MAX_FRAME_DELTA_SECONDS);
-        let frame_input = input::FrameInput::poll();
-        game.update(dt, frame_input);
-
-        let frame = game.build_frame([screen_width(), screen_height()]);
-        render::macroquad_compat::draw(&frame);
-        next_frame().await;
+        let x = (right as i8 - left as i8) as f32;
+        let y = (down as i8 - up as i8) as f32;
+        FrameInput::new(false, [x, y]).movement
     }
+
+    fn redraw(&mut self, event_loop: &ActiveEventLoop) {
+        let Some(window) = self.window.as_ref() else {
+            return;
+        };
+        let size = window.inner_size();
+        if size.width == 0 || size.height == 0 {
+            return;
+        }
+
+        let now = Instant::now();
+        let dt = self
+            .last_frame
+            .replace(now)
+            .map(|previous| now.duration_since(previous).as_secs_f32())
+            .unwrap_or(0.0)
+            .min(config::MAX_FRAME_DELTA_SECONDS);
+
+        let input = FrameInput::new(
+            std::mem::replace(&mut self.pointer_pressed, false),
+            self.movement(),
+        );
+
+        let viewport = [size.width as f32, size.height as f32];
+        let game = self.game.get_or_insert_with(|| Game::new(viewport));
+        game.update(dt, input, viewport);
+        let frame = game.build_frame(viewport);
+
+        if let Some(renderer) = self.renderer.as_mut() {
+            if let Err(error) = renderer.render(&frame) {
+                eprintln!("HTAH renderer error: {error}");
+                event_loop.exit();
+            }
+        }
+
+        if let Some(window) = self.window.as_ref() {
+            window.request_redraw();
+        }
+    }
+}
+
+impl ApplicationHandler for NativeApp {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if self.window.is_some() {
+            return;
+        }
+
+        let attributes = Window::default_attributes()
+            .with_title(config::WINDOW_TITLE)
+            .with_inner_size(PhysicalSize::new(
+                config::REFERENCE_WIDTH,
+                config::REFERENCE_HEIGHT,
+            ));
+        let window = Arc::new(
+            event_loop
+                .create_window(attributes)
+                .expect("Failed to create the native HTAH window"),
+        );
+        let size = window.inner_size();
+
+        match pollster::block_on(WgpuRenderer::new(
+            window.clone(),
+            size,
+            backend::current(),
+        )) {
+            Ok(renderer) => {
+                self.renderer = Some(renderer);
+                self.game.get_or_insert_with(|| {
+                    Game::new([size.width as f32, size.height as f32])
+                });
+                self.last_frame = Some(Instant::now());
+                self.window = Some(window);
+            }
+            Err(error) => {
+                eprintln!("HTAH could not initialize {}: {error}", backend::current().name());
+                event_loop.exit();
+            }
+        }
+    }
+
+    fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
+        // Android may destroy the native surface while the app is backgrounded.
+        // Drop the surface before the Window; the next resume creates a new one.
+        self.renderer = None;
+        self.window = None;
+        self.last_frame = None;
+    }
+
+    fn window_event(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        window_id: WindowId,
+        event: WindowEvent,
+    ) {
+        if self
+            .window
+            .as_ref()
+            .is_some_and(|window| window.id() != window_id)
+        {
+            return;
+        }
+
+        match event {
+            WindowEvent::CloseRequested => event_loop.exit(),
+            WindowEvent::Resized(size) => {
+                if let Some(renderer) = self.renderer.as_mut() {
+                    renderer.resize(size);
+                }
+            }
+            WindowEvent::RedrawRequested => self.redraw(event_loop),
+            WindowEvent::KeyboardInput { event, .. } => {
+                if let PhysicalKey::Code(code) = event.physical_key {
+                    match event.state {
+                        ElementState::Pressed => {
+                            self.pressed_keys.insert(code);
+                            if code == KeyCode::Enter || code == KeyCode::Space {
+                                self.pointer_pressed = true;
+                            }
+                        }
+                        ElementState::Released => {
+                            self.pressed_keys.remove(&code);
+                        }
+                    }
+                }
+            }
+            WindowEvent::MouseInput {
+                state: ElementState::Pressed,
+                button: MouseButton::Left,
+                ..
+            } => self.pointer_pressed = true,
+            WindowEvent::Touch(touch) if touch.phase == TouchPhase::Started => {
+                self.pointer_pressed = true
+            }
+            WindowEvent::Focused(false) => self.pressed_keys.clear(),
+            _ => {}
+        }
+    }
+
+    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+        if let Some(window) = self.window.as_ref() {
+            window.request_redraw();
+        }
+    }
+}
+
+fn run_event_loop(event_loop: EventLoop<()>) {
+    event_loop.set_control_flow(ControlFlow::Poll);
+    let mut app = NativeApp::default();
+    event_loop
+        .run_app(&mut app)
+        .expect("The HTAH native event loop failed");
+}
+
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
+    use winit::platform::android::EventLoopBuilderExtAndroid;
+
+    let event_loop = EventLoop::builder()
+        .with_android_app(app)
+        .build()
+        .expect("Failed to create Android event loop");
+    run_event_loop(event_loop);
+}
+
+#[cfg(not(target_os = "android"))]
+fn main() {
+    let event_loop = EventLoop::new().expect("Failed to create native event loop");
+    run_event_loop(event_loop);
 }

@@ -1,0 +1,299 @@
+//! CPU-side tessellation of renderer-neutral frame commands into WGPU vertices.
+
+use bytemuck::{Pod, Zeroable};
+
+use super::frame::{DrawCommand, Frame, Rgba, TextAlign};
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Pod, Zeroable)]
+pub struct Vertex {
+    pub position: [f32; 2],
+    pub color: [f32; 4],
+}
+
+impl Vertex {
+    fn new(position: [f32; 2], color: Rgba, viewport: [f32; 2]) -> Self {
+        let width = viewport[0].max(1.0);
+        let height = viewport[1].max(1.0);
+        Self {
+            position: [
+                position[0] / width * 2.0 - 1.0,
+                1.0 - position[1] / height * 2.0,
+            ],
+            color: [color.r, color.g, color.b, color.a],
+        }
+    }
+}
+
+pub fn frame_vertices(frame: &Frame, viewport: [f32; 2]) -> Vec<Vertex> {
+    let mut vertices = Vec::new();
+
+    for command in &frame.commands {
+        match command {
+            DrawCommand::Rectangle {
+                origin,
+                size,
+                color,
+            } => push_rectangle(
+                &mut vertices,
+                *origin,
+                *size,
+                *color,
+                viewport,
+            ),
+            DrawCommand::Circle {
+                center,
+                radius,
+                color,
+            } => push_circle(&mut vertices, *center, *radius, *color, viewport),
+            DrawCommand::CircleOutline {
+                center,
+                radius,
+                thickness,
+                color,
+            } => push_ring(
+                &mut vertices,
+                *center,
+                (*radius - thickness * 0.5).max(0.0),
+                *radius + thickness * 0.5,
+                *color,
+                viewport,
+            ),
+            DrawCommand::Text {
+                value,
+                position,
+                font_size,
+                color,
+                alignment,
+            } => push_text(
+                &mut vertices,
+                value,
+                *position,
+                *font_size,
+                *color,
+                *alignment,
+                viewport,
+            ),
+        }
+    }
+
+    vertices
+}
+
+fn push_rectangle(
+    vertices: &mut Vec<Vertex>,
+    origin: [f32; 2],
+    size: [f32; 2],
+    color: Rgba,
+    viewport: [f32; 2],
+) {
+    if size[0] <= 0.0 || size[1] <= 0.0 {
+        return;
+    }
+
+    let left = origin[0];
+    let top = origin[1];
+    let right = left + size[0];
+    let bottom = top + size[1];
+    let tl = Vertex::new([left, top], color, viewport);
+    let tr = Vertex::new([right, top], color, viewport);
+    let br = Vertex::new([right, bottom], color, viewport);
+    let bl = Vertex::new([left, bottom], color, viewport);
+
+    vertices.extend_from_slice(&[tl, tr, br, tl, br, bl]);
+}
+
+fn push_circle(
+    vertices: &mut Vec<Vertex>,
+    center: [f32; 2],
+    radius: f32,
+    color: Rgba,
+    viewport: [f32; 2],
+) {
+    if radius <= 0.0 {
+        return;
+    }
+
+    const SEGMENTS: usize = 40;
+    let center_vertex = Vertex::new(center, color, viewport);
+    for index in 0..SEGMENTS {
+        let a0 = index as f32 * std::f32::consts::TAU / SEGMENTS as f32;
+        let a1 = (index + 1) as f32 * std::f32::consts::TAU / SEGMENTS as f32;
+        let p0 = [
+            center[0] + a0.cos() * radius,
+            center[1] + a0.sin() * radius,
+        ];
+        let p1 = [
+            center[0] + a1.cos() * radius,
+            center[1] + a1.sin() * radius,
+        ];
+        vertices.push(center_vertex);
+        vertices.push(Vertex::new(p0, color, viewport));
+        vertices.push(Vertex::new(p1, color, viewport));
+    }
+}
+
+fn push_ring(
+    vertices: &mut Vec<Vertex>,
+    center: [f32; 2],
+    inner_radius: f32,
+    outer_radius: f32,
+    color: Rgba,
+    viewport: [f32; 2],
+) {
+    if outer_radius <= 0.0 || outer_radius <= inner_radius {
+        return;
+    }
+
+    const SEGMENTS: usize = 40;
+    for index in 0..SEGMENTS {
+        let a0 = index as f32 * std::f32::consts::TAU / SEGMENTS as f32;
+        let a1 = (index + 1) as f32 * std::f32::consts::TAU / SEGMENTS as f32;
+        let inner0 = [
+            center[0] + a0.cos() * inner_radius,
+            center[1] + a0.sin() * inner_radius,
+        ];
+        let outer0 = [
+            center[0] + a0.cos() * outer_radius,
+            center[1] + a0.sin() * outer_radius,
+        ];
+        let inner1 = [
+            center[0] + a1.cos() * inner_radius,
+            center[1] + a1.sin() * inner_radius,
+        ];
+        let outer1 = [
+            center[0] + a1.cos() * outer_radius,
+            center[1] + a1.sin() * outer_radius,
+        ];
+
+        let i0 = Vertex::new(inner0, color, viewport);
+        let o0 = Vertex::new(outer0, color, viewport);
+        let i1 = Vertex::new(inner1, color, viewport);
+        let o1 = Vertex::new(outer1, color, viewport);
+        vertices.extend_from_slice(&[i0, o0, o1, i0, o1, i1]);
+    }
+}
+
+fn push_text(
+    vertices: &mut Vec<Vertex>,
+    value: &str,
+    position: [f32; 2],
+    font_size: f32,
+    color: Rgba,
+    alignment: TextAlign,
+    viewport: [f32; 2],
+) {
+    if font_size <= 0.0 || value.is_empty() {
+        return;
+    }
+
+    let scale = font_size / 7.0;
+    let advance = scale * 6.0;
+    let total_width = advance * value.chars().count() as f32 - scale;
+    let start_x = match alignment {
+        TextAlign::Left => position[0],
+        TextAlign::Center => position[0] - total_width * 0.5,
+    };
+    let top = position[1] - font_size;
+
+    for (character_index, character) in value.chars().enumerate() {
+        let glyph = glyph_rows(character);
+        let glyph_x = start_x + character_index as f32 * advance;
+
+        for (row, bits) in glyph.iter().enumerate() {
+            for column in 0..5 {
+                if bits & (1 << (4 - column)) != 0 {
+                    let x = glyph_x + column as f32 * scale;
+                    let y = top + row as f32 * scale;
+                    push_rectangle(
+                        vertices,
+                        [x, y],
+                        [scale * 0.92, scale * 0.92],
+                        color,
+                        viewport,
+                    );
+                }
+            }
+        }
+    }
+}
+
+fn glyph_rows(character: char) -> [u8; 7] {
+    match character.to_ascii_uppercase() {
+        'A' => [14, 17, 17, 31, 17, 17, 17],
+        'B' => [30, 17, 17, 30, 17, 17, 30],
+        'C' => [14, 17, 16, 16, 16, 17, 14],
+        'D' => [30, 17, 17, 17, 17, 17, 30],
+        'E' => [31, 16, 16, 30, 16, 16, 31],
+        'F' => [31, 16, 16, 30, 16, 16, 16],
+        'G' => [14, 17, 16, 23, 17, 17, 15],
+        'H' => [17, 17, 17, 31, 17, 17, 17],
+        'I' => [31, 4, 4, 4, 4, 4, 31],
+        'J' => [7, 2, 2, 2, 18, 18, 12],
+        'K' => [17, 18, 20, 24, 20, 18, 17],
+        'L' => [16, 16, 16, 16, 16, 16, 31],
+        'M' => [17, 27, 21, 21, 17, 17, 17],
+        'N' => [17, 25, 21, 19, 17, 17, 17],
+        'O' => [14, 17, 17, 17, 17, 17, 14],
+        'P' => [30, 17, 17, 30, 16, 16, 16],
+        'Q' => [14, 17, 17, 17, 21, 18, 13],
+        'R' => [30, 17, 17, 30, 20, 18, 17],
+        'S' => [15, 16, 16, 14, 1, 1, 30],
+        'T' => [31, 4, 4, 4, 4, 4, 4],
+        'U' => [17, 17, 17, 17, 17, 17, 14],
+        'V' => [17, 17, 17, 17, 17, 10, 4],
+        'W' => [17, 17, 17, 21, 21, 21, 10],
+        'X' => [17, 17, 10, 4, 10, 17, 17],
+        'Y' => [17, 17, 10, 4, 4, 4, 4],
+        'Z' => [31, 1, 2, 4, 8, 16, 31],
+        '0' => [14, 17, 19, 21, 25, 17, 14],
+        '1' => [4, 12, 4, 4, 4, 4, 14],
+        '2' => [14, 17, 1, 2, 4, 8, 31],
+        '3' => [30, 1, 1, 14, 1, 1, 30],
+        '4' => [2, 6, 10, 18, 31, 2, 2],
+        '5' => [31, 16, 16, 30, 1, 1, 30],
+        '6' => [14, 16, 16, 30, 17, 17, 14],
+        '7' => [31, 1, 2, 4, 8, 8, 8],
+        '8' => [14, 17, 17, 14, 17, 17, 14],
+        '9' => [14, 17, 17, 15, 1, 1, 14],
+        '-' => [0, 0, 0, 31, 0, 0, 0],
+        '/' => [1, 1, 2, 4, 8, 16, 16],
+        ':' => [0, 4, 4, 0, 4, 4, 0],
+        '.' => [0, 0, 0, 0, 0, 12, 12],
+        _ => [0; 7],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::render::FrameBuilder;
+
+    #[test]
+    fn rectangle_produces_two_triangles() {
+        let mut builder = FrameBuilder::new(Rgba::rgb(0, 0, 0));
+        builder.rectangle([0.0, 0.0], [100.0, 50.0], Rgba::rgb(255, 0, 0));
+        let vertices = frame_vertices(&builder.finish(), [100.0, 50.0]);
+        assert_eq!(vertices.len(), 6);
+        assert_eq!(vertices[0].position, [-1.0, 1.0]);
+        assert_eq!(vertices[2].position, [1.0, -1.0]);
+    }
+
+    #[test]
+    fn circle_and_outline_are_tessellated() {
+        let mut builder = FrameBuilder::new(Rgba::rgb(0, 0, 0));
+        builder.circle([40.0, 40.0], 10.0, Rgba::rgb(255, 255, 255));
+        builder.circle_outline([40.0, 40.0], 12.0, 2.0, Rgba::rgb(255, 0, 0));
+        let vertices = frame_vertices(&builder.finish(), [100.0, 100.0]);
+        assert_eq!(vertices.len(), 40 * 3 + 40 * 6);
+    }
+
+    #[test]
+    fn text_is_rendered_as_bitmap_glyph_geometry() {
+        let mut builder = FrameBuilder::new(Rgba::rgb(0, 0, 0));
+        builder.text("HTAH", [100.0, 30.0], 14.0, Rgba::rgb(255, 255, 255), TextAlign::Left);
+        let vertices = frame_vertices(&builder.finish(), [200.0, 100.0]);
+        assert!(!vertices.is_empty());
+        assert_eq!(vertices.len() % 6, 0);
+    }
+}

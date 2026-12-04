@@ -6,10 +6,10 @@ description = "HTAH Adventure - native Rust mobile game"
 license = "UNLICENSED"
 
 [dependencies]
-macroquad = "0.4"
-# WGPU is the target renderer: Vulkan on Android and Metal on iOS.
-# Macroquad remains temporarily as a compatibility adapter during migration.
-wgpu = "24"
+bytemuck = { version = "1", features = ["derive"] }
+pollster = "0.4"
+wgpu = { version = "24", features = ["wgsl"] }
+winit = { version = "0.30", default-features = false, features = ["rwh_06", "x11", "android-native-activity"] }
 
 [package.metadata.android]
 package = "com.htah.adventure"

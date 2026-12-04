@@ -1,11 +1,11 @@
-//! Graphics abstraction shared by the game and platform renderers.
+//! WGPU rendering implementation shared by Android (Vulkan) and iOS (Metal).
 //!
-//! Gameplay emits renderer-neutral frame commands. The current Macroquad
-//! adapter keeps the migration scaffold runnable while the WGPU surface and
-//! device lifecycle are introduced for Android (Vulkan) and iOS (Metal).
+//! Game logic emits renderer-neutral frame commands. The native host owns the
+//! winit window and WGPU surface lifecycle; this module owns GPU resources.
 
 pub mod backend;
 pub mod frame;
-pub mod macroquad_compat;
+pub mod geometry;
+pub mod wgpu_renderer;
 
-pub use frame::{Frame, FrameBuilder, Rgba, TextAlign};
+pub use frame::{DrawCommand, Frame, FrameBuilder, Rgba, TextAlign};
