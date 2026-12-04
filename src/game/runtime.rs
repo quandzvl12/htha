@@ -756,10 +756,10 @@ impl GameSession {
 
                 let world = self.world;
                 let boss = &mut self.enemies[index].model;
-                boss.position.x =
-                    (boss.position.x - dx / distance * 8.0).clamp(40.0, (world.width - 40.0).max(40.0));
-                boss.position.y =
-                    (boss.position.y - dy / distance * 8.0).clamp(40.0, (world.height - 40.0).max(40.0));
+                boss.position.x = (boss.position.x - dx / distance * 8.0)
+                    .clamp(40.0, (world.width - 40.0).max(40.0));
+                boss.position.y = (boss.position.y - dy / distance * 8.0)
+                    .clamp(40.0, (world.height - 40.0).max(40.0));
             }
 
             if tier >= 18
