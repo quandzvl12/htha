@@ -342,14 +342,17 @@ fn class_at_position(position: [f32; 2], viewport: [f32; 2]) -> Option<ClassId> 
     if !position.iter().all(|value| value.is_finite()) {
         return None;
     }
-    ClassId::ALL.into_iter().enumerate().find_map(|(index, class)| {
-        let (origin, size) = class_card_bounds(index, viewport[0], viewport[1]);
-        let inside = position[0] >= origin[0]
-            && position[1] >= origin[1]
-            && position[0] < origin[0] + size[0]
-            && position[1] < origin[1] + size[1];
-        inside.then_some(class)
-    })
+    ClassId::ALL
+        .into_iter()
+        .enumerate()
+        .find_map(|(index, class)| {
+            let (origin, size) = class_card_bounds(index, viewport[0], viewport[1]);
+            let inside = position[0] >= origin[0]
+                && position[1] >= origin[1]
+                && position[0] < origin[0] + size[0]
+                && position[1] < origin[1] + size[1];
+            inside.then_some(class)
+        })
 }
 
 fn color_from_hex(value: &str) -> Rgba {

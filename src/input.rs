@@ -27,7 +27,8 @@ impl FrameInput {
     }
 
     pub fn with_pointer_position(mut self, position: Option<[f32; 2]>) -> Self {
-        self.pointer_position = position.filter(|point| point.iter().all(|value| value.is_finite()));
+        self.pointer_position =
+            position.filter(|point| point.iter().all(|value| value.is_finite()));
         self
     }
 }
@@ -54,7 +55,11 @@ impl TouchStick {
             finger_id: None,
             origin: [0.0, 0.0],
             current: [0.0, 0.0],
-            radius: if radius.is_finite() { radius.max(1.0) } else { 76.0 },
+            radius: if radius.is_finite() {
+                radius.max(1.0)
+            } else {
+                76.0
+            },
         }
     }
 
@@ -106,7 +111,10 @@ impl TouchStick {
             return [0.0, 0.0];
         }
         let strength = (raw_strength - DEAD_ZONE) / (1.0 - DEAD_ZONE);
-        [delta[0] / distance * strength, delta[1] / distance * strength]
+        [
+            delta[0] / distance * strength,
+            delta[1] / distance * strength,
+        ]
     }
 
     fn valid_position(position: [f32; 2]) -> bool {
@@ -120,10 +128,7 @@ mod tests {
 
     #[test]
     fn default_input_is_neutral() {
-        assert_eq!(
-            FrameInput::default(),
-            FrameInput::new(false, [0.0, 0.0])
-        );
+        assert_eq!(FrameInput::default(), FrameInput::new(false, [0.0, 0.0]));
     }
 
     #[test]
@@ -142,8 +147,8 @@ mod tests {
     #[test]
     fn invalid_movement_and_pointer_coordinates_are_rejected() {
         assert_eq!(FrameInput::new(false, [f32::NAN, 1.0]).movement, [0.0, 0.0]);
-        let input = FrameInput::new(true, [0.0, 0.0])
-            .with_pointer_position(Some([f32::INFINITY, 10.0]));
+        let input =
+            FrameInput::new(true, [0.0, 0.0]).with_pointer_position(Some([f32::INFINITY, 10.0]));
         assert_eq!(input.pointer_position, None);
     }
 

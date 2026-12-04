@@ -222,7 +222,8 @@ impl GameSession {
             if let Some(target_index) = target {
                 let critical_roll = self.next_random();
                 if self.character.uses_melee_auto_attack() {
-                    let result = self.apply_enemy_damage(target_index, self.character.damage, critical_roll);
+                    let result =
+                        self.apply_enemy_damage(target_index, self.character.damage, critical_roll);
                     if result.reflected_damage > 0.0
                         && self.apply_reflected_damage(result.reflected_damage)
                     {
@@ -295,12 +296,10 @@ impl GameSession {
         let dy = target.y - self.position.y;
         let distance = (dx * dx + dy * dy).sqrt();
         if distance <= f64::EPSILON {
-            let result = self.apply_enemy_damage(
-                target_index,
-                self.character.damage,
-                critical_roll,
-            );
-            if result.reflected_damage > 0.0 && self.apply_reflected_damage(result.reflected_damage) {
+            let result =
+                self.apply_enemy_damage(target_index, self.character.damage, critical_roll);
+            if result.reflected_damage > 0.0 && self.apply_reflected_damage(result.reflected_damage)
+            {
                 self.state = RunState::Defeated;
             }
             return;
@@ -317,8 +316,7 @@ impl GameSession {
         let direction_x = dx / distance;
         let direction_y = dy / distance;
         let spawn_offset = 18.0;
-        let lifetime = ((self.character.range + self.enemies[target_index].model.radius)
-            / speed
+        let lifetime = ((self.character.range + self.enemies[target_index].model.radius) / speed
             + 0.35)
             .clamp(0.3, 3.0);
         self.projectiles.push(Projectile {
@@ -520,8 +518,7 @@ fn point_segment_distance_squared(point: Position, start: Position, end: Positio
     let projection = if length_squared <= f64::EPSILON {
         0.0
     } else {
-        (((point.x - start.x) * segment_x + (point.y - start.y) * segment_y)
-            / length_squared)
+        (((point.x - start.x) * segment_x + (point.y - start.y) * segment_y) / length_squared)
             .clamp(0.0, 1.0)
     };
     let closest_x = start.x + projection * segment_x;
