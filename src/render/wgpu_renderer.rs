@@ -53,12 +53,15 @@ impl WgpuRenderer {
             })?;
 
         let (device, queue) = adapter
-            .request_device(&wgpu::DeviceDescriptor {
-                label: Some("HTAH WGPU device"),
-                required_features: wgpu::Features::empty(),
-                required_limits: wgpu::Limits::default(),
-                memory_hints: wgpu::MemoryHints::Performance,
-            })
+            .request_device(
+                &wgpu::DeviceDescriptor {
+                    label: Some("HTAH WGPU device"),
+                    required_features: wgpu::Features::empty(),
+                    required_limits: wgpu::Limits::default(),
+                    memory_hints: wgpu::MemoryHints::Performance,
+                },
+                None,
+            )
             .await
             .map_err(|error| format!("Failed to create WGPU device: {error}"))?;
 
