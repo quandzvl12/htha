@@ -514,7 +514,11 @@ mod tests {
         let viewport = [960.0, 540.0];
         let mut game = Game::new(viewport);
         game.update(0.016, FrameInput::new(true, [0.0, 0.0]), viewport);
-        game.update(0.016, FrameInput::default().with_skill_pressed([false, true, false]), viewport);
+        game.update(
+            0.016,
+            FrameInput::default().with_skill_pressed([false, true, false]),
+            viewport,
+        );
         assert!(game.session().unwrap().skill_cooldown_remaining(1).unwrap() > 0.0);
     }
 

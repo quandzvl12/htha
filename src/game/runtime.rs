@@ -162,10 +162,7 @@ impl GameSession {
             state: RunState::Active,
             world,
             player_attack_cooldown: 0.0,
-            skill_cooldowns: starting_skills(class)
-                .iter()
-                .map(|skill| 0.0_f64.max(skill.cooldown_seconds * 0.0))
-                .collect(),
+            skill_cooldowns: vec![0.0; starting_skills(class).len()],
             damage_boost_remaining: 0.0,
             damage_boost_multiplier: 1.0,
             damage_reduction_remaining: 0.0,
@@ -213,6 +210,7 @@ impl GameSession {
         self.combat.mana =
             (self.combat.mana + self.character.mana_regen * dt).min(self.combat.max_mana);
         self.player_attack_cooldown = (self.player_attack_cooldown - dt).max(0.0);
+        let incoming_damage_reduction = self.active_damage_reduction();
 
         let player_position = self.position;
         let mut attack_rolls = Vec::with_capacity(self.enemies.len());
@@ -248,7 +246,7 @@ impl GameSession {
                         &mut self.combat,
                         incoming,
                         0.0,
-                        self.active_damage_reduction(),
+                        incoming_damage_reduction,
                         rolls[0],
                         rolls[1],
                         rolls[2],
@@ -289,8 +287,11 @@ impl GameSession {
             if let Some(target_index) = target {
                 let critical_roll = self.next_random();
                 if self.character.uses_melee_auto_attack() {
-                    let result =
-                        self.apply_enemy_damage(target_index, self.current_attack_damage(), critical_roll);
+                    let result = self.apply_enemy_damage(
+                        target_index,
+                        self.current_attack_damage(),
+                        critical_roll,
+                    );
                     if result.reflected_damage > 0.0
                         && self.apply_reflected_damage(result.reflected_damage)
                     {
@@ -473,7 +474,10 @@ impl GameSession {
     }
 
     pub fn skill_cooldown_remaining(&self, slot: usize) -> Option<f64> {
-        self.skill_cooldowns.get(slot).copied().map(|value| value.max(0.0))
+        self.skill_cooldowns
+            .get(slot)
+            .copied()
+            .map(|value| value.max(0.0))
     }
 
     pub fn use_skill(&mut self, slot: usize) -> SkillUseResult {
@@ -486,7 +490,11 @@ impl GameSession {
         if skill.name == "---" {
             return SkillUseResult::Unavailable;
         }
-        if self.skill_cooldowns.get(slot).is_some_and(|remaining| *remaining > 0.0) {
+        if self
+            .skill_cooldowns
+            .get(slot)
+            .is_some_and(|remaining| *remaining > 0.0)
+        {
             return SkillUseResult::OnCooldown;
         }
         if self.combat.mana + f64::EPSILON < skill.mana_cost {
@@ -528,7 +536,7 @@ impl GameSession {
                 self.invulnerability_remaining = invulnerable_seconds.max(0.0);
                 self.combat.hp = (self.combat.hp
                     + self.combat.max_hp * heal_fraction.clamp(0.0, 1.0))
-                    .min(self.combat.max_hp);
+                .min(self.combat.max_hp);
             }
             SkillEffect::Restore {
                 hp_fraction,
@@ -536,10 +544,10 @@ impl GameSession {
             } => {
                 self.combat.hp = (self.combat.hp
                     + self.combat.max_hp * hp_fraction.clamp(0.0, 1.0))
-                    .min(self.combat.max_hp);
+                .min(self.combat.max_hp);
                 self.combat.mana = (self.combat.mana
                     + self.combat.max_mana * mana_fraction.clamp(0.0, 1.0))
-                    .min(self.combat.max_mana);
+                .min(self.combat.max_mana);
             }
         }
         self.sync_character_resources();
@@ -781,46 +789,85 @@ impl GameSession {
 }
 
 fn skill_effect(class: ClassId, slot: usize) -> SkillEffect {
-    use SkillEffect::{AreaDamage, DamageBoost, Fortify, ProjectileBurst, Restore};
-
     match (class, slot) {
-        (ClassId::Warrior, 0) => AreaDamage { radius: 132.0, multiplier: 1.7, disable_seconds: 0.0, pull_distance: 0.0 },
-        (ClassId::Warrior, 1) => DamageBoost { multiplier: 1.8, duration: 7.0 },
-        (ClassId::Warrior, 2) => Fortify { reduction: 0.65, duration: 5.0, invulnerable_seconds: 1.25, heal_fraction: 0.12 },
+        (ClassId::Warrior, 0) => area(132.0, 1.7, 0.0, 0.0),
+        (ClassId::Warrior, 1) => damage_boost(1.8, 7.0),
+        (ClassId::Warrior, 2) => fortify(0.65, 5.0, 1.25, 0.12),
 
-        (ClassId::Archer, 0) => ProjectileBurst { count: 10, multiplier: 0.85, speed: 760.0 },
-        (ClassId::Archer, 1) => AreaDamage { radius: 190.0, multiplier: 1.8, disable_seconds: 0.0, pull_distance: 0.0 },
-        (ClassId::Archer, 2) => AreaDamage { radius: 230.0, multiplier: 3.0, disable_seconds: 0.0, pull_distance: 0.0 },
+        (ClassId::Archer, 0) => projectile_burst(10, 0.85, 760.0),
+        (ClassId::Archer, 1) => area(190.0, 1.8, 0.0, 0.0),
+        (ClassId::Archer, 2) => area(230.0, 3.0, 0.0, 0.0),
 
-        (ClassId::Mage, 0) => AreaDamage { radius: 160.0, multiplier: 1.5, disable_seconds: 1.8, pull_distance: 58.0 },
-        (ClassId::Mage, 1) => AreaDamage { radius: 188.0, multiplier: 1.15, disable_seconds: 2.5, pull_distance: 0.0 },
-        (ClassId::Mage, 2) => Restore { hp_fraction: 1.0, mana_fraction: 1.0 },
+        (ClassId::Mage, 0) => area(160.0, 1.5, 1.8, 58.0),
+        (ClassId::Mage, 1) => area(188.0, 1.15, 2.5, 0.0),
+        (ClassId::Mage, 2) => SkillEffect::Restore {
+            hp_fraction: 1.0,
+            mana_fraction: 1.0,
+        },
 
-        (ClassId::Hero, 0) => AreaDamage { radius: 140.0, multiplier: 1.8, disable_seconds: 0.0, pull_distance: 0.0 },
-        (ClassId::Hero, 1) => DamageBoost { multiplier: 1.55, duration: 8.0 },
-        (ClassId::Hero, 2) => Fortify { reduction: 0.7, duration: 5.0, invulnerable_seconds: 1.5, heal_fraction: 0.15 },
+        (ClassId::Hero, 0) => area(140.0, 1.8, 0.0, 0.0),
+        (ClassId::Hero, 1) => damage_boost(1.55, 8.0),
+        (ClassId::Hero, 2) => fortify(0.7, 5.0, 1.5, 0.15),
 
-        (ClassId::Summoner, 0) => ProjectileBurst { count: 6, multiplier: 0.75, speed: 520.0 },
-        (ClassId::Summoner, 1) => AreaDamage { radius: 180.0, multiplier: 1.65, disable_seconds: 0.65, pull_distance: 0.0 },
-        (ClassId::Summoner, 2) => DamageBoost { multiplier: 1.7, duration: 9.0 },
+        (ClassId::Summoner, 0) => projectile_burst(6, 0.75, 520.0),
+        (ClassId::Summoner, 1) => area(180.0, 1.65, 0.65, 0.0),
+        (ClassId::Summoner, 2) => damage_boost(1.7, 9.0),
 
-        (ClassId::Goon, 0) => ProjectileBurst { count: 12, multiplier: 0.72, speed: 820.0 },
-        (ClassId::Goon, 1) => DamageBoost { multiplier: 1.65, duration: 7.0 },
-        (ClassId::Goon, 2) => AreaDamage { radius: 210.0, multiplier: 3.4, disable_seconds: 0.0, pull_distance: 0.0 },
+        (ClassId::Goon, 0) => projectile_burst(12, 0.72, 820.0),
+        (ClassId::Goon, 1) => damage_boost(1.65, 7.0),
+        (ClassId::Goon, 2) => area(210.0, 3.4, 0.0, 0.0),
 
-        (ClassId::Slime, 0) => DamageBoost { multiplier: 1.35, duration: 10.0 },
-        (ClassId::Slime, 1) => AreaDamage { radius: 156.0, multiplier: 2.25, disable_seconds: 0.0, pull_distance: 0.0 },
-        (ClassId::Slime, 2) => AreaDamage { radius: 0.0, multiplier: 0.0, disable_seconds: 0.0, pull_distance: 0.0 },
+        (ClassId::Slime, 0) => damage_boost(1.35, 10.0),
+        (ClassId::Slime, 1) => area(156.0, 2.25, 0.0, 0.0),
+        (ClassId::Slime, 2) => area(0.0, 0.0, 0.0, 0.0),
 
-        (ClassId::Hakaishin, 0) => Fortify { reduction: 0.4, duration: 8.0, invulnerable_seconds: 0.0, heal_fraction: 0.0 },
-        (ClassId::Hakaishin, 1) => ProjectileBurst { count: 1, multiplier: 4.0, speed: 500.0 },
-        (ClassId::Hakaishin, 2) => AreaDamage { radius: 245.0, multiplier: 4.2, disable_seconds: 0.0, pull_distance: 0.0 },
+        (ClassId::Hakaishin, 0) => fortify(0.4, 8.0, 0.0, 0.0),
+        (ClassId::Hakaishin, 1) => projectile_burst(1, 4.0, 500.0),
+        (ClassId::Hakaishin, 2) => area(245.0, 4.2, 0.0, 0.0),
 
-        (ClassId::God, 0) => ProjectileBurst { count: 16, multiplier: 1.8, speed: 980.0 },
-        (ClassId::God, 1) => AreaDamage { radius: 320.0, multiplier: 7.0, disable_seconds: 2.0, pull_distance: 120.0 },
-        (ClassId::God, 2) => Fortify { reduction: 0.75, duration: 8.0, invulnerable_seconds: 3.0, heal_fraction: 1.0 },
-        (ClassId::God, _) => AreaDamage { radius: 360.0, multiplier: 9.0, disable_seconds: 2.5, pull_distance: 80.0 },
-        (_, _) => AreaDamage { radius: 140.0, multiplier: 1.5, disable_seconds: 0.0, pull_distance: 0.0 },
+        (ClassId::God, 0) => projectile_burst(16, 1.8, 980.0),
+        (ClassId::God, 1) => area(320.0, 7.0, 2.0, 120.0),
+        (ClassId::God, 2) => fortify(0.75, 8.0, 3.0, 1.0),
+        (ClassId::God, _) => area(360.0, 9.0, 2.5, 80.0),
+        (_, _) => area(140.0, 1.5, 0.0, 0.0),
+    }
+}
+
+fn area(radius: f64, multiplier: f64, disable_seconds: f64, pull_distance: f64) -> SkillEffect {
+    SkillEffect::AreaDamage {
+        radius,
+        multiplier,
+        disable_seconds,
+        pull_distance,
+    }
+}
+
+fn projectile_burst(count: usize, multiplier: f64, speed: f64) -> SkillEffect {
+    SkillEffect::ProjectileBurst {
+        count,
+        multiplier,
+        speed,
+    }
+}
+
+fn damage_boost(multiplier: f64, duration: f64) -> SkillEffect {
+    SkillEffect::DamageBoost {
+        multiplier,
+        duration,
+    }
+}
+
+fn fortify(
+    reduction: f64,
+    duration: f64,
+    invulnerable_seconds: f64,
+    heal_fraction: f64,
+) -> SkillEffect {
+    SkillEffect::Fortify {
+        reduction,
+        duration,
+        invulnerable_seconds,
+        heal_fraction,
     }
 }
 
@@ -963,8 +1010,14 @@ mod tests {
     fn area_skill_hits_nearby_enemies_and_disables_non_boss_targets() {
         let mut game = session(ClassId::Mage);
         game.enemies.truncate(2);
-        game.enemies[0].model.position = Position { x: game.position.x + 40.0, y: game.position.y };
-        game.enemies[1].model.position = Position { x: game.position.x + 520.0, y: game.position.y };
+        game.enemies[0].model.position = Position {
+            x: game.position.x + 40.0,
+            y: game.position.y,
+        };
+        game.enemies[1].model.position = Position {
+            x: game.position.x + 520.0,
+            y: game.position.y,
+        };
         let near_hp = game.enemies[0].combat.hp;
         let far_hp = game.enemies[1].combat.hp;
 
