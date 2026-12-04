@@ -100,17 +100,8 @@ impl Game {
                     Rgba::rgb(211, 211, 211),
                     TextAlign::Left,
                 );
-                frame.circle(
-                    self.player_position,
-                    20.0,
-                    Rgba::rgb(255, 215, 0),
-                );
-                frame.circle_outline(
-                    self.player_position,
-                    23.0,
-                    3.0,
-                    Rgba::rgb(255, 255, 255),
-                );
+                frame.circle(self.player_position, 20.0, Rgba::rgb(255, 215, 0));
+                frame.circle_outline(self.player_position, 23.0, 3.0, Rgba::rgb(255, 255, 255));
                 frame.text(
                     "Cham man hinh de quay lai",
                     [28.0, height - 24.0],
