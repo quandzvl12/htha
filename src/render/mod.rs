@@ -8,4 +8,4 @@ pub mod backend;
 pub mod frame;
 pub mod macroquad_compat;
 
-pub use frame::{DrawCommand, Frame, FrameBuilder, Rgba, TextAlign};
+pub use frame::{Frame, FrameBuilder, Rgba, TextAlign};
