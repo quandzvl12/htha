@@ -42,7 +42,12 @@ pub struct Rect {
 
 impl Rect {
     pub const fn new(x: u32, y: u32, width: u32, height: u32) -> Self {
-        Self { x, y, width, height }
+        Self {
+            x,
+            y,
+            width,
+            height,
+        }
     }
 }
 
@@ -59,7 +64,10 @@ impl UvRect {
     }
 
     pub fn is_valid(self) -> bool {
-        self.min.iter().chain(self.max.iter()).all(|value| value.is_finite())
+        self.min
+            .iter()
+            .chain(self.max.iter())
+            .all(|value| value.is_finite())
             && self.min[0] >= 0.0
             && self.min[1] >= 0.0
             && self.max[0] <= 1.0
@@ -221,7 +229,12 @@ mod tests {
     fn builder_stores_sprite_texture_and_region() {
         let mut builder = FrameBuilder::new(Rgba::rgb(0, 0, 0));
         let uv = UvRect::new([0.25, 0.5], [0.5, 0.75]);
-        builder.sprite("characters", [10.0, 20.0, 32.0, 32.0], uv, Rgba::rgb(255, 255, 255));
+        builder.sprite(
+            "characters",
+            [10.0, 20.0, 32.0, 32.0],
+            uv,
+            Rgba::rgb(255, 255, 255),
+        );
 
         assert!(matches!(
             builder.finish().commands[0],
