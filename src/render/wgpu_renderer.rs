@@ -1,5 +1,5 @@
 //! WGPU surface renderer. Backend selection is strict on mobile:
- //! Android uses Vulkan and iOS uses Metal.
+//! Android uses Vulkan and iOS uses Metal.
 
 use std::sync::Arc;
 
@@ -109,8 +109,7 @@ impl WgpuRenderer {
         const ATTRIBUTES: [wgpu::VertexAttribute; 2] =
             wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x4];
         let vertex_layout = wgpu::VertexBufferLayout {
-            array_stride: std::mem::size_of::<super::geometry::Vertex>()
-                as wgpu::BufferAddress,
+            array_stride: std::mem::size_of::<super::geometry::Vertex>() as wgpu::BufferAddress,
             step_mode: wgpu::VertexStepMode::Vertex,
             attributes: &ATTRIBUTES,
         };
@@ -181,20 +180,18 @@ impl WgpuRenderer {
         let view = surface_texture
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
-        let vertices = frame_vertices(
-            frame,
-            [self.size.width as f32, self.size.height as f32],
-        );
+        let vertices = frame_vertices(frame, [self.size.width as f32, self.size.height as f32]);
         let vertex_buffer = if vertices.is_empty() {
             None
         } else {
-            Some(self.device.create_buffer_init(
-                &wgpu::util::BufferInitDescriptor {
-                    label: Some("HTAH frame vertices"),
-                    contents: cast_slice(&vertices),
-                    usage: wgpu::BufferUsages::VERTEX,
-                },
-            ))
+            Some(
+                self.device
+                    .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                        label: Some("HTAH frame vertices"),
+                        contents: cast_slice(&vertices),
+                        usage: wgpu::BufferUsages::VERTEX,
+                    }),
+            )
         };
 
         let mut encoder = self
