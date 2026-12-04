@@ -31,12 +31,7 @@ pub fn draw(frame: &Frame) {
                 center,
                 radius,
                 color,
-            } => draw_circle(
-                center[0],
-                center[1],
-                *radius,
-                to_macroquad_color(*color),
-            ),
+            } => draw_circle(center[0], center[1], *radius, to_macroquad_color(*color)),
             DrawCommand::CircleOutline {
                 center,
                 radius,
