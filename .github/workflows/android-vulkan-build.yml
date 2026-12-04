@@ -60,7 +60,7 @@ jobs:
         run: cargo install cargo-apk --locked
 
       - name: Build Rust Android APK
-        run: cargo apk build --release --target aarch64-linux-android
+        run: cargo apk build --target aarch64-linux-android
 
       - name: Verify and stage APK
         shell: bash
