@@ -43,12 +43,13 @@ pub fn enable_android_immersive_mode(
     if vm_ptr.is_null() || activity_ptr.is_null() {
         return Err("Android Java VM or Activity pointer is null".to_owned());
     }
+
     let vm = unsafe { JavaVM::from_raw(vm_ptr.cast()) }
         .map_err(|error| format!("Could not access Android Java VM: {error}"))?;
-
     let mut env = vm
         .attach_current_thread()
         .map_err(|error| format!("Could not attach to Android Java VM: {error}"))?;
+
     let jni_result = (|| -> jni::errors::Result<()> {
         // AndroidApp owns this Activity reference. Promote it to a local JNI
         // reference for this call without letting JObject drop the owned handle.
@@ -129,10 +130,10 @@ pub fn enable_android_immersive_mode(
         }
 
         Ok(())
-            Ok(())
     })();
+
     jni_result.map_err(|error| format!("Could not enable Android immersive mode: {error}"))?;
-    Ok(())("Could not enable Android immersive mode: {error}"))
+    Ok(())
 }
 
 #[cfg(test)]
