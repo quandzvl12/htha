@@ -7,16 +7,15 @@ use crate::render::{
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SkillVisualKind {
-    WarriorSlash,
-    WarriorGuard,
+    WarriorHaste,
+    WarriorFortify,
     WarriorDomain,
 }
 
 impl SkillVisualKind {
     pub const fn duration_seconds(self) -> f32 {
         match self {
-            Self::WarriorSlash => 0.9,
-            Self::WarriorGuard => 8.0,
+            Self::WarriorHaste | Self::WarriorFortify => 0.65,
             Self::WarriorDomain => 10.0,
         }
     }
@@ -36,14 +35,27 @@ pub fn draw_skill_effect(
     let progress = progress.clamp(0.0, 1.0);
     let fade = (1.0 - progress).clamp(0.0, 1.0);
     let phase = progress * std::f32::consts::TAU;
+    let elapsed = progress * kind.duration_seconds();
 
     let mut canvas = Canvas2D::new(frame);
     canvas.save();
     canvas.translate(center[0], center[1]);
     match kind {
-        SkillVisualKind::WarriorSlash => draw_warrior_slash(&mut canvas, phase, fade),
-        SkillVisualKind::WarriorGuard => draw_warrior_guard(&mut canvas, phase, fade),
-        SkillVisualKind::WarriorDomain => draw_warrior_domain(&mut canvas, phase, fade),
+        SkillVisualKind::WarriorHaste => draw_warrior_particle_burst(
+            &mut canvas,
+            elapsed,
+            fade,
+            [1.0, 0.88, 0.42],
+            18,
+        ),
+        SkillVisualKind::WarriorFortify => draw_warrior_particle_burst(
+            &mut canvas,
+            elapsed,
+            fade,
+            [0.96, 0.62, 0.46],
+            18,
+        ),
+        SkillVisualKind::WarriorDomain => draw_warrior_domain(&mut canvas, elapsed, fade),
     }
     canvas.restore();
 }
@@ -52,142 +64,62 @@ fn color(r: f32, g: f32, b: f32, a: f32) -> Rgba {
     Rgba::new(r, g, b, a.clamp(0.0, 1.0))
 }
 
-fn draw_warrior_slash(canvas: &mut Canvas2D<'_>, phase: f32, fade: f32) {
-    // Six successive blade arcs make the source's rapid multi-hit slashes visible.
-    for index in 0..6 {
-        let index = index as f32;
-        let angle = phase * 1.4 + index * std::f32::consts::TAU / 6.0;
-        let radius = 29.0 + (index % 2.0) * 8.0;
-        let sweep = 0.72 + 0.12 * (phase + index).sin();
-        let alpha = fade * (0.8 - index * 0.075);
-        canvas.stroke_arc(
-            [0.0, 0.0],
-            radius,
-            angle,
-            angle + sweep,
-            3.5 - index * 0.22,
-            color(1.0, 0.84, 0.42, alpha),
-        );
-        let start = [angle.cos() * (radius - 5.0), angle.sin() * (radius - 5.0)];
-        let end = [
-            (angle + sweep).cos() * (radius + 8.0),
-            (angle + sweep).sin() * (radius + 8.0),
-        ];
-        canvas.stroke_line(start, end, 1.2, color(1.0, 0.98, 0.82, alpha * 0.9));
-    }
-    canvas.fill_radial_gradient(
-        [0.0, 0.0],
-        48.0,
-        color(1.0, 0.72, 0.24, fade * 0.2),
-        color(1.0, 0.48, 0.1, 0.0),
-    );
-}
-
-fn draw_warrior_guard(canvas: &mut Canvas2D<'_>, phase: f32, fade: f32) {
-    let pulse = 0.5 + 0.5 * phase.sin();
-    canvas.fill_radial_gradient(
-        [0.0, 0.0],
-        52.0 + pulse * 8.0,
-        color(1.0, 0.78, 0.22, fade * 0.22),
-        color(1.0, 0.52, 0.12, 0.0),
-    );
-    canvas.stroke_ellipse(
-        [0.0, 0.0],
-        [35.0 + pulse * 2.0, 31.0 + pulse * 2.0],
-        0.0,
-        3.0,
-        color(1.0, 0.82, 0.34, fade * 0.92),
-    );
-    canvas.stroke_ellipse(
-        [0.0, 0.0],
-        [42.0, 38.0],
-        0.0,
-        1.3,
-        color(1.0, 0.95, 0.62, fade * 0.65),
-    );
-    canvas.fill_polygon(
-        &[
-            [0.0, -25.0],
-            [17.0, -18.0],
-            [14.0, 5.0],
-            [0.0, 22.0],
-            [-14.0, 5.0],
-            [-17.0, -18.0],
-        ],
-        color(0.98, 0.72, 0.2, fade * 0.24),
-    );
-    canvas.stroke_polygon(
-        &[
-            [0.0, -25.0],
-            [17.0, -18.0],
-            [14.0, 5.0],
-            [0.0, 22.0],
-            [-14.0, 5.0],
-            [-17.0, -18.0],
-        ],
-        2.0,
-        color(1.0, 0.9, 0.48, fade * 0.92),
-    );
-    for index in 0..8 {
-        let angle = phase * 0.18 + index as f32 * std::f32::consts::TAU / 8.0;
-        canvas.fill_circle(
-            [angle.cos() * 43.0, angle.sin() * 39.0],
-            2.0 + pulse,
-            color(1.0, 0.95, 0.68, fade * 0.9),
-        );
-    }
-}
-
-fn draw_warrior_domain(canvas: &mut Canvas2D<'_>, phase: f32, fade: f32) {
-    let radius = 118.0 + phase.sin() * 7.0;
-    canvas.fill_radial_gradient(
-        [0.0, 0.0],
-        radius,
-        color(1.0, 0.32, 0.08, fade * 0.16),
-        color(0.72, 0.08, 0.02, 0.0),
-    );
-    canvas.fill_ellipse(
-        [0.0, 0.0],
-        [radius, radius * 0.72],
-        0.0,
-        color(0.95, 0.18, 0.035, fade * 0.12),
-    );
-    for ring in 0..3 {
-        let ring_radius = radius * (0.72 + ring as f32 * 0.14);
-        canvas.stroke_ellipse(
-            [0.0, 0.0],
-            [ring_radius, ring_radius * 0.72],
-            0.0,
-            if ring == 0 { 3.0 } else { 1.5 },
-            color(
-                1.0,
-                0.48 + ring as f32 * 0.12,
-                0.12,
-                fade * (0.86 - ring as f32 * 0.17),
-            ),
-        );
-    }
-    for index in 0..16 {
-        let angle = phase * 0.12 + index as f32 * std::f32::consts::TAU / 16.0;
-        let inner = radius * 0.78;
-        let outer = radius * (0.9 + 0.06 * (phase + index as f32).sin().abs());
-        canvas.stroke_line(
-            [angle.cos() * inner, angle.sin() * inner * 0.72],
-            [angle.cos() * outer, angle.sin() * outer * 0.72],
-            1.6,
-            color(1.0, 0.66, 0.18, fade * 0.85),
-        );
-    }
-    for index in 0..8 {
-        let angle = phase * 0.25 + index as f32 * std::f32::consts::TAU / 8.0;
-        let x = angle.cos() * radius * 0.58;
-        let y = angle.sin() * radius * 0.42;
+fn draw_warrior_particle_burst(
+    canvas: &mut Canvas2D<'_>,
+    elapsed: f32,
+    fade: f32,
+    tint: [f32; 3],
+    count: usize,
+) {
+    // Legacy useSkill emits a one-shot particle burst before the Warrior buff starts.
+    // Deterministic radial samples keep the native effect stable in replays/tests.
+    for index in 0..count {
+        let seed = index as f32;
+        let angle = seed * 2.399_963_1 + 0.37;
+        let distance = 8.0 + (seed * 17.17).rem_euclid(23.0);
+        let speed = 18.0 + (seed * 9.31).rem_euclid(42.0);
+        let travel = elapsed * speed;
+        let x = angle.cos() * (distance + travel);
+        let y = angle.sin() * (distance + travel);
+        let size = (2.6 - elapsed * 1.8).max(0.6);
+        let alpha = fade * (0.95 - seed.rem_euclid(4.0) * 0.08).clamp(0.0, 1.0);
         canvas.fill_circle(
             [x, y],
-            3.0 + 1.2 * (phase + index as f32).sin().abs(),
-            color(1.0, 0.8, 0.32, fade * 0.85),
+            size,
+            color(tint[0], tint[1], tint[2], alpha),
+        );
+        canvas.stroke_line(
+            [x, y],
+            [x - angle.cos() * 5.0, y - angle.sin() * 5.0],
+            1.2,
+            color(1.0, 0.94, 0.74, alpha * 0.72),
         );
     }
+}
+
+fn draw_warrior_domain(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
+    // This reproduces drawFx()'s FX.dom and FX.inv: the orange domain
+    // occupies two-thirds of the original 2600×2600 map, with a small gold ring.
+    let pulse = 0.16 + 0.06 * (elapsed * 6.0).sin();
+    let domain_radius =
+        (2600.0_f32 * 2600.0 * 2.0 / (3.0 * std::f32::consts::PI)).sqrt();
+    canvas.fill_circle(
+        [0.0, 0.0],
+        domain_radius,
+        color(1.0, 0.416, 0.165, pulse * fade),
+    );
+    canvas.stroke_circle(
+        [0.0, 0.0],
+        domain_radius,
+        4.0,
+        color(1.0, 0.72, 0.30, 0.6 * fade),
+    );
+    canvas.stroke_circle(
+        [0.0, 0.0],
+        28.0,
+        3.0,
+        color(1.0, 0.886, 0.466, 0.5 * fade),
+    );
 }
 
 #[cfg(test)]
@@ -196,28 +128,50 @@ mod tests {
     use crate::render::frame::DrawCommand;
 
     #[test]
-    fn warrior_skills_emit_distinct_effect_geometry() {
-        let cases = [
-            (SkillVisualKind::WarriorSlash, 1, 0.2),
-            (SkillVisualKind::WarriorGuard, 1, 0.2),
-            (SkillVisualKind::WarriorDomain, 1, 0.2),
-        ];
-        let mut command_counts = Vec::new();
-        for (kind, expected_min, progress) in cases {
-            let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
-            draw_skill_effect(&mut frame, [180.0, 320.0], kind, progress);
-            let commands = frame.finish().commands;
-            assert!(commands.len() >= expected_min);
-            assert!(commands.iter().any(|command| matches!(
-                command,
-                DrawCommand::Arc { .. }
-                    | DrawCommand::Ellipse { .. }
-                    | DrawCommand::RadialGradient { .. }
-            )));
-            command_counts.push(commands.len());
-        }
-        assert_ne!(command_counts[0], command_counts[1]);
-        assert_ne!(command_counts[1], command_counts[2]);
+    fn warrior_haste_and_fortify_emit_particles_and_domain_matches_draw_fx() {
+        let mut haste_frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
+        draw_skill_effect(
+            &mut haste_frame,
+            [180.0, 320.0],
+            SkillVisualKind::WarriorHaste,
+            0.2,
+        );
+        let haste_commands = haste_frame.finish().commands;
+        assert!(haste_commands
+            .iter()
+            .any(|command| matches!(command, DrawCommand::Ellipse { .. })));
+        assert!(haste_commands
+            .iter()
+            .any(|command| matches!(command, DrawCommand::Line { .. })));
+
+        let mut fortify_frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
+        draw_skill_effect(
+            &mut fortify_frame,
+            [180.0, 320.0],
+            SkillVisualKind::WarriorFortify,
+            0.2,
+        );
+        let fortify_commands = fortify_frame.finish().commands;
+        assert_ne!(haste_commands, fortify_commands);
+
+        let mut domain_frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
+        draw_skill_effect(
+            &mut domain_frame,
+            [180.0, 320.0],
+            SkillVisualKind::WarriorDomain,
+            0.2,
+        );
+        let domain_commands = domain_frame.finish().commands;
+        assert_eq!(
+            domain_commands
+                .iter()
+                .filter(|command| matches!(
+                    command,
+                    DrawCommand::Circle { .. } | DrawCommand::CircleOutline { .. }
+                ))
+                .count(),
+            3
+        );
     }
 
     #[test]
