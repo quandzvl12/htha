@@ -270,10 +270,7 @@ impl ApplicationHandler for NativeApp {
     }
 }
 
-fn run_event_loop(
-    event_loop: EventLoop<()>,
-    android_immersive_handles: Option<(usize, usize)>,
-) {
+fn run_event_loop(event_loop: EventLoop<()>, android_immersive_handles: Option<(usize, usize)>) {
     event_loop.set_control_flow(ControlFlow::Poll);
     let mut app = NativeApp {
         android_immersive_handles,
@@ -296,10 +293,7 @@ pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
         eprintln!("HTAH could not enable Android immersive mode: {error}");
     }
 
-    let immersive_handles = Some((
-        app.vm_as_ptr() as usize,
-        app.activity_as_ptr() as usize,
-    ));
+    let immersive_handles = Some((app.vm_as_ptr() as usize, app.activity_as_ptr() as usize));
     let event_loop = EventLoop::builder()
         .with_android_app(app)
         .build()
