@@ -419,6 +419,19 @@ mod tests {
     }
 
     #[test]
+    fn available_system_font_builds_a_vietnamese_atlas() {
+        // Desktop CI images normally provide DejaVu/Noto. Platforms without an
+        // accessible system font still compile and use the explicit bitmap fallback.
+        let Ok(atlas) = FontAtlas::load_platform_default() else {
+            return;
+        };
+        assert!(atlas.texture_data().width >= 512);
+        assert!(atlas.texture_data().height >= 512);
+        assert!(!atlas.layout_text("Tiếng Việt: Đấng Tối Cao", [0.0, 40.0], 20.0, TextAlign::Left).is_empty());
+        assert!(!atlas.layout_text("Hồi sinh quái vật", [0.0, 40.0], 20.0, TextAlign::Left).is_empty());
+    }
+
+    #[test]
     fn invalid_layout_inputs_are_rejected() {
         let atlas = test_atlas();
         assert!(atlas.layout_text("Việt", [f32::NAN, 0.0], 20.0, TextAlign::Left).is_empty());
