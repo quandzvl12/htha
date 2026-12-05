@@ -27,9 +27,9 @@ pub const fn is_mobile() -> bool {
 
 /// Hide Android status/navigation bars and let the system reveal them only
 /// as transient overlays when the user swipes from a screen edge.
-#[cfg(target_os = "android")]
-pub fn enable_immersive_mode(
-    app: &winit::platform::android::activity::AndroidApp,
+pub fn enable_android_immersive_mode(
+    vm_ptr: *mut std::ffi::c_void,
+    activity_ptr: *mut std::ffi::c_void,
 ) -> Result<(), String> {
     use jni::{
         objects::{JObject, JValue},
@@ -44,13 +44,16 @@ pub fn enable_immersive_mode(
         | 0x0000_0004
         | 0x0000_1000;
 
-    let vm = unsafe { JavaVM::from_raw(app.vm_as_ptr() as *mut _) }
+    if vm_ptr.is_null() || activity_ptr.is_null() {
+        return Err("Android Java VM or Activity pointer is null".to_owned());
+    }
+    let vm = unsafe { JavaVM::from_raw(vm_ptr.cast()) }
         .map_err(|error| format!("Could not access Android Java VM: {error}"))?;
 
     vm.attach_current_thread(|env| -> jni::errors::Result<()> {
         // AndroidApp owns this Activity reference. Promote it to a local JNI
         // reference for this call without letting JObject drop the owned handle.
-        let activity_raw = app.activity_as_ptr() as jni::sys::jobject;
+        let activity_raw = activity_ptr as jni::sys::jobject;
         let activity_owner = unsafe { JObject::from_raw(activity_raw) };
         let activity = env.new_local_ref(&activity_owner)?;
         std::mem::forget(activity_owner);
