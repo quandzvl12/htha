@@ -659,13 +659,7 @@ fn glow_eye(canvas: &mut Canvas2D<'_>, center: [f32; 2], radius: f32, color: &st
     );
 }
 
-fn draw_aura(
-    canvas: &mut Canvas2D<'_>,
-    center: [f32; 2],
-    radius: f32,
-    color: &str,
-    alpha: f32,
-) {
+fn draw_aura(canvas: &mut Canvas2D<'_>, center: [f32; 2], radius: f32, color: &str, alpha: f32) {
     let base = rgb(color);
     canvas.fill_radial_gradient(
         center,
@@ -696,20 +690,11 @@ fn draw_flames(
         let radius = (1.0 - t) * 3.4 + 0.5;
         let color = if t < 0.45 { first } else { second };
         let alpha = (1.0 - t) * 0.9;
-        canvas.fill_circle(
-            [x, y],
-            radius,
-            Rgba::new(color.r, color.g, color.b, alpha),
-        );
+        canvas.fill_circle([x, y], radius, Rgba::new(color.r, color.g, color.b, alpha));
     }
 }
 
-fn draw_tay_hung(
-    frame: &mut FrameBuilder,
-    enemy: &Enemy,
-    player: Position,
-    time: f32,
-) -> bool {
+fn draw_tay_hung(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, time: f32) -> bool {
     let x = enemy.position.x as f32;
     let y = enemy.position.y as f32;
     let phase = x * 0.07;
@@ -793,12 +778,7 @@ fn draw_tay_hung(
     );
     polygon(
         &mut canvas,
-        &[
-            [-12.0, -4.0],
-            [12.0, -4.0],
-            [10.0, 14.0],
-            [-10.0, 14.0],
-        ],
+        &[[-12.0, -4.0], [12.0, -4.0], [10.0, 14.0], [-10.0, 14.0]],
         "#5e2418",
         None,
     );
@@ -961,12 +941,7 @@ fn draw_tay_hung(
     true
 }
 
-fn draw_thanh(
-    frame: &mut FrameBuilder,
-    enemy: &Enemy,
-    player: Position,
-    time: f32,
-) -> bool {
+fn draw_thanh(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, time: f32) -> bool {
     let x = enemy.position.x as f32;
     let y = enemy.position.y as f32;
     let phase = x * 0.07;
@@ -1058,20 +1033,11 @@ fn draw_thanh(
     );
     polygon(
         &mut canvas,
-        &[
-            [-8.0, -5.0],
-            [8.0, -5.0],
-            [7.0, 10.0],
-            [-7.0, 10.0],
-        ],
+        &[[-8.0, -5.0], [8.0, -5.0], [7.0, 10.0], [-7.0, 10.0]],
         "#3a3e4a",
         None,
     );
-    canvas.stroke_polyline(
-        &[[0.0, -5.0], [0.0, 12.0]],
-        1.3,
-        rgb("#5af0ff"),
-    );
+    canvas.stroke_polyline(&[[0.0, -5.0], [0.0, 12.0]], 1.3, rgb("#5af0ff"));
     canvas.stroke_line([-5.0, 3.0], [5.0, 3.0], 1.3, rgb("#5af0ff"));
     canvas.fill_rect([-13.0, 14.0], [26.0, 4.0], rgb("#14151a"));
     for side in [-1.0_f32, 1.0] {
@@ -1126,7 +1092,13 @@ fn draw_thanh(
         "#4a4e5a",
         Some("#0a0a0e"),
     );
-    draw_aura(&mut canvas, [0.0, -28.0], 26.0, "#8a4aff", 0.5 + 0.2 * pulse);
+    draw_aura(
+        &mut canvas,
+        [0.0, -28.0],
+        26.0,
+        "#8a4aff",
+        0.5 + 0.2 * pulse,
+    );
     canvas.stroke_line([0.0, -5.0], [0.0, -50.0], 1.4, rgb("#c8a0ff"));
     draw_flames(
         &mut canvas,
@@ -1201,12 +1173,7 @@ fn draw_thanh(
     true
 }
 
-fn draw_nghia(
-    frame: &mut FrameBuilder,
-    enemy: &Enemy,
-    player: Position,
-    time: f32,
-) -> bool {
+fn draw_nghia(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, time: f32) -> bool {
     let x = enemy.position.x as f32;
     let y = enemy.position.y as f32;
     let phase = x * 0.09;
@@ -1273,12 +1240,7 @@ fn draw_nghia(
     );
     polygon(
         &mut canvas,
-        &[
-            [-6.0, 2.0],
-            [5.0, 1.0],
-            [5.0, 11.0],
-            [-5.0, 11.0],
-        ],
+        &[[-6.0, 2.0], [5.0, 1.0], [5.0, 11.0], [-5.0, 11.0]],
         "#6a2a28",
         None,
     );
@@ -1329,7 +1291,12 @@ fn draw_nghia(
             rgb("#5a6a48"),
         );
     }
-    canvas.stroke_line([-9.0, 0.0], [-13.0, 10.0 + arm_sway * 0.4], 5.0, rgb("#7f9468"));
+    canvas.stroke_line(
+        [-9.0, 0.0],
+        [-13.0, 10.0 + arm_sway * 0.4],
+        5.0,
+        rgb("#7f9468"),
+    );
 
     // Tilted head with a broken scalp, one dark eye and one sickly glowing eye.
     canvas.save();
@@ -1361,11 +1328,7 @@ fn draw_nghia(
     for tooth_x in [-3.0_f32, 0.0, 3.0] {
         polygon(
             &mut canvas,
-            &[
-                [tooth_x - 1.0, 5.0],
-                [tooth_x + 1.0, 5.0],
-                [tooth_x, 8.0],
-            ],
+            &[[tooth_x - 1.0, 5.0], [tooth_x + 1.0, 5.0], [tooth_x, 8.0]],
             "#d8d0b8",
             None,
         );
@@ -1388,12 +1351,7 @@ fn draw_nghia(
     true
 }
 
-fn draw_demon_lord(
-    frame: &mut FrameBuilder,
-    enemy: &Enemy,
-    player: Position,
-    time: f32,
-) -> bool {
+fn draw_demon_lord(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, time: f32) -> bool {
     let x = enemy.position.x as f32;
     let y = enemy.position.y as f32;
     let phase = x * 0.05;
@@ -1430,7 +1388,11 @@ fn draw_demon_lord(
         &mut canvas,
         [0.0, 0.0],
         enemy.radius as f32 * 3.0,
-        if enemy.boss_tier >= 3 { "#ff2a4a" } else { "#7a0a2a" },
+        if enemy.boss_tier >= 3 {
+            "#ff2a4a"
+        } else {
+            "#7a0a2a"
+        },
         0.5 + 0.18 * pulse,
     );
     canvas.translate(0.0, bob);
@@ -1642,17 +1604,7 @@ fn draw_demon_lord(
     draw_aura(&mut canvas, [0.0, -28.0], 24.0, fire, 0.45);
     canvas.stroke_line([0.0, -6.0], [0.0, -54.0], 1.6, rgb(fire));
     canvas.stroke_line([-3.0, -6.0], [-4.0, -48.0], 1.0, rgb("#6a5870"));
-    draw_flames(
-        &mut canvas,
-        5,
-        4.0,
-        -20.0,
-        40.0,
-        fire,
-        fire2,
-        time,
-        1.2,
-    );
+    draw_flames(&mut canvas, 5, 4.0, -20.0, 40.0, fire, fire2, time, 1.2);
     canvas.restore();
     canvas.fill_circle([19.0, 8.0], 5.0, rgb("#5a1a28"));
 
@@ -1721,17 +1673,7 @@ fn draw_demon_lord(
             None,
         );
     }
-    draw_flames(
-        &mut canvas,
-        7,
-        16.0,
-        38.0,
-        48.0,
-        fire,
-        fire2,
-        time,
-        0.9,
-    );
+    draw_flames(&mut canvas, 7, 16.0, 38.0, 48.0, fire, fire2, time, 0.9);
     canvas.restore();
     true
 }
@@ -2097,12 +2039,7 @@ mod tests {
             enemy.boss_tier = if enemy.is_boss { 2 } else { 0 };
             let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
             assert!(
-                draw_enemy_art(
-                    &mut frame,
-                    &enemy,
-                    Position { x: 200.0, y: 210.0 },
-                    1.25
-                ),
+                draw_enemy_art(&mut frame, &enemy, Position { x: 200.0, y: 210.0 }, 1.25),
                 "no native art registered for {kind:?}"
             );
             let commands = frame.finish().commands;
