@@ -156,7 +156,10 @@ impl<'a> Canvas2D<'a> {
     }
 
     pub fn fill_rect(&mut self, origin: [f32; 2], size: [f32; 2], color: Rgba) {
-        if !origin.iter().chain(size.iter()).all(|value| value.is_finite())
+        if !origin
+            .iter()
+            .chain(size.iter())
+            .all(|value| value.is_finite())
             || size[0] <= 0.0
             || size[1] <= 0.0
         {
@@ -181,27 +184,18 @@ impl<'a> Canvas2D<'a> {
         self.fill_ellipse(center, [radius, radius], 0.0, color);
     }
 
-    pub fn stroke_circle(
-        &mut self,
-        center: [f32; 2],
-        radius: f32,
-        thickness: f32,
-        color: Rgba,
-    ) {
+    pub fn stroke_circle(&mut self, center: [f32; 2], radius: f32, thickness: f32, color: Rgba) {
         if !radius.is_finite() || radius <= 0.0 {
             return;
         }
         self.stroke_ellipse(center, [radius, radius], 0.0, thickness, color);
     }
 
-    pub fn fill_ellipse(
-        &mut self,
-        center: [f32; 2],
-        radii: [f32; 2],
-        rotation: f32,
-        color: Rgba,
-    ) {
-        if !center.iter().chain(radii.iter()).all(|value| value.is_finite())
+    pub fn fill_ellipse(&mut self, center: [f32; 2], radii: [f32; 2], rotation: f32, color: Rgba) {
+        if !center
+            .iter()
+            .chain(radii.iter())
+            .all(|value| value.is_finite())
             || radii[0] <= 0.0
             || radii[1] <= 0.0
             || !rotation.is_finite()
@@ -211,7 +205,10 @@ impl<'a> Canvas2D<'a> {
 
         self.frame.ellipse(
             self.state.point(center),
-            [radii[0] * self.state.scale_x(), radii[1] * self.state.scale_y()],
+            [
+                radii[0] * self.state.scale_x(),
+                radii[1] * self.state.scale_y(),
+            ],
             self.state.rotation() + rotation,
             self.state.color(color),
         );
@@ -225,7 +222,10 @@ impl<'a> Canvas2D<'a> {
         thickness: f32,
         color: Rgba,
     ) {
-        if !center.iter().chain(radii.iter()).all(|value| value.is_finite())
+        if !center
+            .iter()
+            .chain(radii.iter())
+            .all(|value| value.is_finite())
             || radii[0] <= 0.0
             || radii[1] <= 0.0
             || !rotation.is_finite()
@@ -244,14 +244,11 @@ impl<'a> Canvas2D<'a> {
         );
     }
 
-    pub fn stroke_line(
-        &mut self,
-        start: [f32; 2],
-        end: [f32; 2],
-        thickness: f32,
-        color: Rgba,
-    ) {
-        if !start.iter().chain(end.iter()).all(|value| value.is_finite())
+    pub fn stroke_line(&mut self, start: [f32; 2], end: [f32; 2], thickness: f32, color: Rgba) {
+        if !start
+            .iter()
+            .chain(end.iter())
+            .all(|value| value.is_finite())
             || !thickness.is_finite()
             || thickness <= 0.0
         {
@@ -265,16 +262,14 @@ impl<'a> Canvas2D<'a> {
         );
     }
 
-    pub fn stroke_polyline(
-        &mut self,
-        points: &[[f32; 2]],
-        thickness: f32,
-        color: Rgba,
-    ) {
+    pub fn stroke_polyline(&mut self, points: &[[f32; 2]], thickness: f32, color: Rgba) {
         if points.len() < 2 || !thickness.is_finite() || thickness <= 0.0 {
             return;
         }
-        if !points.iter().all(|point| point.iter().all(|value| value.is_finite())) {
+        if !points
+            .iter()
+            .all(|point| point.iter().all(|value| value.is_finite()))
+        {
             return;
         }
         let points = points
@@ -380,7 +375,10 @@ impl<'a> Canvas2D<'a> {
         start_color: Rgba,
         end_color: Rgba,
     ) {
-        if !origin.iter().chain(size.iter()).all(|value| value.is_finite())
+        if !origin
+            .iter()
+            .chain(size.iter())
+            .all(|value| value.is_finite())
             || !finite_point(start)
             || !finite_point(end)
             || size[0] <= 0.0
@@ -438,9 +436,10 @@ impl<'a> Canvas2D<'a> {
             return;
         }
         let top_left = self.state.point([destination[0], destination[1]]);
-        let bottom_right = self
-            .state
-            .point([destination[0] + destination[2], destination[1] + destination[3]]);
+        let bottom_right = self.state.point([
+            destination[0] + destination[2],
+            destination[1] + destination[3],
+        ]);
         let left = top_left[0].min(bottom_right[0]);
         let top = top_left[1].min(bottom_right[1]);
         let width = (bottom_right[0] - top_left[0]).abs();
