@@ -249,9 +249,6 @@ impl Game {
         skill_visuals: &[ActiveSkillVisual],
     ) {
         let ui = UiPainter::default();
-        draw_legacy_hud(frame, session, width);
-
-
 
         // DUC now uses the source-derived Vịt Quỷ painter. Other kinds stay
         // visibly marked as migration fallbacks until their own Canvas routines land.
@@ -357,6 +354,9 @@ impl Game {
             let progress = (visual.elapsed / visual.duration()).clamp(0.0, 1.0);
             draw_skill_effect(frame, player, visual.kind, progress);
         }
+
+        // HTML HUD is outside the legacy canvas, so paint it after all world actors.
+        draw_legacy_hud(frame, session, width);
 
         frame.text(
             "MOVE: LEFT TOUCH / WASD - AUTO ATTACK",
