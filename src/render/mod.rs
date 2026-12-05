@@ -8,6 +8,7 @@ pub mod atlas;
 pub mod backend;
 pub mod camera;
 pub mod frame;
+pub mod font;
 pub mod geometry;
 pub mod texture;
 pub mod viewport;
