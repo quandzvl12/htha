@@ -492,12 +492,7 @@ fn draw_state_overlay(
     );
 }
 
-fn skill_button_bounds(
-    index: usize,
-    width: f32,
-    height: f32,
-    visible_count: usize,
-) -> UiRect {
+fn skill_button_bounds(index: usize, width: f32, height: f32, visible_count: usize) -> UiRect {
     let count = visible_count.clamp(1, 3);
     let margin = 12.0_f32.min(width * 0.04);
     let gap = 8.0_f32.min(width * 0.025);
@@ -509,11 +504,7 @@ fn skill_button_bounds(
     UiRect::new([x, y], [button_width, 82.0])
 }
 
-fn skill_at_position(
-    position: [f32; 2],
-    index: usize,
-    viewport: [f32; 2],
-) -> Option<usize> {
+fn skill_at_position(position: [f32; 2], index: usize, viewport: [f32; 2]) -> Option<usize> {
     if index >= 3 || !position.iter().all(|value| value.is_finite()) {
         return None;
     }
@@ -722,7 +713,14 @@ mod tests {
             })
             .collect();
 
-        for expected in ["⚔️", "🛡️", "🔥", "Chém Liên Ho…", "Cường Hoá Cơ…", "Hoá Bất Tử"] {
+        for expected in [
+            "⚔️",
+            "🛡️",
+            "🔥",
+            "Chém Liên Ho…",
+            "Cường Hoá Cơ…",
+            "Hoá Bất Tử",
+        ] {
             assert!(
                 labels.contains(&expected),
                 "missing original skill label: {expected}"
