@@ -54,6 +54,18 @@ impl FontAtlas {
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, String> {
         let font = Font::from_bytes(bytes, FontSettings::default())
             .map_err(|error| format!("Failed to parse TrueType/OpenType font: {error}"))?;
+        let missing = missing_vietnamese_glyphs(&font);
+        if !missing.is_empty() {
+            let missing: String = missing
+                .iter()
+                .map(|character| format!("U+{:04X} '{}'", *character as u32, character))
+                .collect::<Vec<_>>()
+                .join(", ");
+            return Err(format!(
+                "Font does not cover the Vietnamese UI character set: {missing}"
+            ));
+        }
+
         let line_metrics = font.horizontal_line_metrics(FONT_PIXEL_SIZE);
         let line_height = line_metrics
             .map(|metrics| (metrics.ascent - metrics.descent + metrics.line_gap).max(1.0))
@@ -66,6 +78,11 @@ impl FontAtlas {
         let mut row_height = 0_u32;
 
         for character in supported_characters() {
+            // fontdue uses glyph index zero for a missing character. Do not
+            // rasterize that .notdef box into the atlas: glyph() will use '?'.
+            if font.lookup_glyph_index(character) == 0 {
+                continue;
+            }
             let (metrics, bitmap) = font.rasterize(character, FONT_PIXEL_SIZE);
             let width = u32::try_from(metrics.width)
                 .map_err(|_| "Font glyph width exceeds atlas limits".to_owned())?;
@@ -304,8 +321,11 @@ fn platform_font_candidates() -> &'static [&'static str] {
     {
         &[
             "assets/fonts/HTAH-Regular.ttf",
-            "/system/fonts/Roboto-Regular.ttf",
+            "/system/fonts/NotoSansVietnamese-Regular.ttf",
+            "/system/fonts/NotoSansVietnamese-VF.ttf",
             "/system/fonts/NotoSans-Regular.ttf",
+            "/system/fonts/NotoSans-VF.ttf",
+            "/system/fonts/Roboto-Regular.ttf",
         ]
     }
     #[cfg(target_os = "ios")]
@@ -351,14 +371,40 @@ fn supported_characters() -> Vec<char> {
         0x00A0..=0x00FF,
         0x0100..=0x024F,
         0x0300..=0x036F,
+        0x1E00..=0x1EFF,
         0x2000..=0x206F,
-        0x1EA0..=0x1EF9,
     ] {
         characters.extend(range.filter_map(char::from_u32));
     }
     characters.sort_unstable();
     characters.dedup();
     characters
+}
+
+/// Every precomposed character in the Vietnamese alphabet, including all
+/// tone marks and the breve/circumflex/horn variants. A candidate font must
+/// cover this inventory before it can be used for the game's UI.
+const REQUIRED_VIETNAMESE_GLYPHS: &str = concat!(
+    "Đđ",
+    "AaÀÁẢÃẠĂẮẰẲẴẶÂẤẦẨẪẬ",
+    "aàáảãạăắằẳẵặâấầẩẫậ",
+    "EeÈÉẺẼẸÊẾỀỂỄỆ",
+    "eèéẻẽẹêếềểễệ",
+    "IiÌÍỈĨỊ",
+    "iìíỉĩị",
+    "OoÒÓỎÕỌÔỐỒỔỖỘƠỚỜỞỠỢ",
+    "oòóỏõọôốồổỗộơớờởỡợ",
+    "UuÙÚỦŨỤƯỨỪỬỮỰ",
+    "uùúủũụưứừửữự",
+    "YyỲÝỶỸỴ",
+    "yỳýỷỹỵ",
+);
+
+fn missing_vietnamese_glyphs(font: &Font) -> Vec<char> {
+    REQUIRED_VIETNAMESE_GLYPHS
+        .chars()
+        .filter(|character| font.lookup_glyph_index(*character) == 0)
+        .collect()
 }
 
 fn is_combining_mark(character: char) -> bool {
@@ -402,9 +448,24 @@ mod tests {
     #[test]
     fn character_set_includes_vietnamese_precomposed_and_combining_marks() {
         let characters = supported_characters();
-        for character in ['Đ', 'đ', 'ấ', 'Ế', 'ệ', 'ợ', '\u{0301}', '\u{0323}'] {
+        for character in [
+            'Đ', 'đ', 'ấ', 'Ế', 'ệ', 'ợ', 'Ỹ', 'ỹ', '\u{0301}', '\u{0323}',
+        ] {
             assert!(characters.contains(&character), "missing {character}");
         }
+    }
+
+    #[test]
+    fn required_vietnamese_inventory_includes_all_tone_and_vowel_forms() {
+        let glyphs: Vec<char> = REQUIRED_VIETNAMESE_GLYPHS.chars().collect();
+        assert!(glyphs.contains(&'ế'));
+        assert!(glyphs.contains(&'ệ'));
+        assert!(glyphs.contains(&'ủ'));
+        assert!(glyphs.contains(&'ỷ'));
+        assert!(glyphs.contains(&'Đ'));
+        assert!(glyphs.contains(&'Ỹ'));
+        assert!(glyphs.contains(&'ắ'));
+        assert!(glyphs.contains(&'ờ'));
     }
 
     #[test]
@@ -437,9 +498,17 @@ mod tests {
         };
         assert!(atlas.texture_data().width >= 512);
         assert!(atlas.texture_data().height >= 512);
+        assert!(missing_vietnamese_glyphs(
+            &Font::from_bytes(
+                &fs::read(atlas.source().unwrap()).unwrap(),
+                FontSettings::default()
+            )
+            .unwrap()
+        )
+        .is_empty());
         assert!(!atlas
             .layout_text(
-                "Tiếng Việt: Đấng Tối Cao",
+                "Tiếng Việt: Chiến Binh, Cung Thủ, Pháp Sĩ, Triệu Hồi Sĩ, Thần Hủy Diệt, Đấng Tối Cao",
                 [0.0, 40.0],
                 20.0,
                 TextAlign::Left
