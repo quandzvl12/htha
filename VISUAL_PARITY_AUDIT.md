@@ -348,7 +348,9 @@ The conversion is intentionally split into systems instead of mechanically trans
 ### G1.2 Typography
 
 - Replace the 5×7 placeholder with the TrueType rasterization/atlas path in `src/render/font.rs` (completed in source; bitmap remains a fallback).
-- Rasterize Vietnamese precomposed codepoints and combining-mark ranges, digits, punctuation, and common Latin extensions.
+- Rasterize the full Latin Extended Additional range and Vietnamese precomposed codepoints, combining-mark ranges, digits, punctuation, and common Latin extensions.
+- Reject candidate fonts that lack any Vietnamese alphabet/tone-mark glyph; omit missing glyph indices from the atlas so .notdef tofu boxes are not rendered.
+- On Android, try Noto Sans Vietnamese, Noto Sans, then Roboto system font paths; log the exact accepted path.
 - Provide text measurement, per-line alignment and baseline metrics so layout can avoid clipped/overlapping labels.
 - Bundle a licensed font in the iOS app and confirm platform lookup on both mobile operating systems.
 - Validate at small phone sizes and all 9 class names.
@@ -389,7 +391,9 @@ The source-level inventory is complete for the named app rendering routines. Pix
 - [x] Physical input converted back to the same logical space used for hit tests.
 - [x] No grid lines in the native smoke scene.
 - [x] TrueType rasterization, Vietnamese glyph atlas, text measurement, multiline layout and WGPU glyph batching implemented.
-- [ ] Confirm a licensed app-bundled font is included/resolved on iOS and verify Vietnamese text visually on Android/iOS hardware.
+- [x] Reject Android/system font candidates that lack the full Vietnamese letter/tone inventory; missing glyph indices cannot become tofu boxes.
+- [ ] Confirm a licensed app-bundled font is included/resolved on iOS and visually verify all Vietnamese labels on Android/iOS hardware.
+- [ ] Confirm Android immersive-sticky mode hides status/navigation bars at launch and transient bars auto-hide after edge swipes on physical devices.
 - [ ] Sprite atlas/animation APIs connected to a real asset manifest.
 - [x] Basic UI rectangle/hit-test and safe-area geometry tests added in `src/ui/layout.rs`.
 - [x] Reusable UI panel/button/progress-bar/label widgets added and initially integrated (`src/ui/widgets.rs`); widget geometry and overlay hit-target tests pass.
