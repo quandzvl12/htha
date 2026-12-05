@@ -16,10 +16,13 @@ pub fn draw_enemy_art(
 ) -> bool {
     match enemy.kind {
         EnemyKind::Duc => draw_duc(frame, enemy, player, game_time),
+        EnemyKind::TayHung => draw_tay_hung(frame, enemy, player, game_time),
+        EnemyKind::DinhHanh => draw_demon_lord(frame, enemy, player, game_time),
         EnemyKind::Quan => draw_quan(frame, enemy, player, game_time),
         EnemyKind::Duy => draw_duy(frame, enemy, player, game_time),
         EnemyKind::Tam => draw_tam(frame, enemy, player, game_time),
-        _ => false,
+        EnemyKind::Nghia => draw_nghia(frame, enemy, player, game_time),
+        EnemyKind::Thanh => draw_thanh(frame, enemy, player, game_time),
     }
 }
 
@@ -656,6 +659,1083 @@ fn glow_eye(canvas: &mut Canvas2D<'_>, center: [f32; 2], radius: f32, color: &st
     );
 }
 
+fn draw_aura(
+    canvas: &mut Canvas2D<'_>,
+    center: [f32; 2],
+    radius: f32,
+    color: &str,
+    alpha: f32,
+) {
+    let base = rgb(color);
+    canvas.fill_radial_gradient(
+        center,
+        radius.max(1.0),
+        Rgba::new(base.r, base.g, base.b, alpha.clamp(0.0, 1.0) * 0.65),
+        Rgba::new(base.r, base.g, base.b, 0.0),
+    );
+}
+
+fn draw_flames(
+    canvas: &mut Canvas2D<'_>,
+    count: usize,
+    spread: f32,
+    y_start: f32,
+    height: f32,
+    first_color: &str,
+    second_color: &str,
+    time: f32,
+    speed: f32,
+) {
+    let first = rgb(first_color);
+    let second = rgb(second_color);
+    for index in 0..count.max(1) {
+        let phase = time * speed.max(0.05) * 0.9 + index as f32 / count.max(1) as f32;
+        let t = phase.rem_euclid(1.0);
+        let x = (time * 3.0 + index as f32 * 2.3).sin() * spread;
+        let y = y_start - t * height;
+        let radius = (1.0 - t) * 3.4 + 0.5;
+        let color = if t < 0.45 { first } else { second };
+        let alpha = (1.0 - t) * 0.9;
+        canvas.fill_circle(
+            [x, y],
+            radius,
+            Rgba::new(color.r, color.g, color.b, alpha),
+        );
+    }
+}
+
+fn draw_tay_hung(
+    frame: &mut FrameBuilder,
+    enemy: &Enemy,
+    player: Position,
+    time: f32,
+) -> bool {
+    let x = enemy.position.x as f32;
+    let y = enemy.position.y as f32;
+    let phase = x * 0.07;
+    let scale = enemy.radius as f32 / 24.0;
+    let sway = (time * 5.0 + phase).sin() * 2.4;
+    let bob = -(time * 5.0 + phase).sin().abs() * 1.3;
+    let pulse = 0.5 + 0.5 * (time * 3.4 + phase).sin();
+    let swing = (time * 2.6 + phase).sin() * 0.2;
+
+    draw_enemy_shadow_and_elite(frame, enemy, x, y);
+    let mut canvas = Canvas2D::new(frame);
+    canvas.save();
+    canvas.translate(x, y);
+    if player.x < enemy.position.x {
+        canvas.scale(-1.0, 1.0);
+    }
+    canvas.scale(scale, scale);
+    canvas.translate(0.0, bob);
+    draw_aura(
+        &mut canvas,
+        [0.0, 0.0],
+        enemy.radius as f32 * 2.6,
+        "#ff4a10",
+        0.3 + 0.12 * pulse,
+    );
+
+    polygon(
+        &mut canvas,
+        &[
+            [-14.0, -6.0],
+            [-22.0, 24.0],
+            [-14.0, 21.0],
+            [-9.0, 30.0],
+            [-2.0, 23.0],
+            [4.0, 30.0],
+            [12.0, 22.0],
+            [16.0, -6.0],
+        ],
+        "#3a0c08",
+        Some("#6a1a10"),
+    );
+    canvas.fill_rect([-12.0, 18.0], [10.0, 10.0 + sway], rgb("#1a0f0d"));
+    canvas.fill_rect([3.0, 18.0], [10.0, 10.0 - sway], rgb("#1a0f0d"));
+    canvas.fill_rect([-12.0, 18.0], [10.0, 3.0], rgb("#6a2a14"));
+    canvas.fill_rect([3.0, 18.0], [10.0, 3.0], rgb("#6a2a14"));
+    polygon(
+        &mut canvas,
+        &[
+            [-14.0, 27.0 + sway],
+            [-1.0, 27.0 + sway],
+            [1.0, 33.0 + sway],
+            [-16.0, 33.0 + sway],
+        ],
+        "#0e0807",
+        Some("#7a3a1a"),
+    );
+    polygon(
+        &mut canvas,
+        &[
+            [2.0, 27.0 - sway],
+            [15.0, 27.0 - sway],
+            [17.0, 33.0 - sway],
+            [0.0, 33.0 - sway],
+        ],
+        "#0e0807",
+        Some("#7a3a1a"),
+    );
+
+    polygon(
+        &mut canvas,
+        &[
+            [-19.0, -8.0],
+            [19.0, -8.0],
+            [22.0, 6.0],
+            [17.0, 20.0],
+            [-17.0, 20.0],
+            [-22.0, 6.0],
+        ],
+        "#4a1a12",
+        Some("#a05a22"),
+    );
+    polygon(
+        &mut canvas,
+        &[
+            [-12.0, -4.0],
+            [12.0, -4.0],
+            [10.0, 14.0],
+            [-10.0, 14.0],
+        ],
+        "#5e2418",
+        None,
+    );
+    canvas.stroke_polyline(
+        &[
+            [-7.0, -3.0],
+            [-3.0, 4.0],
+            [-6.0, 12.0],
+            [6.0, -4.0],
+            [3.0, 3.0],
+            [7.0, 11.0],
+        ],
+        1.7,
+        Rgba::new(1.0, 0.36 + pulse * 0.3, 0.12, 0.95),
+    );
+    canvas.fill_rect([-18.0, 14.0], [36.0, 5.0], rgb("#2a1410"));
+    canvas.fill_rect([-18.0, 14.0], [36.0, 1.5], rgb("#c28a38"));
+    canvas.fill_ellipse([0.0, 16.5], [3.0, 3.0], 0.0, rgb("#d6b45a"));
+
+    canvas.stroke_line([-18.0, -2.0], [-24.0, 10.0], 8.0, rgb("#6a2218"));
+    canvas.fill_circle([-24.0, 11.0], 4.5, rgb("#2a1410"));
+    for side in [-1.0_f32, 1.0] {
+        canvas.fill_ellipse([side * 19.0, -7.0], [11.0, 8.0], 0.0, rgb("#6a2418"));
+        polygon(
+            &mut canvas,
+            &[
+                [side * 10.0, -10.0],
+                [side * 19.0, -16.0],
+                [side * 28.0, -10.0],
+                [side * 26.0, -2.0],
+                [side * 12.0, -3.0],
+            ],
+            "#7a3a1a",
+            Some("#c07a30"),
+        );
+        polygon(
+            &mut canvas,
+            &[
+                [side * 14.0, -14.0],
+                [side * 17.0, -27.0],
+                [side * 21.0, -15.0],
+            ],
+            "#d6c9a8",
+            None,
+        );
+        polygon(
+            &mut canvas,
+            &[
+                [side * 23.0, -12.0],
+                [side * 30.0, -22.0],
+                [side * 28.0, -9.0],
+            ],
+            "#d6c9a8",
+            None,
+        );
+    }
+
+    // Oversized double-edged axe, with a moving handle and ember edge.
+    canvas.save();
+    canvas.translate(17.0, 5.0);
+    canvas.rotate(-0.3 + swing);
+    canvas.stroke_line([0.0, 12.0], [0.0, -34.0], 4.0, rgb("#241410"));
+    canvas.stroke_line([-1.0, 10.0], [-1.0, -30.0], 1.2, rgb("#6a4a30"));
+    for side in [-1.0_f32, 1.0] {
+        polygon(
+            &mut canvas,
+            &[
+                [0.0, -30.0],
+                [side * 18.0, -40.0],
+                [side * 21.0, -30.0],
+                [side * 17.0, -19.0],
+                [0.0, -24.0],
+            ],
+            "#6c7078",
+            Some("#16161a"),
+        );
+        canvas.stroke_polyline(
+            &[
+                [side * 18.0, -40.0],
+                [side * 21.0, -30.0],
+                [side * 17.0, -19.0],
+            ],
+            1.6,
+            rgb("#ff8a3a"),
+        );
+    }
+    polygon(
+        &mut canvas,
+        &[[-2.0, -36.0], [0.0, -46.0], [2.0, -36.0]],
+        "#8a8f98",
+        None,
+    );
+    draw_flames(
+        &mut canvas,
+        3,
+        2.0,
+        -40.0,
+        12.0,
+        "#ff8a2a",
+        "#ffd45c",
+        time,
+        1.3,
+    );
+    canvas.restore();
+    canvas.fill_circle([17.0, 5.0], 5.0, rgb("#6a2218"));
+
+    // Horned copper helmet, eye slit and ivory teeth.
+    canvas.fill_circle([0.0, -19.0], 13.0, rgb("#2e1511"));
+    canvas.fill_ellipse(
+        [0.0, -21.0],
+        [13.0, 13.0],
+        std::f32::consts::PI,
+        rgb("#7a3a1a"),
+    );
+    canvas.fill_rect([-13.0, -21.0], [26.0, 5.0], rgb("#7a3a1a"));
+    canvas.fill_rect([-1.5, -34.0], [3.0, 15.0], rgb("#a8602a"));
+    for side in [-1.0_f32, 1.0] {
+        polygon(
+            &mut canvas,
+            &[
+                [side * 10.0, -25.0],
+                [side * 24.0, -30.0],
+                [side * 30.0, -46.0],
+                [side * 21.0, -50.0],
+                [side * 20.0, -38.0],
+                [side * 8.0, -31.0],
+            ],
+            "#d6c9a8",
+            Some("#5a4a38"),
+        );
+    }
+    canvas.fill_rect([-9.0, -17.0], [18.0, 5.0], rgb("#0a0504"));
+    glow_eye(&mut canvas, [-4.0, -14.5], 2.6, "#ff8a1a", 0.8);
+    glow_eye(&mut canvas, [5.0, -14.5], 2.6, "#ff8a1a", 0.8);
+    for tooth_x in [-6.0_f32, -2.0, 2.0, 6.0] {
+        polygon(
+            &mut canvas,
+            &[
+                [tooth_x - 1.0, -10.0],
+                [tooth_x + 1.0, -10.0],
+                [tooth_x, -6.0],
+            ],
+            "#d6c9a8",
+            None,
+        );
+    }
+    draw_flames(
+        &mut canvas,
+        5,
+        12.0,
+        22.0,
+        34.0,
+        "#ff6a1a",
+        "#ffb04d",
+        time,
+        1.0,
+    );
+
+    canvas.restore();
+    true
+}
+
+fn draw_thanh(
+    frame: &mut FrameBuilder,
+    enemy: &Enemy,
+    player: Position,
+    time: f32,
+) -> bool {
+    let x = enemy.position.x as f32;
+    let y = enemy.position.y as f32;
+    let phase = x * 0.07;
+    let scale = enemy.radius as f32 / 24.0;
+    let sway = (time * 4.0 + phase).sin() * 2.0;
+    let float = (time * 2.2 + phase).sin();
+    let bob = (time * 2.6 + phase).sin() * 1.6;
+    let pulse = 0.5 + 0.5 * (time * 3.0 + phase).sin();
+
+    draw_enemy_shadow_and_elite(frame, enemy, x, y);
+    let mut canvas = Canvas2D::new(frame);
+    canvas.save();
+    canvas.translate(x, y);
+    if player.x < enemy.position.x {
+        canvas.scale(-1.0, 1.0);
+    }
+    canvas.scale(scale, scale);
+    draw_aura(
+        &mut canvas,
+        [0.0, 0.0],
+        enemy.radius as f32 * 2.6,
+        "#7a3aff",
+        0.3 + 0.12 * pulse,
+    );
+
+    // Wind-lifted cape and ragged spectral skirt.
+    canvas.save();
+    canvas.translate(0.0, bob);
+    polygon(
+        &mut canvas,
+        &[
+            [-9.0, -8.0],
+            [-26.0 - float * 4.0, 12.0],
+            [-34.0 - float * 6.0, 30.0],
+            [-24.0, 26.0],
+            [-22.0 - float * 3.0, 40.0],
+            [-12.0, 33.0],
+            [-6.0, 44.0],
+            [2.0, 34.0],
+            [8.0, 40.0],
+            [10.0, -8.0],
+        ],
+        "#1a1226",
+        Some("#3a2a56"),
+    );
+    polygon(
+        &mut canvas,
+        &[
+            [-12.0, 14.0],
+            [12.0, 14.0],
+            [15.0, 28.0],
+            [9.0, 24.0],
+            [5.0, 34.0],
+            [0.0, 26.0],
+            [-5.0, 35.0],
+            [-9.0, 25.0],
+            [-15.0, 29.0],
+        ],
+        "#191a20",
+        Some("#4a4e5a"),
+    );
+    draw_flames(
+        &mut canvas,
+        6,
+        10.0,
+        34.0,
+        18.0,
+        "#8a5aff",
+        "#5af0ff",
+        time,
+        0.8,
+    );
+    canvas.fill_rect([-9.0, 22.0], [6.0, 8.0 + sway], rgb("#22242b"));
+    canvas.fill_rect([3.0, 22.0], [6.0, 8.0 - sway], rgb("#22242b"));
+
+    // Grey plate armour, cyan rune and floating shoulder pauldrons.
+    polygon(
+        &mut canvas,
+        &[
+            [-13.0, -8.0],
+            [13.0, -8.0],
+            [15.0, 6.0],
+            [11.0, 18.0],
+            [-11.0, 18.0],
+            [-15.0, 6.0],
+        ],
+        "#2a2d36",
+        Some("#8b95a5"),
+    );
+    polygon(
+        &mut canvas,
+        &[
+            [-8.0, -5.0],
+            [8.0, -5.0],
+            [7.0, 10.0],
+            [-7.0, 10.0],
+        ],
+        "#3a3e4a",
+        None,
+    );
+    canvas.stroke_polyline(
+        &[[0.0, -5.0], [0.0, 12.0]],
+        1.3,
+        rgb("#5af0ff"),
+    );
+    canvas.stroke_line([-5.0, 3.0], [5.0, 3.0], 1.3, rgb("#5af0ff"));
+    canvas.fill_rect([-13.0, 14.0], [26.0, 4.0], rgb("#14151a"));
+    for side in [-1.0_f32, 1.0] {
+        let float_y = (time * 3.0 + side * 1.3 + phase).sin() * 2.2;
+        polygon(
+            &mut canvas,
+            &[
+                [side * 10.0, -11.0 + float_y],
+                [side * 25.0, -13.0 + float_y],
+                [side * 27.0, -3.0 + float_y],
+                [side * 18.0, float_y],
+                [side * 9.0, -3.0 + float_y],
+            ],
+            "#30343e",
+            Some("#aab4c4"),
+        );
+        polygon(
+            &mut canvas,
+            &[
+                [side * 19.0, -13.0 + float_y],
+                [side * 24.0, -25.0 + float_y],
+                [side * 25.0, -12.0 + float_y],
+            ],
+            "#8b95a5",
+            None,
+        );
+    }
+    canvas.stroke_line([-14.0, -2.0], [-19.0, 12.0], 6.0, rgb("#30343e"));
+    canvas.fill_circle([-19.0, 13.0], 4.0, rgb("#1a1c22"));
+    canvas.restore();
+
+    // Greatsword with a violet aura and cyan-edged blade.
+    canvas.save();
+    canvas.translate(14.0, 5.0 + bob);
+    canvas.rotate(-0.35 + (time * 2.0 + phase).sin() * 0.07);
+    canvas.fill_rect([-1.5, 0.0], [3.0, 11.0], rgb("#1a1c22"));
+    polygon(
+        &mut canvas,
+        &[[-7.0, 0.0], [7.0, 0.0], [6.0, -3.0], [-6.0, -3.0]],
+        "#8b95a5",
+        Some("#14151a"),
+    );
+    polygon(
+        &mut canvas,
+        &[
+            [-3.5, -3.0],
+            [3.5, -3.0],
+            [4.0, -46.0],
+            [0.0, -56.0],
+            [-4.0, -46.0],
+        ],
+        "#4a4e5a",
+        Some("#0a0a0e"),
+    );
+    draw_aura(&mut canvas, [0.0, -28.0], 26.0, "#8a4aff", 0.5 + 0.2 * pulse);
+    canvas.stroke_line([0.0, -5.0], [0.0, -50.0], 1.4, rgb("#c8a0ff"));
+    draw_flames(
+        &mut canvas,
+        6,
+        4.0,
+        -14.0,
+        48.0,
+        "#a05cff",
+        "#5af0ff",
+        time,
+        1.2,
+    );
+    canvas.restore();
+    canvas.fill_circle([14.0, 5.0 + bob], 4.5, rgb("#1a1c22"));
+
+    // Tall horned greathelm, glowing cyan eyes and a spectral trail.
+    canvas.save();
+    canvas.translate(0.0, bob);
+    polygon(
+        &mut canvas,
+        &[
+            [-12.0, -12.0],
+            [-11.0, -26.0],
+            [-4.0, -31.0],
+            [4.0, -31.0],
+            [11.0, -26.0],
+            [12.0, -12.0],
+            [6.0, -8.0],
+            [-6.0, -8.0],
+        ],
+        "#2a2d36",
+        Some("#8b95a5"),
+    );
+    polygon(
+        &mut canvas,
+        &[[-1.5, -31.0], [1.5, -31.0], [1.0, -40.0], [-1.0, -40.0]],
+        "#aab4c4",
+        None,
+    );
+    for side in [-1.0_f32, 1.0] {
+        polygon(
+            &mut canvas,
+            &[
+                [side * 9.0, -26.0],
+                [side * 22.0, -30.0],
+                [side * 30.0, -46.0],
+                [side * 20.0, -44.0],
+                [side * 16.0, -36.0],
+                [side * 8.0, -31.0],
+            ],
+            "#14151a",
+            Some("#6a4a9a"),
+        );
+        canvas.stroke_line(
+            [side * 22.0, -30.0],
+            [side * 30.0, -46.0],
+            1.0,
+            rgb("#8a5aff"),
+        );
+    }
+    canvas.fill_rect([-9.0, -21.0], [18.0, 5.0], rgb("#050508"));
+    glow_eye(&mut canvas, [-4.0, -18.5], 2.4, "#5af0ff", 0.75);
+    glow_eye(&mut canvas, [4.5, -18.5], 2.4, "#5af0ff", 0.75);
+    canvas.stroke_line(
+        [-6.0, -18.5],
+        [-18.0 - float * 2.0, -17.0],
+        1.0,
+        Rgba::new(0.35, 0.94, 1.0, 0.4),
+    );
+    canvas.restore();
+    canvas.restore();
+    true
+}
+
+fn draw_nghia(
+    frame: &mut FrameBuilder,
+    enemy: &Enemy,
+    player: Position,
+    time: f32,
+) -> bool {
+    let x = enemy.position.x as f32;
+    let y = enemy.position.y as f32;
+    let phase = x * 0.09;
+    let scale = enemy.radius as f32 / 20.0;
+    let head_sway = (time * 3.2 + phase).sin();
+    let leg_sway = (time * 4.5 + phase).sin() * 2.2;
+    let bob = -(time * 4.5 + phase).sin().abs() * 1.2;
+    let arm_sway = (time * 3.0 + phase).sin() * 2.5;
+
+    draw_enemy_shadow_and_elite(frame, enemy, x, y);
+    let mut canvas = Canvas2D::new(frame);
+    canvas.save();
+    canvas.translate(x, y);
+    if player.x < enemy.position.x {
+        canvas.scale(-1.0, 1.0);
+    }
+    canvas.scale(scale, scale);
+    canvas.translate(0.0, bob);
+    canvas.rotate(0.1 + head_sway * 0.04);
+    draw_aura(&mut canvas, [0.0, 0.0], 40.0, "#4aff3a", 0.1);
+
+    // One dragging leg, one shuffling leg and torn boots.
+    canvas.stroke_line(
+        [-4.0, 14.0],
+        [-7.0, 24.0 + leg_sway * 0.5],
+        6.0,
+        rgb("#44502f"),
+    );
+    canvas.stroke_line(
+        [5.0, 14.0],
+        [8.0 + leg_sway.abs(), 23.0 - leg_sway],
+        6.0,
+        rgb("#44502f"),
+    );
+    canvas.fill_rect([-12.0, 23.0 + leg_sway * 0.5], [9.0, 4.0], rgb("#2a2a22"));
+    polygon(
+        &mut canvas,
+        &[
+            [6.0, 22.0 - leg_sway],
+            [15.0, 22.0 - leg_sway],
+            [16.0, 26.0 - leg_sway],
+            [5.0, 26.0 - leg_sway],
+        ],
+        "#2a2a22",
+        None,
+    );
+    canvas.stroke_line([-6.0, 19.0], [-6.0, 22.0], 2.0, rgb("#cfc7b0"));
+
+    // Tattered coat, exposed ribs and stained fabric.
+    polygon(
+        &mut canvas,
+        &[
+            [-11.0, -3.0],
+            [11.0, -3.0],
+            [13.0, 12.0],
+            [10.0, 19.0],
+            [3.0, 15.0],
+            [-2.0, 20.0],
+            [-9.0, 15.0],
+            [-12.0, 10.0],
+        ],
+        "#4a4a38",
+        Some("#2a2a1e"),
+    );
+    polygon(
+        &mut canvas,
+        &[
+            [-6.0, 2.0],
+            [5.0, 1.0],
+            [5.0, 11.0],
+            [-5.0, 11.0],
+        ],
+        "#6a2a28",
+        None,
+    );
+    for index in 0..3 {
+        let offset = index as f32 * 3.0;
+        let rib = quadratic_points(
+            [-5.0, 3.0 + offset],
+            [0.0, 5.0 + offset],
+            [5.0, 3.0 + offset],
+            8,
+        );
+        canvas.stroke_polyline(&rib, 1.6, rgb("#d8d0b8"));
+    }
+    canvas.stroke_line([0.0, 2.0], [0.0, 11.0], 1.0, rgb("#d8d0b8"));
+    canvas.fill_circle([-8.0, 6.0], 2.5, rgb("#2a3a22"));
+    canvas.fill_circle([8.0, 4.0], 2.0, rgb("#3a4a2a"));
+
+    // Arms are held out in front; fingers end in crooked claws.
+    canvas.stroke_polyline(
+        &[
+            [7.0, 0.0],
+            [18.0, -4.0 + arm_sway],
+            [27.0, -3.0 + arm_sway],
+            [5.0, 4.0],
+            [16.0, 6.0 - arm_sway],
+            [25.0, 5.0 - arm_sway],
+        ],
+        5.0,
+        rgb("#7f9468"),
+    );
+    canvas.stroke_line(
+        [15.0, -4.0 + arm_sway],
+        [19.0, -4.0 + arm_sway],
+        2.0,
+        rgb("#cfc7b0"),
+    );
+    for hand in [[27.0, -3.0 + arm_sway], [25.0, 5.0 - arm_sway]] {
+        canvas.stroke_polyline(
+            &[
+                hand,
+                [hand[0] + 5.0, hand[1] - 2.0],
+                hand,
+                [hand[0] + 6.0, hand[1] + 0.5],
+                hand,
+                [hand[0] + 5.0, hand[1] + 3.0],
+            ],
+            1.4,
+            rgb("#5a6a48"),
+        );
+    }
+    canvas.stroke_line([-9.0, 0.0], [-13.0, 10.0 + arm_sway * 0.4], 5.0, rgb("#7f9468"));
+
+    // Tilted head with a broken scalp, one dark eye and one sickly glowing eye.
+    canvas.save();
+    canvas.translate(2.0, -11.0);
+    canvas.rotate(0.25 + head_sway * 0.06);
+    canvas.fill_circle([0.0, 0.0], 11.0, rgb("#7f9468"));
+    canvas.fill_ellipse([-5.0, -5.0], [3.0, 2.4], 0.0, rgb("#4e6040"));
+    canvas.fill_ellipse([6.0, 4.0], [2.6, 2.0], 0.0, rgb("#4e6040"));
+    polygon(
+        &mut canvas,
+        &[
+            [-11.0, -4.0],
+            [-8.0, -12.0],
+            [-2.0, -9.0],
+            [2.0, -13.0],
+            [8.0, -9.0],
+            [11.0, -3.0],
+            [6.0, -6.0],
+            [0.0, -5.0],
+            [-6.0, -4.0],
+        ],
+        "#2a2a22",
+        None,
+    );
+    canvas.fill_circle([-4.0, -1.5], 3.2, rgb("#0a0a08"));
+    glow_eye(&mut canvas, [5.0, -1.5], 2.6, "#d8ff3a", 0.75);
+    let jaw = 3.0 + (time * 3.0 + phase).sin().abs() * 2.5;
+    canvas.fill_ellipse([1.0, 6.5 + jaw * 0.3], [5.0, jaw], 0.0, rgb("#1a0808"));
+    for tooth_x in [-3.0_f32, 0.0, 3.0] {
+        polygon(
+            &mut canvas,
+            &[
+                [tooth_x - 1.0, 5.0],
+                [tooth_x + 1.0, 5.0],
+                [tooth_x, 8.0],
+            ],
+            "#d8d0b8",
+            None,
+        );
+    }
+    canvas.stroke_line([-8.0, -6.0], [-2.0, -3.0], 1.2, rgb("#5a1a1a"));
+    canvas.stroke_line([-6.0, -7.0], [-5.0, -2.0], 1.2, rgb("#5a1a1a"));
+    canvas.restore();
+
+    // Three green droplets fall from the arms and torso.
+    for index in 0..3 {
+        let drip = (time * 0.8 + index as f32 / 3.0).rem_euclid(1.0);
+        let color = Rgba::new(0.54, 1.0, 0.29, 1.0 - drip);
+        canvas.fill_circle(
+            [3.0 + index as f32 * 2.0, -1.0 + drip * 20.0],
+            1.5 * (1.0 - drip * 0.4),
+            color,
+        );
+    }
+    canvas.restore();
+    true
+}
+
+fn draw_demon_lord(
+    frame: &mut FrameBuilder,
+    enemy: &Enemy,
+    player: Position,
+    time: f32,
+) -> bool {
+    let x = enemy.position.x as f32;
+    let y = enemy.position.y as f32;
+    let phase = x * 0.05;
+    let scale = enemy.radius as f32 / 35.0;
+    let sway = (time * 4.0 + phase).sin() * 2.4;
+    let bob = (time * 2.0 + phase).sin() * 1.6;
+    let wing = (time * 2.2 + phase).sin() * 0.22;
+    let pulse = 0.5 + 0.5 * (time * 3.0).sin();
+    let fire = if enemy.boss_tier >= 3 {
+        "#ffffff"
+    } else {
+        "#ff4a2a"
+    };
+    let fire2 = if enemy.boss_tier >= 3 {
+        "#ff2a4a"
+    } else {
+        "#ffb04d"
+    };
+    let eye = if enemy.boss_tier >= 3 {
+        "#ffffff"
+    } else {
+        "#ff2a2a"
+    };
+
+    draw_enemy_shadow_and_elite(frame, enemy, x, y);
+    let mut canvas = Canvas2D::new(frame);
+    canvas.save();
+    canvas.translate(x, y);
+    if player.x < enemy.position.x {
+        canvas.scale(-1.0, 1.0);
+    }
+    canvas.scale(scale, scale);
+    draw_aura(
+        &mut canvas,
+        [0.0, 0.0],
+        enemy.radius as f32 * 3.0,
+        if enemy.boss_tier >= 3 { "#ff2a4a" } else { "#7a0a2a" },
+        0.5 + 0.18 * pulse,
+    );
+    canvas.translate(0.0, bob);
+
+    // Large bat wings with ribs and articulated joints.
+    for side in [-1.0_f32, 1.0] {
+        canvas.save();
+        canvas.translate(side * 9.0, -10.0);
+        canvas.scale(side, 1.0);
+        canvas.rotate(-0.12 + wing);
+        polygon(
+            &mut canvas,
+            &[
+                [0.0, 0.0],
+                [20.0, -26.0],
+                [34.0, -52.0],
+                [38.0, -30.0],
+                [52.0, -34.0],
+                [42.0, -14.0],
+                [50.0, -4.0],
+                [36.0, 0.0],
+                [38.0, 12.0],
+                [22.0, 6.0],
+                [10.0, 14.0],
+            ],
+            "#1b0711",
+            Some("#4a0f22"),
+        );
+        canvas.stroke_polyline(
+            &[
+                [2.0, -1.0],
+                [34.0, -52.0],
+                [8.0, 0.0],
+                [48.0, -33.0],
+                [10.0, 2.0],
+                [49.0, -4.0],
+                [10.0, 6.0],
+                [37.0, 11.0],
+            ],
+            2.2,
+            rgb("#4a1426"),
+        );
+        canvas.restore();
+    }
+
+    // Ragged cloak and armoured greaves.
+    polygon(
+        &mut canvas,
+        &[
+            [-15.0, -10.0],
+            [-25.0, 36.0],
+            [-18.0, 32.0],
+            [-12.0, 44.0],
+            [-5.0, 35.0],
+            [3.0, 45.0],
+            [11.0, 35.0],
+            [21.0, 42.0],
+            [25.0, 36.0],
+            [15.0, -10.0],
+        ],
+        "#240812",
+        Some("#40101f"),
+    );
+    canvas.fill_rect([-12.0, 22.0], [10.0, 14.0 + sway], rgb("#150d14"));
+    canvas.fill_rect([2.0, 22.0], [10.0, 14.0 - sway], rgb("#150d14"));
+    canvas.fill_rect([-12.0, 22.0], [10.0, 3.0], rgb("#3b1a24"));
+    canvas.fill_rect([2.0, 22.0], [10.0, 3.0], rgb("#3b1a24"));
+    polygon(
+        &mut canvas,
+        &[
+            [-14.0, 36.0 + sway],
+            [-3.0, 36.0 + sway],
+            [-1.0, 42.0 + sway],
+            [-16.0, 42.0 + sway],
+        ],
+        "#0c070c",
+        Some("#5a2030"),
+    );
+    polygon(
+        &mut canvas,
+        &[
+            [3.0, 36.0 - sway],
+            [14.0, 36.0 - sway],
+            [16.0, 42.0 - sway],
+            [1.0, 42.0 - sway],
+        ],
+        "#0c070c",
+        Some("#5a2030"),
+    );
+    for spike_x in [-15.0_f32, -9.0, -4.0] {
+        polygon(
+            &mut canvas,
+            &[
+                [spike_x, 41.0 + sway],
+                [spike_x + 2.0, 45.0 + sway],
+                [spike_x + 3.0, 41.0 + sway],
+            ],
+            "#d6c9b8",
+            None,
+        );
+    }
+
+    // Chest plate, red core sigil and spiked shoulders.
+    polygon(
+        &mut canvas,
+        &[
+            [-18.0, -10.0],
+            [18.0, -10.0],
+            [16.0, 8.0],
+            [13.0, 24.0],
+            [-13.0, 24.0],
+            [-16.0, 8.0],
+        ],
+        "#1a1119",
+        Some("#6a1a2c"),
+    );
+    polygon(
+        &mut canvas,
+        &[
+            [-12.0, -6.0],
+            [12.0, -6.0],
+            [10.0, 14.0],
+            [-10.0, 14.0],
+        ],
+        "#2a1824",
+        None,
+    );
+    draw_aura(&mut canvas, [0.0, 2.0], 15.0, fire, 0.42 + pulse * 0.25);
+    canvas.stroke_circle([0.0, 2.0], 6.0, 1.8, rgb(fire));
+    canvas.stroke_line([-5.0, -1.0], [5.0, -1.0], 1.8, rgb(fire));
+    canvas.stroke_line([5.0, -1.0], [0.0, 9.0], 1.8, rgb(fire));
+    canvas.fill_rect([-14.0, 15.0], [28.0, 4.0], rgb("#3b1a24"));
+    canvas.fill_circle([0.0, 17.0], 3.5, rgb("#cbbfae"));
+    for side in [-1.0_f32, 1.0] {
+        polygon(
+            &mut canvas,
+            &[
+                [side * 12.0, -11.0],
+                [side * 30.0, -14.0],
+                [side * 28.0, -4.0],
+                [side * 20.0, 2.0],
+                [side * 10.0, -2.0],
+            ],
+            "#231520",
+            Some("#7a2236"),
+        );
+        polygon(
+            &mut canvas,
+            &[
+                [side * 22.0, -13.0],
+                [side * 27.0, -30.0],
+                [side * 29.0, -13.0],
+            ],
+            "#cbbfae",
+            None,
+        );
+        polygon(
+            &mut canvas,
+            &[
+                [side * 16.0, -12.0],
+                [side * 17.0, -24.0],
+                [side * 21.0, -12.0],
+            ],
+            "#cbbfae",
+            None,
+        );
+    }
+
+    // Rear arm holds a dark orb with a violet corona.
+    canvas.stroke_polyline(
+        &[[-20.0, -4.0], [-30.0, 6.0], [-27.0, 13.0]],
+        7.0,
+        rgb("#4a0f1e"),
+    );
+    let orb = [-27.0, 7.0 + (time * 3.0).sin() * 2.0];
+    draw_aura(&mut canvas, orb, 24.0, "#a02cff", 0.7);
+    canvas.fill_circle(orb, 6.0, rgb("#1a0a28"));
+    canvas.stroke_circle(orb, 6.0 + pulse * 1.5, 1.4, rgb("#d08bff"));
+    for angle in [0.5_f32, 1.4, 2.6, 3.6, 4.8] {
+        let start = [orb[0] + angle.cos() * 7.0, orb[1] + angle.sin() * 7.0];
+        let end = [orb[0] + angle.cos() * 11.0, orb[1] + angle.sin() * 11.0];
+        canvas.stroke_line(start, end, 1.6, rgb("#8a1a30"));
+    }
+
+    // Oversized flaming sword, animated slightly with the wielder's stance.
+    canvas.save();
+    canvas.translate(19.0, 8.0);
+    canvas.rotate(-0.18 + (time * 1.8 + phase).sin() * 0.05);
+    canvas.stroke_line([-4.0, -2.0], [0.0, 2.0], 7.0, rgb("#4a0f1e"));
+    canvas.fill_rect([-2.0, 2.0], [4.0, 9.0], rgb("#2a1a22"));
+    polygon(
+        &mut canvas,
+        &[[-8.0, 0.0], [8.0, 0.0], [6.0, -4.0], [-6.0, -4.0]],
+        "#7a2236",
+        None,
+    );
+    polygon(
+        &mut canvas,
+        &[
+            [-4.0, -4.0],
+            [4.0, -4.0],
+            [6.0, -50.0],
+            [0.0, -60.0],
+            [-6.0, -50.0],
+        ],
+        "#2f2433",
+        Some("#0a050a"),
+    );
+    draw_aura(&mut canvas, [0.0, -28.0], 24.0, fire, 0.45);
+    canvas.stroke_line([0.0, -6.0], [0.0, -54.0], 1.6, rgb(fire));
+    canvas.stroke_line([-3.0, -6.0], [-4.0, -48.0], 1.0, rgb("#6a5870"));
+    draw_flames(
+        &mut canvas,
+        5,
+        4.0,
+        -20.0,
+        40.0,
+        fire,
+        fire2,
+        time,
+        1.2,
+    );
+    canvas.restore();
+    canvas.fill_circle([19.0, 8.0], 5.0, rgb("#5a1a28"));
+
+    // Skull-like face, long horns and glowing crimson eyes.
+    canvas.fill_circle([0.0, -20.0], 11.5, rgb("#6a0f1f"));
+    canvas.fill_ellipse([0.0, -16.0], [11.0, 11.0], 0.0, rgb("#3a0814"));
+    for side in [-1.0_f32, 1.0] {
+        polygon(
+            &mut canvas,
+            &[
+                [side * 7.0, -27.0],
+                [side * 26.0, -32.0],
+                [side * 32.0, -56.0],
+                [side * 22.0, -64.0],
+                [side * 23.0, -46.0],
+                [side * 8.0, -35.0],
+            ],
+            "#241619",
+            Some("#6a4a44"),
+        );
+        polygon(
+            &mut canvas,
+            &[
+                [side * 23.0, -46.0],
+                [side * 28.0, -52.0],
+                [side * 22.0, -64.0],
+            ],
+            "#d6c9b8",
+            None,
+        );
+    }
+    polygon(
+        &mut canvas,
+        &[
+            [-8.0, -30.0],
+            [-5.0, -42.0],
+            [-2.0, -31.0],
+            [0.0, -47.0],
+            [2.0, -31.0],
+            [5.0, -42.0],
+            [8.0, -30.0],
+        ],
+        "#9a7424",
+        Some("#3a2a08"),
+    );
+    glow_eye(&mut canvas, [-4.5, -21.0], 2.8, eye, 0.8);
+    glow_eye(&mut canvas, [5.0, -21.0], 2.8, eye, 0.8);
+    canvas.stroke_line([-9.0, -27.0], [-2.0, -22.5], 2.2, rgb("#12000a"));
+    canvas.stroke_line([10.0, -27.0], [3.0, -22.5], 2.2, rgb("#12000a"));
+    let jaw = 1.5 + (time * 3.0 + phase).sin() * 0.8;
+    canvas.fill_ellipse(
+        [0.0, -13.0 + jaw],
+        [6.0, 2.0 + jaw.abs()],
+        0.0,
+        rgb("#12000a"),
+    );
+    for tooth_x in [-5.0_f32, -2.0, 2.0, 5.0] {
+        polygon(
+            &mut canvas,
+            &[
+                [tooth_x - 1.0, -14.0],
+                [tooth_x + 1.0, -14.0],
+                [tooth_x, -11.5 + jaw * 0.6],
+            ],
+            "#f0e8d8",
+            None,
+        );
+    }
+    draw_flames(
+        &mut canvas,
+        7,
+        16.0,
+        38.0,
+        48.0,
+        fire,
+        fire2,
+        time,
+        0.9,
+    );
+    canvas.restore();
+    true
+}
+
 fn draw_duc(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, game_time: f32) -> bool {
     let x = enemy.position.x as f32;
     let y = enemy.position.y as f32;
@@ -1000,23 +2080,39 @@ mod tests {
     }
 
     #[test]
-    fn boss_and_unported_enemy_kinds_are_left_for_next_migration_stage() {
+    fn all_eight_enemy_profiles_have_native_procedural_art() {
         for kind in [
-            EnemyKind::DinhHanh,
+            EnemyKind::Duc,
             EnemyKind::TayHung,
+            EnemyKind::DinhHanh,
+            EnemyKind::Quan,
+            EnemyKind::Duy,
+            EnemyKind::Tam,
             EnemyKind::Nghia,
             EnemyKind::Thanh,
         ] {
             let mut enemy = test_enemy();
             enemy.kind = kind;
+            enemy.is_boss = kind == EnemyKind::DinhHanh;
+            enemy.boss_tier = if enemy.is_boss { 2 } else { 0 };
             let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
-            assert!(!draw_enemy_art(
-                &mut frame,
-                &enemy,
-                Position { x: 200.0, y: 210.0 },
-                1.25
-            ));
-            assert!(frame.finish().commands.is_empty());
+            assert!(
+                draw_enemy_art(
+                    &mut frame,
+                    &enemy,
+                    Position { x: 200.0, y: 210.0 },
+                    1.25
+                ),
+                "no native art registered for {kind:?}"
+            );
+            let commands = frame.finish().commands;
+            assert!(
+                commands.iter().any(|command| matches!(
+                    command,
+                    DrawCommand::Polygon { .. } | DrawCommand::Ellipse { .. }
+                )),
+                "native painter produced no actor geometry for {kind:?}"
+            );
         }
     }
 }
