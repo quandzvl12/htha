@@ -18,7 +18,7 @@ mod render;
 
 use game::Game;
 use input::{FrameInput, TouchStick};
-use render::{backend, wgpu_renderer::WgpuRenderer};
+use render::{backend, viewport::ViewportLayout, wgpu_renderer::WgpuRenderer};
 
 #[derive(Default)]
 struct NativeApp {
@@ -71,17 +71,25 @@ impl NativeApp {
             .unwrap_or(0.0)
             .min(config::MAX_FRAME_DELTA_SECONDS);
 
+        let physical_viewport = [size.width as f32, size.height as f32];
+        let layout = ViewportLayout::new(physical_viewport);
+        self.touch_stick.set_radius(76.0 * layout.scale());
+        let logical_pointer = self
+            .pointer_position
+            .and_then(|point| layout.physical_to_logical(point));
         let input = FrameInput::new(
             std::mem::replace(&mut self.pointer_pressed, false),
             self.movement(),
         )
-        .with_pointer_position(self.pointer_position)
+        .with_pointer_position(logical_pointer)
         .with_skill_pressed(std::mem::replace(&mut self.skill_pressed, [false; 3]));
 
-        let viewport = [size.width as f32, size.height as f32];
-        let game = self.game.get_or_insert_with(|| Game::new(viewport));
-        game.update(dt, input, viewport);
-        let frame = game.build_frame(viewport);
+        let logical_viewport = layout.logical_size();
+        let game = self
+            .game
+            .get_or_insert_with(|| Game::new(logical_viewport));
+        game.update(dt, input, logical_viewport);
+        let frame = game.build_frame(physical_viewport);
 
         if let Some(renderer) = self.renderer.as_mut() {
             if let Err(error) = renderer.render(&frame) {
@@ -118,8 +126,9 @@ impl ApplicationHandler for NativeApp {
         match pollster::block_on(WgpuRenderer::new(window.clone(), size, backend::current())) {
             Ok(renderer) => {
                 self.renderer = Some(renderer);
+                let layout = ViewportLayout::new([size.width as f32, size.height as f32]);
                 self.game
-                    .get_or_insert_with(|| Game::new([size.width as f32, size.height as f32]));
+                    .get_or_insert_with(|| Game::new(layout.logical_size()));
                 self.last_frame = Some(Instant::now());
                 self.window = Some(window);
             }
@@ -203,19 +212,25 @@ impl ApplicationHandler for NativeApp {
                 let point = [touch.location.x as f32, touch.location.y as f32];
                 match touch.phase {
                     TouchPhase::Started => {
-                        self.pointer_position = Some(point);
                         let playing = self.game.as_ref().is_some_and(Game::is_playing);
-                        let viewport = self
+                        let physical_size = self
                             .window
                             .as_ref()
                             .map(|window| window.inner_size())
                             .unwrap_or_default();
-                        let is_left_movement_zone = playing
-                            && point[0] <= viewport.width as f32 * 0.48
-                            && point[1] >= viewport.height as f32 * 0.42;
+                        let physical_viewport =
+                            [physical_size.width as f32, physical_size.height as f32];
+                        let layout = ViewportLayout::new(physical_viewport);
+                        let inside_game = layout.physical_to_logical(point).is_some();
+                        self.pointer_position = inside_game.then_some(point);
+                        let is_left_movement_zone = inside_game
+                            && playing
+                            && point[0] <= physical_viewport[0] * 0.48
+                            && point[1] >= physical_viewport[1] * 0.42;
                         if is_left_movement_zone {
+                            self.touch_stick.set_radius(76.0 * layout.scale());
                             self.touch_stick.begin(touch.id, point);
-                        } else {
+                        } else if inside_game {
                             self.pointer_pressed = true;
                         }
                     }
