@@ -1,6 +1,6 @@
-/// Logical reference size used to establish the initial mobile window size.
-pub const REFERENCE_WIDTH: u32 = 960;
-pub const REFERENCE_HEIGHT: u32 = 540;
+/// Portrait logical reference size used by the original HTAH game.
+pub const REFERENCE_WIDTH: u32 = 360;
+pub const REFERENCE_HEIGHT: u32 = 640;
 pub const WINDOW_TITLE: &str = "HTAH Adventure";
 
 /// Avoid large simulation jumps after the app has been backgrounded.
