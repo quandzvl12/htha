@@ -297,6 +297,7 @@ A source scan found **252 distinct literal DOM IDs** in the legacy HTML. The gro
 | Shapes/geometry | `src/render/geometry.rs` | Rectangle/circle/ring/sprite/text geometry only; no original path/gradient/effect feature set yet |
 | Font | `src/render/geometry.rs::glyph_rows` | 5×7 bitmap subset, not a full Vietnamese-capable font |
 | Native host/input | `src/lib.rs`, `src/input.rs`, `src/render/viewport.rs` | G1 converts pointer/touch hit-tests to logical portrait coordinates and scales the touch-stick radius; real-device behavior still needs validation |
+| UI geometry / safe area | `src/ui/layout.rs` | Reusable `UiRect`, `UiInsets`, and `UiLayout` primitives exist; class/skill hit-tests share the same rectangle logic; actual safe-area values and rendered UI components are not yet integrated |
 | Logical reference size | `src/config.rs`, `src/render/viewport.rs` | G1 now uses portrait 360×640 and responsive physical/logical mapping; requires on-device orientation/safe-area verification |
 | Game assets | `assets/` | Only `shaders/basic.wgsl`; original procedural art and UI assets not ported |
 
@@ -304,7 +305,7 @@ A source scan found **252 distinct literal DOM IDs** in the legacy HTML. The gro
 
 - At the audit baseline, `Game::build_frame` used the supplied dimensions directly and did not install a camera. G1 now builds the `ViewportLayout` camera for portrait logical coordinates.
 - `draw_session` paints a top bar, text HUD, HP/MP bars, enemies, hazards, projectiles, player, three skill boxes, and simple market/defeat/victory panels. The temporary debug grid has been removed; actor/projectile circles remain explicitly marked smoke-test placeholders.
-- `frame_batches` and `frame_vertices` in `src/render/geometry.rs` produce the geometry. Text is expanded into 5×7 glyph rectangles.
+- `frame_batches` and `frame_vertices` in `src/render/geometry.rs` produce the geometry. Text is expanded into 5×7 glyph rectangles. `src/ui/layout.rs` now provides shared rectangles and safe-area calculations; it is geometry-only and does not yet replace the legacy visual theme/components.
 - `WgpuRenderer::render` in `src/render/wgpu_renderer.rs` submits the batches to a WGPU surface.
 - `src/lib.rs::NativeApp::redraw` now converts physical pointer positions to logical game coordinates before hit-testing; the touch stick radius tracks the viewport scale.
 
@@ -387,8 +388,9 @@ The source-level inventory is complete for the named app rendering routines. Pix
 - [x] No grid lines in the native smoke scene.
 - [ ] Full Vietnamese-capable font path integrated and tested.
 - [ ] Sprite atlas/animation APIs connected to a real asset manifest.
-- [ ] Basic native UI primitives and safe-area tests pass.
-- [ ] Layout test scene passes portrait, tall portrait, and landscape tests.
+- [x] Basic UI rectangle/hit-test and safe-area geometry tests added in `src/ui/layout.rs`.
+- [x] Viewport transform tests cover reference portrait, tall portrait, wider portrait, landscape letterboxing, round-trip mapping, and invalid sizes.
+- [ ] Rendered layout test scene passes portrait, tall portrait, and landscape tests.
 - [ ] Android CI build succeeds; on-device Vulkan render is separately verified.
 - [ ] iOS CI/build and real Metal device verification scheduled before platform parity claims.
 
