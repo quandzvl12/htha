@@ -540,6 +540,12 @@ fn draw_tam(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, time: f32
 
 fn draw_enemy_shadow_and_elite(frame: &mut FrameBuilder, enemy: &Enemy, x: f32, y: f32) {
     let radius = enemy.radius as f32;
+    frame.ellipse(
+        [x, y + radius + 7.0],
+        [radius, 6.0],
+        0.0,
+        Rgba::new(0.0, 0.0, 0.0, 0.32),
+    );
     if enemy.elite {
         frame.ellipse_outline(
             [x, y],
@@ -586,7 +592,7 @@ fn glow_eye(canvas: &mut Canvas2D<'_>, center: [f32; 2], radius: f32, color: &st
     );
 }
 
-fn draw_duc(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, game_time: f32) {
+fn draw_duc(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, game_time: f32) -> bool {
     let x = enemy.position.x as f32;
     let y = enemy.position.y as f32;
     let radius = enemy.radius as f32;
@@ -622,6 +628,7 @@ fn draw_duc(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, game_time
     canvas.translate(0.0, bob);
     draw_duc_local(&mut canvas, game_time, phase, sway);
     canvas.restore();
+    true
 }
 
 fn draw_duc_local(canvas: &mut Canvas2D<'_>, time: f32, phase: f32, sway: f32) {
@@ -896,16 +903,42 @@ mod tests {
     }
 
     #[test]
-    fn unported_enemy_kind_is_left_for_next_migration_stage() {
-        let mut enemy = test_enemy();
-        enemy.kind = EnemyKind::TayHung;
-        let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
-        assert!(!draw_enemy_art(
-            &mut frame,
-            &enemy,
-            Position { x: 200.0, y: 210.0 },
-            1.25
-        ));
-        assert!(frame.finish().commands.is_empty());
+    fn duc_quan_duy_and_tam_profiles_have_distinct_native_art() {
+        for kind in [EnemyKind::Duc, EnemyKind::Quan, EnemyKind::Duy, EnemyKind::Tam] {
+            let mut enemy = test_enemy();
+            enemy.kind = kind;
+            let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
+            assert!(draw_enemy_art(
+                &mut frame,
+                &enemy,
+                Position { x: 200.0, y: 210.0 },
+                1.25
+            ));
+            let commands = frame.finish().commands;
+            assert!(
+                commands.iter().any(|command| matches!(command, DrawCommand::Ellipse { .. })),
+                "missing body geometry for {kind:?}"
+            );
+            assert!(
+                commands.iter().any(|command| matches!(command, DrawCommand::Polygon { .. })),
+                "missing procedural polygons for {kind:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn boss_and_unported_enemy_kinds_are_left_for_next_migration_stage() {
+        for kind in [EnemyKind::DinhHanh, EnemyKind::TayHung, EnemyKind::Nghia, EnemyKind::Thanh] {
+            let mut enemy = test_enemy();
+            enemy.kind = kind;
+            let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
+            assert!(!draw_enemy_art(
+                &mut frame,
+                &enemy,
+                Position { x: 200.0, y: 210.0 },
+                1.25
+            ));
+            assert!(frame.finish().commands.is_empty());
+        }
     }
 }
