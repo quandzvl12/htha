@@ -472,7 +472,9 @@ fn class_at_position(position: [f32; 2], viewport: [f32; 2]) -> Option<ClassId> 
         .enumerate()
         .find_map(|(index, class)| {
             let (origin, size) = class_card_bounds(index, viewport[0], viewport[1]);
-            UiRect::new(origin, size).contains(position).then_some(class)
+            UiRect::new(origin, size)
+                .contains(position)
+                .then_some(class)
         })
 }
 
@@ -490,7 +492,9 @@ fn skill_at_position(position: [f32; 2], index: usize, viewport: [f32; 2]) -> Op
         return None;
     }
     let (origin, size) = skill_button_bounds(index, viewport[0], viewport[1]);
-    UiRect::new(origin, size).contains(position).then_some(index)
+    UiRect::new(origin, size)
+        .contains(position)
+        .then_some(index)
 }
 
 fn color_from_hex(value: &str) -> Rgba {
