@@ -237,7 +237,10 @@ impl<'a> Canvas2D<'a> {
 
         self.frame.ellipse_outline(
             self.state.point(center),
-            [radii[0] * self.state.scale_x(), radii[1] * self.state.scale_y()],
+            [
+                radii[0] * self.state.scale_x(),
+                radii[1] * self.state.scale_y(),
+            ],
             self.state.rotation() + rotation,
             thickness * self.state.mean_scale(),
             self.state.color(color),
