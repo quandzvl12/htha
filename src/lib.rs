@@ -271,7 +271,10 @@ fn run_event_loop(event_loop: EventLoop<()>) {
 pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
     use winit::platform::android::EventLoopBuilderExtAndroid;
 
-    if let Err(error) = platform::enable_immersive_mode(&app) {
+    if let Err(error) = platform::enable_android_immersive_mode(
+        app.vm_as_ptr().cast(),
+        app.activity_as_ptr().cast(),
+    ) {
         eprintln!("HTAH could not enable Android immersive mode: {error}");
     }
 
