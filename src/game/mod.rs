@@ -30,9 +30,7 @@ use crate::{
 use self::{
     character::{definition, ClassId},
     class_skills::starting_skills,
-    progression::{
-        current_stage_name, dungeon_number, MAX_DUNGEONS, MAX_PLAYER_LEVEL,
-    },
+    progression::{current_stage_name, dungeon_number, MAX_DUNGEONS, MAX_PLAYER_LEVEL},
     runtime::{GameSession, RunState},
     state::Screen,
 };
@@ -448,8 +446,7 @@ fn draw_legacy_hud(frame: &mut FrameBuilder, session: &GameSession, width: f32) 
     let dungeon_width = inner_width * 0.36;
     let level_width = inner_width * 0.19;
     let gem_width = inner_width * 0.19;
-    let coin_width = (inner_width - dungeon_width - level_width - gem_width - gap * 3.0)
-        .max(36.0);
+    let coin_width = (inner_width - dungeon_width - level_width - gem_width - gap * 3.0).max(36.0);
     let row_y = 8.0;
     let row_height = 24.0;
     let dungeon = dungeon_number(session.progression.stage);
@@ -590,12 +587,7 @@ fn draw_hud_pill(
     label: &str,
     value: &str,
 ) {
-    frame.rounded_rectangle(
-        origin,
-        size,
-        7.0,
-        Rgba::new(0.13, 0.105, 0.21, 0.88),
-    );
+    frame.rounded_rectangle(origin, size, 7.0, Rgba::new(0.13, 0.105, 0.21, 0.88));
     frame.rounded_rectangle(
         [origin[0] + 1.0, origin[1] + 1.0],
         [size[0] - 2.0, size[1] - 2.0],
@@ -634,12 +626,7 @@ fn draw_hud_bar(
         0.0
     };
     let radius = size[1] * 0.5;
-    frame.rounded_rectangle(
-        origin,
-        size,
-        radius,
-        Rgba::new(0.14, 0.14, 0.20, 0.96),
-    );
+    frame.rounded_rectangle(origin, size, radius, Rgba::new(0.14, 0.14, 0.20, 0.96));
     let inner_origin = [origin[0] + 2.0, origin[1] + 2.0];
     let inner_size = [(size[0] - 4.0).max(0.0), (size[1] - 4.0).max(0.0)];
     let inner_radius = (inner_size[1] * 0.5).max(0.0);
