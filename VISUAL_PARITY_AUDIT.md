@@ -295,7 +295,7 @@ A source scan found **252 distinct literal DOM IDs** in the legacy HTML. The gro
 | Texture loading/upload | `src/render/texture.rs`, `src/render/wgpu_renderer.rs` | PNG/JPEG texture path exists; no game art pack is loaded |
 | Camera transform | `src/render/camera.rs` | Utility exists; current `Game::build_frame` does not set a scene camera |
 | Shapes/geometry | `src/render/geometry.rs` | Rectangle/circle/ring/sprite/text geometry only; no original path/gradient/effect feature set yet |
-| Font | `src/render/geometry.rs::glyph_rows` | 5×7 bitmap subset, not a full Vietnamese-capable font |
+| Font | `src/render/font.rs`, `src/render/geometry.rs`, `src/render/wgpu_renderer.rs` | TrueType rasterization, Unicode/Vietnamese glyph atlas, text measurement/layout and WGPU batching are implemented; platform must provide a font file (Android checks system Roboto, iOS needs an app-bundled licensed TTF); bitmap remains fallback |
 | Native host/input | `src/lib.rs`, `src/input.rs`, `src/render/viewport.rs` | G1 converts pointer/touch hit-tests to logical portrait coordinates and scales the touch-stick radius; real-device behavior still needs validation |
 | UI geometry / safe area | `src/ui/layout.rs` | Reusable `UiRect`, `UiInsets`, and `UiLayout` primitives exist; class/skill hit-tests share the same rectangle logic; actual safe-area values and rendered UI components are not yet integrated |
 | Logical reference size | `src/config.rs`, `src/render/viewport.rs` | G1 now uses portrait 360×640 and responsive physical/logical mapping; requires on-device orientation/safe-area verification |
@@ -347,9 +347,10 @@ The conversion is intentionally split into systems instead of mechanically trans
 
 ### G1.2 Typography
 
-- Replace the 5×7 placeholder with a real font rasterization/atlas path.
-- Support Vietnamese UTF-8, combining marks/diacritics, digits, punctuation, and icons required by the audited UI.
-- Provide text measurement and baseline metrics so layout can avoid clipped/overlapping labels.
+- Replace the 5×7 placeholder with the TrueType rasterization/atlas path in `src/render/font.rs` (completed in source; bitmap remains a fallback).
+- Rasterize Vietnamese precomposed codepoints and combining-mark ranges, digits, punctuation, and common Latin extensions.
+- Provide text measurement, per-line alignment and baseline metrics so layout can avoid clipped/overlapping labels.
+- Bundle a licensed font in the iOS app and confirm platform lookup on both mobile operating systems.
 - Validate at small phone sizes and all 9 class names.
 
 ### G1.3 Sprite/scene foundation
@@ -386,7 +387,8 @@ The source-level inventory is complete for the named app rendering routines. Pix
 - [x] Portrait 360×640 logical layout and responsive transform merged (`src/render/viewport.rs`).
 - [x] Physical input converted back to the same logical space used for hit tests.
 - [x] No grid lines in the native smoke scene.
-- [ ] Full Vietnamese-capable font path integrated and tested.
+- [x] TrueType rasterization, Vietnamese glyph atlas, text measurement, multiline layout and WGPU glyph batching implemented.
+- [ ] Confirm a licensed app-bundled font is included/resolved on iOS and verify Vietnamese text visually on Android/iOS hardware.
 - [ ] Sprite atlas/animation APIs connected to a real asset manifest.
 - [x] Basic UI rectangle/hit-test and safe-area geometry tests added in `src/ui/layout.rs`.
 - [x] Viewport transform tests cover reference portrait, tall portrait, wider portrait, landscape letterboxing, round-trip mapping, and invalid sizes.
