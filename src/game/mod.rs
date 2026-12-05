@@ -361,18 +361,9 @@ impl Game {
         for projectile in &session.projectiles {
             let position = [projectile.position.x as f32, projectile.position.y as f32];
             if session.character.class == ClassId::Archer {
-                draw_arrow_projectile(
-                    frame,
-                    position,
-                    projectile.direction_angle(),
-                    1.0,
-                );
+                draw_arrow_projectile(frame, position, projectile.direction_angle(), 1.0);
             } else {
-                frame.circle(
-                    position,
-                    projectile.radius as f32,
-                    Rgba::rgb(110, 215, 255),
-                );
+                frame.circle(position, projectile.radius as f32, Rgba::rgb(110, 215, 255));
                 frame.circle_outline(
                     position,
                     projectile.radius as f32 + 1.5,
