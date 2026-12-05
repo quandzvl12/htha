@@ -18,7 +18,10 @@ pub fn draw_player_art(
     game_time: f32,
     invulnerable: bool,
 ) -> bool {
-    if !position.iter().chain(facing.iter()).all(|value| value.is_finite())
+    if !position
+        .iter()
+        .chain(facing.iter())
+        .all(|value| value.is_finite())
         || !game_time.is_finite()
     {
         return false;
@@ -172,20 +175,8 @@ fn draw_archer(
     canvas.fill_circle([-9.0, 0.0], 5.0, rgb("#e6d2b5"));
     canvas.fill_circle([9.0, 0.0], 5.0, rgb("#e6d2b5"));
     let bow_x = if side { 14.0 } else { -14.0 };
-    canvas.stroke_arc(
-        [bow_x, 1.0],
-        17.0,
-        -1.15,
-        1.15,
-        2.0,
-        rgb("#573d3d"),
-    );
-    canvas.stroke_line(
-        [bow_x, -15.0],
-        [bow_x, 17.0],
-        1.0,
-        rgb("#f6e7ca"),
-    );
+    canvas.stroke_arc([bow_x, 1.0], 17.0, -1.15, 1.15, 2.0, rgb("#573d3d"));
+    canvas.stroke_line([bow_x, -15.0], [bow_x, 17.0], 1.0, rgb("#f6e7ca"));
     canvas.stroke_line([bow_x - 3.0, 0.0], [bow_x + 3.0, 0.0], 0.9, rgb("#9a7958"));
     canvas.restore();
 }
@@ -198,7 +189,12 @@ fn draw_face(
     side: bool,
     game_time: f32,
 ) {
-    canvas.fill_ellipse([if side { 0.0 } else { -1.0 }, -10.0], [10.0, 11.0], 0.0, rgb("#ffd2b8"));
+    canvas.fill_ellipse(
+        [if side { 0.0 } else { -1.0 }, -10.0],
+        [10.0, 11.0],
+        0.0,
+        rgb("#ffd2b8"),
+    );
     if back {
         canvas.fill_ellipse([0.0, -13.0], [12.0, 12.0], 0.0, rgb(hair));
         canvas.fill_rect([-11.0, -14.0], [22.0, 13.0], rgb(hair));
@@ -237,15 +233,17 @@ fn draw_face(
         canvas.stroke_line([-7.0, -10.0], [-2.0, -10.0], 1.5, rgb(eye));
         canvas.stroke_line([3.0, -10.0], [8.0, -10.0], 1.5, rgb(eye));
     }
-    canvas.stroke_arc([1.0, -5.0], 3.0, 0.15, std::f32::consts::PI - 0.15, 1.0, rgb("#aa5961"));
+    canvas.stroke_arc(
+        [1.0, -5.0],
+        3.0,
+        0.15,
+        std::f32::consts::PI - 0.15,
+        1.0,
+        rgb("#aa5961"),
+    );
 }
 
-fn polygon(
-    canvas: &mut Canvas2D<'_>,
-    points: &[[f32; 2]],
-    fill: &str,
-    stroke: Option<&str>,
-) {
+fn polygon(canvas: &mut Canvas2D<'_>, points: &[[f32; 2]], fill: &str, stroke: Option<&str>) {
     canvas.fill_polygon(points, rgb(fill));
     if let Some(stroke) = stroke {
         canvas.stroke_polygon(points, 1.0, rgb(stroke));
@@ -279,16 +277,29 @@ mod tests {
                 false,
             ));
             let commands = frame.finish().commands;
-            assert!(commands.iter().any(|command| matches!(command, DrawCommand::Polygon { .. })));
-            assert!(commands.iter().any(|command| matches!(command, DrawCommand::Ellipse { .. })));
-            assert!(!commands.iter().any(|command| matches!(command, DrawCommand::Circle { .. })));
+            assert!(commands
+                .iter()
+                .any(|command| matches!(command, DrawCommand::Polygon { .. })));
+            assert!(commands
+                .iter()
+                .any(|command| matches!(command, DrawCommand::Ellipse { .. })));
+            assert!(!commands
+                .iter()
+                .any(|command| matches!(command, DrawCommand::Circle { .. })));
         }
     }
 
     #[test]
     fn unported_classes_remain_available_for_later_art_migration() {
         let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
-        assert!(!draw_player_art(&mut frame, ClassId::Mage, [180.0, 320.0], [0.0, -1.0], 1.2, false));
+        assert!(!draw_player_art(
+            &mut frame,
+            ClassId::Mage,
+            [180.0, 320.0],
+            [0.0, -1.0],
+            1.2,
+            false
+        ));
         assert!(frame.finish().commands.is_empty());
     }
 }
