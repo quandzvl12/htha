@@ -116,6 +116,11 @@ impl Projectile {
     pub fn remaining_seconds(&self) -> f64 {
         self.remaining_seconds.max(0.0)
     }
+
+    /// Direction of travel in radians, used by the source-matched projectile painter.
+    pub fn direction_angle(&self) -> f32 {
+        self.velocity_y.atan2(self.velocity_x) as f32
+    }
 }
 
 /// A hostile projectile emitted by boss attacks. Collision uses the same swept
