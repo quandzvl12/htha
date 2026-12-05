@@ -37,12 +37,8 @@ pub fn enable_android_immersive_mode(
     };
 
     const FLAG_FULLSCREEN: i32 = 0x0000_0400;
-    const IMMERSIVE_STICKY_FLAGS: i32 = 0x0000_0100
-        | 0x0000_0200
-        | 0x0000_0400
-        | 0x0000_0002
-        | 0x0000_0004
-        | 0x0000_1000;
+    const IMMERSIVE_STICKY_FLAGS: i32 =
+        0x0000_0100 | 0x0000_0200 | 0x0000_0400 | 0x0000_0002 | 0x0000_0004 | 0x0000_1000;
 
     if vm_ptr.is_null() || activity_ptr.is_null() {
         return Err("Android Java VM or Activity pointer is null".to_owned());
@@ -65,20 +61,10 @@ pub fn enable_android_immersive_mode(
             return Err(jni::errors::Error::NullPtr("Activity.getWindow"));
         }
 
-        env.call_method(
-            &window,
-            "addFlags",
-            "(I)V",
-            &[JValue::Int(FLAG_FULLSCREEN)],
-        )?;
+        env.call_method(&window, "addFlags", "(I)V", &[JValue::Int(FLAG_FULLSCREEN)])?;
 
         let decor_view = env
-            .call_method(
-                &window,
-                "getDecorView",
-                "()Landroid/view/View;",
-                &[],
-            )?
+            .call_method(&window, "getDecorView", "()Landroid/view/View;", &[])?
             .l()?;
         if decor_view.is_null() {
             return Err(jni::errors::Error::NullPtr("Window.getDecorView"));
@@ -106,12 +92,7 @@ pub fn enable_android_immersive_mode(
                 .l()?;
             if !controller.is_null() {
                 let status_bars = env
-                    .call_static_method(
-                        "android/view/WindowInsets$Type",
-                        "statusBars",
-                        "()I",
-                        &[],
-                    )?
+                    .call_static_method("android/view/WindowInsets$Type", "statusBars", "()I", &[])?
                     .i()?;
                 let navigation_bars = env
                     .call_static_method(
@@ -148,7 +129,6 @@ pub fn enable_android_immersive_mode(
     })
     .map_err(|error| format!("Could not enable Android immersive mode: {error}"))
 }
-
 
 #[cfg(test)]
 mod tests {
