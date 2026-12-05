@@ -529,6 +529,11 @@ impl GameSession {
         false
     }
 
+    /// Elapsed simulation time for deterministic renderer-side animation.
+    pub fn game_time_seconds(&self) -> f32 {
+        self.game_time as f32
+    }
+
     pub fn skills_locked(&self) -> bool {
         self.skill_disabled_remaining > 0.0 && self.time_stop_remaining <= 0.0
     }
