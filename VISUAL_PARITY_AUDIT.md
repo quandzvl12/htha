@@ -57,6 +57,8 @@ Legacy source: `enemyProfiles` around lines 1196–1205. Rust source: `src/game/
 
 - World dimensions in the legacy game: `WW = 2600`, `WH = 2600`.
 - Progression naming: 20 region names × 16 aspect names, with 300 dungeons and 10 stages per dungeon (up to 3,000 stages).
+- Dungeon regions (20): `Rừng Cấm`, `Hầm Mộ`, `Hang Băng`, `Tháp Lửa`, `Vực Sâu`, `Pháo Đài`, `Sa Mạc Đỏ`, `Đầm Lầy`, `Cổng Hư Không`, `Điện Thờ`, `Mê Cung`, `Thành Phố Đổ Nát`, `Núi Tàn Tích`, `Đảo Sương`, `Biển Đen`, `Thung Lũng`, `Rạn Pha Lê`, `Hoang Mạc`, `Linh Sơn`, `Chiến Trường`.
+- Dungeon aspects (16): `Huyết Nguyệt`, `Bóng Tối`, `Tro Tàn`, `Lôi Đình`, `Sương Giá`, `Hỏa Diệm`, `Hư Vô`, `Phong Ấn`, `Thần Thú`, `Linh Hồn`, `Cổ Long`, `Ma Vương`, `Vạn Kiếp`, `Hắc Nhật`, `Tinh Vân`, `Vĩnh Hằng`.
 - Environment palettes: 12 procedural `THEMES` plus a separate `MARKET_THEME`.
 - Prop kinds: `tree`, `deadtree`, `rock`, `crystal`, `mush`, `stone`, `pillar`, `brazier`.
 - Ground/decor kinds: `grass`, `skull`, `bone`, `mush`, `rune`, `crack`, `puddle`, `ember`.
@@ -71,7 +73,7 @@ Projectile drawing branches in `drawShot` include: `bullet`, `blade`, `fireball`
 
 Summon/companion visuals include `ally`, `servant`, `golem`, `skeleton`, `wolf`, `tiger`, and `phoenix`; special ally drawings include Artoria, Gilgamesh, and Enkidu. Pets have a separate drawing routine.
 
-The effect inventory includes boss warning/damage hazards, zones, melee arcs, hit/skill effects, particles, float/damage/heal text, heart pickups, loot/gem drops, Hakai aura/orbs, light/fog/border glow, screen transitions, and boss-specific effects. These are not currently reproduced by the Rust draw path.
+The effect inventory includes hazard kinds `blast`, `pool`, `bolt`, `beam`, `dash`, and `clone`; zone visuals (including `voidOrb`); projectile kinds listed above; melee arcs; particles with randomized velocity/lifetime/radius; float/damage/heal text; heart and loot/gem drops; player invulnerability/buff rings; `FX.dom`, `FX.aura`, `FX.hole`, and `FX.inv`; Hakai aura, orbiting orbs and seed trails; brazier/crystal/mushroom light blooms; drifting fog; border glow; embers; stage-dark overlays; vignette; and minimap layers. These are not currently reproduced by the Rust draw path.
 
 ## 3. Legacy draw/render/UI function inventory
 
@@ -231,6 +233,7 @@ A source scan found **252 distinct literal DOM IDs** in the legacy HTML. The gro
 - **Gem-sale flow (6):** `gem-sale-approve`, `gem-sale-cancel`, `gem-sale-confirm`, `gem-sale-items`, `gem-sale-summary`, `gem-sale-title`.
 - **Graphics settings (4):** `gfx-badge`, `gfx-panel`, `gfx-status`, `gfx-toggle`.
 - **Item detail fields (10):** `id-action`, `id-close`, `id-enhance`, `id-icon`, `id-name`, `id-rarity`, `id-sell`, `id-sell-quick`, `id-sockets`, `id-stats`.
+- **Lobby admin panel (4):** `lobby-admin-body`, `lobby-admin-btn`, `lobby-admin-close`, `lobby-admin-panel`.
 - **Lobby admin actions (19):** `la-apply-save`, `la-give-keys`, `la-give-keys-500`, `la-give-keys-9999`, `la-maxout`, `la-rune-blue1`, `la-rune-blue2`, `la-rune-blue3`, `la-rune-clear-bag`, `la-rune-clear-equip`, `la-rune-gold1`, `la-rune-gold2`, `la-rune-gold3`, `la-rune-red1`, `la-rune-red2`, `la-rune-red3`, `la-rune-set-full`, `la-storage-info`, `la-wipe-all`.
 - **Leaderboard (4):** `leaderboard-body`, `leaderboard-btn`, `leaderboard-close`, `leaderboard-panel`.
 - **Login (7):** `login-btn`, `login-msg`, `login-note`, `login-pass`, `login-pass2`, `login-screen`, `login-user`.
