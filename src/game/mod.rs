@@ -16,6 +16,7 @@ use crate::{
     render::{
         actors::{
             enemies::draw_enemy_art,
+            projectiles::draw_arrow_projectile,
             skill_effects::{draw_skill_effect, SkillVisualKind},
         },
         Frame, FrameBuilder, Rgba, TextAlign, ViewportLayout,
@@ -359,17 +360,27 @@ impl Game {
         }
 
         for projectile in &session.projectiles {
-            frame.circle(
-                [projectile.position.x as f32, projectile.position.y as f32],
-                projectile.radius as f32,
-                Rgba::rgb(110, 215, 255),
-            );
-            frame.circle_outline(
-                [projectile.position.x as f32, projectile.position.y as f32],
-                projectile.radius as f32 + 1.5,
-                1.0,
-                Rgba::rgb(225, 245, 255),
-            );
+            let position = [projectile.position.x as f32, projectile.position.y as f32];
+            if session.character.class == ClassId::Archer {
+                draw_arrow_projectile(
+                    frame,
+                    position,
+                    projectile.direction_angle(),
+                    1.0,
+                );
+            } else {
+                frame.circle(
+                    position,
+                    projectile.radius as f32,
+                    Rgba::rgb(110, 215, 255),
+                );
+                frame.circle_outline(
+                    position,
+                    projectile.radius as f32 + 1.5,
+                    1.0,
+                    Rgba::rgb(225, 245, 255),
+                );
+            }
         }
 
         let player = [session.position.x as f32, session.position.y as f32];
