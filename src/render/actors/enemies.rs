@@ -108,7 +108,13 @@ fn draw_quan(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, time: f3
     canvas.fill_rect([-1.5, -3.0], [4.0, 14.0], rgb("#4a2a1c"));
     polygon(
         &mut canvas,
-        &[[-1.0, -2.0], [-1.0, -26.0], [9.0, -30.0], [15.0, -22.0], [11.0, -4.0]],
+        &[
+            [-1.0, -2.0],
+            [-1.0, -26.0],
+            [9.0, -30.0],
+            [15.0, -22.0],
+            [11.0, -4.0],
+        ],
         "#c9ced1",
         Some("#5d6468"),
     );
@@ -197,21 +203,13 @@ fn draw_quan(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, time: f3
     );
     polygon(
         &mut canvas,
-        &[
-            [11.0, -10.0 + breathe * 0.5],
-            [13.2, -21.0],
-            [15.4, -10.0],
-        ],
+        &[[11.0, -10.0 + breathe * 0.5], [13.2, -21.0], [15.4, -10.0]],
         "#f3ecd4",
         None,
     );
     polygon(
         &mut canvas,
-        &[
-            [19.0, -9.5 + breathe * 0.5],
-            [22.5, -19.0],
-            [23.4, -9.0],
-        ],
+        &[[19.0, -9.5 + breathe * 0.5], [22.5, -19.0], [23.4, -9.0]],
         "#f3ecd4",
         None,
     );
@@ -223,8 +221,20 @@ fn draw_quan(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, time: f3
     }
     canvas.stroke_polyline(&[[3.0, -23.0], [11.0, -12.0]], 1.5, rgb("#6a0a1a"));
     canvas.stroke_polyline(&[[5.0, -24.0], [8.0, -19.0]], 1.5, rgb("#6a0a1a"));
-    glow_eye(&mut canvas, [9.0, -19.5 + breathe * 0.5], 2.8, "#ff3a1a", 0.78);
-    glow_eye(&mut canvas, [16.0, -19.0 + breathe * 0.5], 2.4, "#ff3a1a", 0.67);
+    glow_eye(
+        &mut canvas,
+        [9.0, -19.5 + breathe * 0.5],
+        2.8,
+        "#ff3a1a",
+        0.78,
+    );
+    glow_eye(
+        &mut canvas,
+        [16.0, -19.0 + breathe * 0.5],
+        2.4,
+        "#ff3a1a",
+        0.67,
+    );
     canvas.stroke_polyline(&[[4.0, -25.0], [12.0, -20.5]], 2.2, rgb("#150208"));
     canvas.stroke_polyline(&[[19.5, -24.0], [13.0, -20.5]], 2.2, rgb("#150208"));
     canvas.restore();
@@ -272,7 +282,13 @@ fn draw_duy(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, time: f32
     }
 
     // Domed shell with plate seams and hot cracks.
-    let mut shell = ellipse_arc_points([-2.0, 6.0], [24.0, 17.0], std::f32::consts::PI, std::f32::consts::TAU, 32);
+    let mut shell = ellipse_arc_points(
+        [-2.0, 6.0],
+        [24.0, 17.0],
+        std::f32::consts::PI,
+        std::f32::consts::TAU,
+        32,
+    );
     shell.push([-26.0, 6.0]);
     polygon(&mut canvas, &shell, "#242d1c", None);
     canvas.fill_rect([-26.0, 5.0], [48.0, 6.0], rgb("#4a5937"));
@@ -325,12 +341,7 @@ fn draw_duy(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, time: f32
         9.0,
         rgb("#4f6038"),
     );
-    canvas.fill_ellipse(
-        [27.0 + lunge, 0.0],
-        [8.5, 6.5],
-        0.0,
-        rgb("#5f7243"),
-    );
+    canvas.fill_ellipse([27.0 + lunge, 0.0], [8.5, 6.5], 0.0, rgb("#5f7243"));
     polygon(
         &mut canvas,
         &[
@@ -344,7 +355,12 @@ fn draw_duy(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, time: f32
     canvas.save();
     canvas.translate(29.0 + lunge, 2.0);
     canvas.rotate(jaw);
-    polygon(&mut canvas, &[[0.0, 0.0], [9.0, 0.5], [0.0, 4.0]], "#27321c", None);
+    polygon(
+        &mut canvas,
+        &[[0.0, 0.0], [9.0, 0.5], [0.0, 4.0]],
+        "#27321c",
+        None,
+    );
     for index in 0..3 {
         let k = index as f32;
         polygon(
@@ -433,14 +449,31 @@ fn draw_tam(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, time: f32
     // Slug body, sampled from the source's chain of quadratic segments.
     let mut body = quadratic_points([-30.0, 21.0], [-30.0, 10.0], [-14.0, 10.0], 8);
     body.push([8.0, 7.0]);
-    body.extend(quadratic_points([8.0, 7.0], [22.0, 2.0], [24.0, -6.0 + wave], 8).into_iter().skip(1));
-    body.extend(quadratic_points([24.0, -6.0 + wave], [28.0, 4.0], [27.0, 14.0], 8).into_iter().skip(1));
-    body.extend(quadratic_points([27.0, 14.0], [24.0, 22.0], [6.0, 22.0], 8).into_iter().skip(1));
+    body.extend(
+        quadratic_points([8.0, 7.0], [22.0, 2.0], [24.0, -6.0 + wave], 8)
+            .into_iter()
+            .skip(1),
+    );
+    body.extend(
+        quadratic_points([24.0, -6.0 + wave], [28.0, 4.0], [27.0, 14.0], 8)
+            .into_iter()
+            .skip(1),
+    );
+    body.extend(
+        quadratic_points([27.0, 14.0], [24.0, 22.0], [6.0, 22.0], 8)
+            .into_iter()
+            .skip(1),
+    );
     polygon(&mut canvas, &body, "#4d5a45", None);
     for index in 0..5 {
         let k = index as f32;
         canvas.stroke_polyline(
-            &quadratic_points([-22.0 + k * 8.0, 12.0], [-21.0 + k * 8.0, 17.0], [-23.0 + k * 8.0, 21.0], 7),
+            &quadratic_points(
+                [-22.0 + k * 8.0, 12.0],
+                [-21.0 + k * 8.0, 17.0],
+                [-23.0 + k * 8.0, 21.0],
+                7,
+            ),
             1.4,
             rgb("#32402b"),
         );
@@ -479,8 +512,8 @@ fn draw_tam(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, time: f32
         Rgba::new(0.7, 0.32, 1.0, 0.0),
     );
     for index in 0..8 {
-        let spike_angle = -std::f32::consts::PI * 1.05
-            + index as f32 * (std::f32::consts::PI * 1.05 / 7.0);
+        let spike_angle =
+            -std::f32::consts::PI * 1.05 + index as f32 * (std::f32::consts::PI * 1.05 / 7.0);
         let ux = spike_angle.cos();
         let uy = spike_angle.sin();
         let bx = shell_center[0] + ux * 16.0;
@@ -498,19 +531,44 @@ fn draw_tam(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, time: f32
     }
 
     // Eye stalks, pale eyeballs and glowing red pupils.
-    let left_stalk = quadratic_points([16.0, 0.0], [10.0 + wave * 3.0, -14.0], [9.0 + wave * 5.0, -26.0], 9);
-    let right_stalk = quadratic_points([22.0, -2.0], [28.0 + wave_two * 3.0, -14.0], [26.0 + wave_two * 5.0, -25.0], 9);
+    let left_stalk = quadratic_points(
+        [16.0, 0.0],
+        [10.0 + wave * 3.0, -14.0],
+        [9.0 + wave * 5.0, -26.0],
+        9,
+    );
+    let right_stalk = quadratic_points(
+        [22.0, -2.0],
+        [28.0 + wave_two * 3.0, -14.0],
+        [26.0 + wave_two * 5.0, -25.0],
+        9,
+    );
     canvas.stroke_polyline(&left_stalk, 3.4, rgb("#4d5a45"));
     canvas.stroke_polyline(&right_stalk, 3.4, rgb("#4d5a45"));
     for eye in [[9.0 + wave * 5.0, -26.0], [26.0 + wave_two * 5.0, -25.0]] {
         canvas.fill_circle(eye, 4.6, rgb("#eadada"));
         glow_eye(&mut canvas, [eye[0] + 1.0, eye[1]], 2.7, "#ff1a2e", 0.78);
-        canvas.stroke_line([eye[0] - 4.0, eye[1] - 1.0], [eye[0] - 1.5, eye[1]], 0.8, rgb("#c01830"));
-        canvas.stroke_line([eye[0] - 3.0, eye[1] + 2.5], [eye[0] - 1.0, eye[1] + 1.0], 0.8, rgb("#c01830"));
+        canvas.stroke_line(
+            [eye[0] - 4.0, eye[1] - 1.0],
+            [eye[0] - 1.5, eye[1]],
+            0.8,
+            rgb("#c01830"),
+        );
+        canvas.stroke_line(
+            [eye[0] - 3.0, eye[1] + 2.5],
+            [eye[0] - 1.0, eye[1] + 1.0],
+            0.8,
+            rgb("#c01830"),
+        );
     }
 
     // Rotating circular maw and individual teeth.
-    canvas.fill_ellipse([24.0, 10.0], [6.4 + mouth, 7.4 + mouth], 0.0, rgb("#1c0108"));
+    canvas.fill_ellipse(
+        [24.0, 10.0],
+        [6.4 + mouth, 7.4 + mouth],
+        0.0,
+        rgb("#1c0108"),
+    );
     for index in 0..8 {
         let tooth_angle = index as f32 * std::f32::consts::TAU / 8.0 + time * 1.2;
         let ux = tooth_angle.cos();
@@ -518,9 +576,15 @@ fn draw_tam(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, time: f32
         polygon(
             &mut canvas,
             &[
-                [24.0 + ux * (6.5 + mouth) - uy * 1.3, 10.0 + uy * (7.5 + mouth) + ux * 1.3],
+                [
+                    24.0 + ux * (6.5 + mouth) - uy * 1.3,
+                    10.0 + uy * (7.5 + mouth) + ux * 1.3,
+                ],
                 [24.0 + ux * 2.0, 10.0 + uy * 2.0],
-                [24.0 + ux * (6.5 + mouth) + uy * 1.3, 10.0 + uy * (7.5 + mouth) - ux * 1.3],
+                [
+                    24.0 + ux * (6.5 + mouth) + uy * 1.3,
+                    10.0 + uy * (7.5 + mouth) - ux * 1.3,
+                ],
             ],
             "#ffffff",
             None,
@@ -566,8 +630,8 @@ fn ellipse_arc_points(
 ) -> Vec<[f32; 2]> {
     (0..=steps)
         .map(|index| {
-            let angle = start_angle
-                + (end_angle - start_angle) * index as f32 / steps.max(1) as f32;
+            let angle =
+                start_angle + (end_angle - start_angle) * index as f32 / steps.max(1) as f32;
             [
                 center[0] + angle.cos() * radii[0],
                 center[1] + angle.sin() * radii[1],
