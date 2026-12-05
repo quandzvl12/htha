@@ -1511,12 +1511,7 @@ fn draw_demon_lord(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, ti
     );
     polygon(
         &mut canvas,
-        &[
-            [-12.0, -6.0],
-            [12.0, -6.0],
-            [10.0, 14.0],
-            [-10.0, 14.0],
-        ],
+        &[[-12.0, -6.0], [12.0, -6.0], [10.0, 14.0], [-10.0, 14.0]],
         "#2a1824",
         None,
     );
