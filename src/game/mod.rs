@@ -650,7 +650,10 @@ mod tests {
             "Đấng Tối Cao",
             "Chạm để chọn lớp",
         ] {
-            assert!(labels.contains(&expected), "missing visible label: {expected}");
+            assert!(
+                labels.contains(&expected),
+                "missing visible label: {expected}"
+            );
         }
     }
 
