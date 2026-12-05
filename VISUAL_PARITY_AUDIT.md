@@ -185,11 +185,12 @@ The line numbers below refer to `main/index.html` at the audit baseline.
 | `paintClearPanel` | 5667 | Stage-clear overlay painter | `ui/game_overlays.rs` |
 | `labelSprite` | 5751 | Cached canvas text sprites | `render/font.rs` |
 | `renderLobbyAdmin` | 6963 | Multiplayer lobby admin UI | `ui/multiplayer.rs` |
+| `paintSfx` (arrow function) | 5636 | Update the sound-effects toggle icon/state | `ui/audio_controls.rs` |
 | `renderRunePanel` | 7584 | Rune system panel | `ui/runes.rs` |
 | `renderRuneEquipBoard` | 7603 | Rune equipment board | `ui/runes.rs` |
 | `renderRuneBonus` | 7636 | Rune bonus display | `ui/runes.rs` |
 | `renderRuneBag` | 7651 | Rune inventory | `ui/runes.rs` |
-| `render` | 8857 | Late-stage title/overlay render wrapper | `ui/title.rs` after source verification |
+| `render` | 8857 | Render the owned-title list panel | `ui/titles.rs` |
 
 Other named visual helpers that do not use the `draw`/`render` prefix: `pg` (polygon path), `el` (ellipse), `glowEye`, `aura`, `flames`, `glowLine`, `mkSprite`, `buildGround`, `genWorld`, `pushOut`, `updateCamera`, `vis`, `labelSprite`, `_mkSprite`, `_bake`, plus the quality-level sprite-cache/warm-up wrappers around `drawProp`, `drawDecor`, `drawEnemyArt`, and `drawShot`. These helpers are part of visual parity even though they are not separate top-level draw dispatchers.
 
@@ -206,6 +207,44 @@ Core panels and screens include login/register/guest, class selection, profile, 
 ### 4.2 Legacy HTML/CSS screen groups
 
 The legacy interface is not just the canvas. HTML/CSS lays out app/login/class/profile layers, HUD and bottom controls, joystick touch area, buttons, inventory/shop/modals, multiplayer panels, and overlays around the single canvas. The native UI port must preserve their hierarchy, spacing, typography, colors, touch targets, and state transitions; do not replace them with a generic collection of rectangles.
+
+
+### 4.3 Complete literal HTML ID inventory
+
+A source scan found **252 distinct literal DOM IDs** in the legacy HTML. The groups below are exact ID values from the source; the runtime also creates some elements dynamically, so these literal IDs are not a complete inventory of dynamically generated nodes.
+
+- **Core / other (16):** `app`, `choices`, `coins`, `game`, `gameover`, `gems`, `hkbg`, `hud`, `joystick`, `level`, `regenhud`, `skills`, `stage`, `stageText`, `stick`, `toast`.
+- **Achievements (4):** `achv-body`, `achv-btn`, `achv-close`, `achv-panel`.
+- **Admin skill controls (7):** `adm-addskill`, `adm-clearskills`, `adm-god`, `adm-heal`, `adm-inf`, `adm-skill`, `adm-skill-desc`.
+- **Admin panel (7):** `admin-apply`, `admin-badge`, `admin-body`, `admin-btn`, `admin-close`, `admin-panel`, `admin-reset`.
+- **Confirm dialogs (2):** `ao-no`, `ao-yes`.
+- **Inventory / bag (26):** `bag-auto-equip`, `bag-auto-row`, `bag-auto-toggle`, `bag-btn`, `bag-category-tabs`, `bag-close`, `bag-filter`, `bag-filter-toggle`, `bag-grid`, `bag-pages`, `bag-panel`, `bag-sell-all`, `bag-sell-all-now`, `bag-sell-cancel`, `bag-sell-confirm`, `bag-sell-options`, `bag-sell-select`, `bag-sell-select-filtered`, `bag-sell-select-page`, `bag-sell-selection`, `bag-sell-selection-info`, `bag-side-more`, `bag-slots`, `bag-stats-page`, `bag-stats-side`, `bag-top-layout`.
+- **Boss HUD (3):** `boss-hp-bar`, `boss-hp-text`, `boss-hud`.
+- **Bottom HUD (1):** `bottom-ui`.
+- **Challenge (3):** `challenge-timer`, `challenge-timer-pill`, `challenge-toggle`.
+- **Class selection (1):** `class-screen`.
+- **Stage-clear timer (2):** `clear-wait`, `clear-wait-row`.
+- **Code redemption (4):** `code-box`, `code-input`, `code-status`, `code-submit`.
+- **Other controls (1 each):** `continue-btn`, `download-html-btn`, `eq-panel`, `exit-btn`, `export-save-btn`, `fps-row`, `fullscreen-btn`, `guest-btn`, `health-btn`, `hp-bar`, `import-save-btn`, `import-save-file`, `item-detail`, `joy-zone`, `level-modal`, `logout-btn`, `mana-bar`, `npc-prompt`, `power-btn`, `q-desc`, `quality-row`, `refresh-skills-btn`, `register-btn`, `retry-btn`, `rr-gems`, `sfx-btn`, `skill-got`, `speed-btn`, `stage-max`, `title-list`.
+- **Dialog/options (2):** `dp-desc`, `dp-opts`.
+- **Game-over (1):** `gameover-text`.
+- **Gem-sale flow (6):** `gem-sale-approve`, `gem-sale-cancel`, `gem-sale-confirm`, `gem-sale-items`, `gem-sale-summary`, `gem-sale-title`.
+- **Graphics settings (4):** `gfx-badge`, `gfx-panel`, `gfx-status`, `gfx-toggle`.
+- **Item detail fields (10):** `id-action`, `id-close`, `id-enhance`, `id-icon`, `id-name`, `id-rarity`, `id-sell`, `id-sell-quick`, `id-sockets`, `id-stats`.
+- **Lobby admin actions (19):** `la-apply-save`, `la-give-keys`, `la-give-keys-500`, `la-give-keys-9999`, `la-maxout`, `la-rune-blue1`, `la-rune-blue2`, `la-rune-blue3`, `la-rune-clear-bag`, `la-rune-clear-equip`, `la-rune-gold1`, `la-rune-gold2`, `la-rune-gold3`, `la-rune-red1`, `la-rune-red2`, `la-rune-red3`, `la-rune-set-full`, `la-storage-info`, `la-wipe-all`.
+- **Leaderboard (4):** `leaderboard-body`, `leaderboard-btn`, `leaderboard-close`, `leaderboard-panel`.
+- **Login (7):** `login-btn`, `login-msg`, `login-note`, `login-pass`, `login-pass2`, `login-screen`, `login-user`.
+- **Multiplayer (21):** `mp-btn-row`, `mp-class-grid`, `mp-copy-btn`, `mp-count`, `mp-create-btn`, `mp-join-btn`, `mp-leave-btn`, `mp-overlay-hud`, `mp-player-list`, `mp-revive-cancel`, `mp-revive-list`, `mp-revive-picker`, `mp-room-code`, `mp-room-label`, `mp-room-section`, `mp-screen`, `mp-spectate`, `mp-spectate-info`, `mp-start-btn`, `mp-start-fx`, `mp-status`.
+- **Pet equipment (2):** `pet-equip-change`, `pet-equip-panel`.
+- **Player profile (18):** `profile-avatar-preview`, `profile-best-stage`, `profile-close`, `profile-history-list`, `profile-level-fill`, `profile-level-value`, `profile-level-xp`, `profile-name-input`, `profile-open`, `profile-open-avatar`, `profile-open-level`, `profile-open-name`, `profile-panel`, `profile-run-count`, `profile-save-btn`, `profile-total-kills`, `profile-total-xp`, `profile-unlocks`.
+- **Revive controls (1):** `rd-btns`, `rd-do-close`, `rd-do-equip`, `rd-do-remove`, `rd-eff`, `rd-gem`, `rd-lv`, `rd-name`.
+- **Rune system (19):** `rune-auto-bar`, `rune-auto-btn`, `rune-auto-desc`, `rune-bag-body`, `rune-body`, `rune-bonus-card`, `rune-btn`, `rune-close`, `rune-detail`, `rune-equip-board`, `rune-key-count`, `rune-open1`, `rune-open10`, `rune-panel`, `rune-result`, `rune-sell-bar`, `rune-sell-btn`, `rune-sell-desc`, `rune-unequip-all-btn`.
+- **Shop (6):** `shop-body`, `shop-close`, `shop-gold`, `shop-panel`, `shop-tabs`, `shop-title`.
+- **Slime-specific panels (3):** `slime-azathoth-offer`, `slime-danger-panel`, `slime-wish-panel`.
+- **Sound-dom controls (3):** `stdom-back`, `stdom-cancel`, `stdom-fwd`.
+- **Upgrade controls (2):** `upgrade-strip`, `upgrade-toggle`.
+- **Wish/portal panel (4):** `wp-cancel`, `wp-submit`, `wp-text`, `wp-timer`.
+- **XP (3):** `xp-bar`, `xp-label`, `xp-text`.
 
 ## 5. Current Rust implementation comparison
 
