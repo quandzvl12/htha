@@ -95,6 +95,64 @@ pub enum DrawCommand {
         thickness: f32,
         color: Rgba,
     },
+    Ellipse {
+        center: [f32; 2],
+        radii: [f32; 2],
+        rotation: f32,
+        color: Rgba,
+    },
+    EllipseOutline {
+        center: [f32; 2],
+        radii: [f32; 2],
+        rotation: f32,
+        thickness: f32,
+        color: Rgba,
+    },
+    Line {
+        start: [f32; 2],
+        end: [f32; 2],
+        thickness: f32,
+        color: Rgba,
+    },
+    Polyline {
+        points: Vec<[f32; 2]>,
+        thickness: f32,
+        color: Rgba,
+    },
+    Polygon {
+        points: Vec<[f32; 2]>,
+        fill: Option<Rgba>,
+        stroke: Option<Rgba>,
+        stroke_width: f32,
+    },
+    RoundedRectangle {
+        origin: [f32; 2],
+        size: [f32; 2],
+        radius: f32,
+        color: Rgba,
+    },
+    LinearGradientRect {
+        origin: [f32; 2],
+        size: [f32; 2],
+        start: [f32; 2],
+        end: [f32; 2],
+        start_color: Rgba,
+        end_color: Rgba,
+    },
+    RadialGradient {
+        center: [f32; 2],
+        radius: f32,
+        inner_color: Rgba,
+        outer_color: Rgba,
+    },
+    Arc {
+        center: [f32; 2],
+        radius: f32,
+        start_angle: f32,
+        end_angle: f32,
+        thickness: f32,
+        color: Rgba,
+    },
     Sprite {
         texture_key: String,
         destination: [f32; 4],
@@ -156,6 +214,149 @@ impl FrameBuilder {
         self.frame.commands.push(DrawCommand::CircleOutline {
             center,
             radius,
+            thickness,
+            color,
+        });
+    }
+
+    pub fn ellipse(
+        &mut self,
+        center: [f32; 2],
+        radii: [f32; 2],
+        rotation: f32,
+        color: Rgba,
+    ) {
+        self.frame.commands.push(DrawCommand::Ellipse {
+            center,
+            radii,
+            rotation,
+            color,
+        });
+    }
+
+    pub fn ellipse_outline(
+        &mut self,
+        center: [f32; 2],
+        radii: [f32; 2],
+        rotation: f32,
+        thickness: f32,
+        color: Rgba,
+    ) {
+        self.frame.commands.push(DrawCommand::EllipseOutline {
+            center,
+            radii,
+            rotation,
+            thickness,
+            color,
+        });
+    }
+
+    pub fn line(
+        &mut self,
+        start: [f32; 2],
+        end: [f32; 2],
+        thickness: f32,
+        color: Rgba,
+    ) {
+        self.frame.commands.push(DrawCommand::Line {
+            start,
+            end,
+            thickness,
+            color,
+        });
+    }
+
+    pub fn polyline(
+        &mut self,
+        points: impl Into<Vec<[f32; 2]>>,
+        thickness: f32,
+        color: Rgba,
+    ) {
+        self.frame.commands.push(DrawCommand::Polyline {
+            points: points.into(),
+            thickness,
+            color,
+        });
+    }
+
+    pub fn polygon(
+        &mut self,
+        points: impl Into<Vec<[f32; 2]>>,
+        fill: Option<Rgba>,
+        stroke: Option<Rgba>,
+        stroke_width: f32,
+    ) {
+        self.frame.commands.push(DrawCommand::Polygon {
+            points: points.into(),
+            fill,
+            stroke,
+            stroke_width,
+        });
+    }
+
+    pub fn rounded_rectangle(
+        &mut self,
+        origin: [f32; 2],
+        size: [f32; 2],
+        radius: f32,
+        color: Rgba,
+    ) {
+        self.frame.commands.push(DrawCommand::RoundedRectangle {
+            origin,
+            size,
+            radius,
+            color,
+        });
+    }
+
+    pub fn linear_gradient_rect(
+        &mut self,
+        origin: [f32; 2],
+        size: [f32; 2],
+        start: [f32; 2],
+        end: [f32; 2],
+        start_color: Rgba,
+        end_color: Rgba,
+    ) {
+        self.frame.commands.push(DrawCommand::LinearGradientRect {
+            origin,
+            size,
+            start,
+            end,
+            start_color,
+            end_color,
+        });
+    }
+
+    pub fn radial_gradient(
+        &mut self,
+        center: [f32; 2],
+        radius: f32,
+        inner_color: Rgba,
+        outer_color: Rgba,
+    ) {
+        self.frame.commands.push(DrawCommand::RadialGradient {
+            center,
+            radius,
+            inner_color,
+            outer_color,
+        });
+    }
+
+    pub fn arc(
+        &mut self,
+        center: [f32; 2],
+        radius: f32,
+        start_angle: f32,
+        end_angle: f32,
+        thickness: f32,
+        color: Rgba,
+    ) {
+        self.frame.commands.push(DrawCommand::Arc {
+            center,
+            radius,
+            start_angle,
+            end_angle,
             thickness,
             color,
         });
@@ -223,6 +424,29 @@ mod tests {
         assert!(matches!(frame.commands[0], DrawCommand::Rectangle { .. }));
         assert!(matches!(frame.commands[1], DrawCommand::Text { .. }));
         assert_eq!(frame.camera, Camera2D::default());
+    }
+
+    #[test]
+    fn builder_records_canvas_compatible_shape_commands_in_order() {
+        let mut builder = FrameBuilder::new(Rgba::rgb(0, 0, 0));
+        let color = Rgba::rgb(255, 255, 255);
+        builder.ellipse([10.0, 12.0], [8.0, 4.0], 0.5, color);
+        builder.line([0.0, 0.0], [10.0, 10.0], 2.0, color);
+        builder.polygon(
+            vec![[0.0, 0.0], [10.0, 0.0], [5.0, 8.0]],
+            Some(color),
+            None,
+            0.0,
+        );
+        builder.radial_gradient([20.0, 20.0], 12.0, color, Rgba::new(1.0, 1.0, 1.0, 0.0));
+        builder.arc([20.0, 20.0], 8.0, 0.0, 1.5, 2.0, color);
+
+        let commands = builder.finish().commands;
+        assert!(matches!(commands[0], DrawCommand::Ellipse { .. }));
+        assert!(matches!(commands[1], DrawCommand::Line { .. }));
+        assert!(matches!(commands[2], DrawCommand::Polygon { .. }));
+        assert!(matches!(commands[3], DrawCommand::RadialGradient { .. }));
+        assert!(matches!(commands[4], DrawCommand::Arc { .. }));
     }
 
     #[test]
