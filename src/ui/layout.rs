@@ -112,7 +112,9 @@ pub struct UiLayout {
 
 impl UiLayout {
     pub fn new(viewport: [f32; 2], insets: UiInsets) -> Self {
-        let valid = viewport.iter().all(|value| value.is_finite() && *value > 0.0);
+        let valid = viewport
+            .iter()
+            .all(|value| value.is_finite() && *value > 0.0);
         let viewport = if valid { viewport } else { [0.0, 0.0] };
         let bounds = UiRect::new([0.0, 0.0], viewport);
         Self {
