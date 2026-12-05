@@ -252,9 +252,16 @@ impl FontAtlas {
             };
             let baseline = position[1] + line_index as f32 * self.line_height * scale;
 
+            let mut previous_base_x = pen_x;
             for character in line.chars() {
                 let Some(glyph) = self.glyph(character) else {
                     continue;
+                };
+                let glyph_pen_x = if is_combining_mark(character) {
+                    previous_base_x
+                } else {
+                    previous_base_x = pen_x;
+                    pen_x
                 };
                 if let Some(uv) = glyph.uv {
                     let width = glyph.size[0] * scale;
@@ -262,7 +269,7 @@ impl FontAtlas {
                     if width > 0.0 && height > 0.0 {
                         output.push(GlyphQuad {
                             destination: [
-                                pen_x + glyph.bearing[0] * scale,
+                                glyph_pen_x + glyph.bearing[0] * scale,
                                 baseline - (glyph.bearing[1] + glyph.size[1]) * scale,
                                 width,
                                 height,
@@ -362,7 +369,7 @@ mod tests {
     fn test_atlas() -> FontAtlas {
         let mut glyphs = HashMap::new();
         let uv = UvRect::new([0.0, 0.0], [1.0, 1.0]);
-        for (character, advance) in [('?', 10.0), ('T', 12.0), ('i', 5.0), ('ế', 12.0), ('Đ', 13.0)] {
+        for (character, advance) in [('?', 10.0), ('T', 12.0), ('i', 5.0), ('ế', 12.0), ('Đ', 13.0), ('\\u{0301}', 0.0)] {
             glyphs.insert(
                 character,
                 FontGlyph {
@@ -403,8 +410,8 @@ mod tests {
         let atlas = test_atlas();
         let quads = atlas.layout_text("Ti\nĐế", [100.0, 30.0], 40.0, TextAlign::Center);
         assert_eq!(quads.len(), 4);
-        assert!((quads[0].destination[0] - 86.5).abs() < 0.01);
-        assert!((quads[2].destination[0] - 87.0).abs() < 0.01);
+        assert!((quads[0].destination[0] - 91.5).abs() < 0.01);
+        assert!((quads[2].destination[0] - 87.5).abs() < 0.01);
 
         let decomposed = atlas.layout_text("i\u{0301}", [0.0, 30.0], 40.0, TextAlign::Left);
         assert_eq!(decomposed.len(), 2);
