@@ -10,7 +10,9 @@ pub mod camera;
 pub mod frame;
 pub mod geometry;
 pub mod texture;
+pub mod viewport;
 pub mod wgpu_renderer;
 
 pub use camera::Camera2D;
 pub use frame::{Frame, FrameBuilder, Rect, Rgba, TextAlign, UvRect};
+pub use viewport::ViewportLayout;
