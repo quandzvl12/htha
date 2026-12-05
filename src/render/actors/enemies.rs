@@ -968,7 +968,12 @@ mod tests {
 
     #[test]
     fn duc_quan_duy_and_tam_profiles_have_distinct_native_art() {
-        for kind in [EnemyKind::Duc, EnemyKind::Quan, EnemyKind::Duy, EnemyKind::Tam] {
+        for kind in [
+            EnemyKind::Duc,
+            EnemyKind::Quan,
+            EnemyKind::Duy,
+            EnemyKind::Tam,
+        ] {
             let mut enemy = test_enemy();
             enemy.kind = kind;
             let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
@@ -980,11 +985,15 @@ mod tests {
             ));
             let commands = frame.finish().commands;
             assert!(
-                commands.iter().any(|command| matches!(command, DrawCommand::Ellipse { .. })),
+                commands
+                    .iter()
+                    .any(|command| matches!(command, DrawCommand::Ellipse { .. })),
                 "missing body geometry for {kind:?}"
             );
             assert!(
-                commands.iter().any(|command| matches!(command, DrawCommand::Polygon { .. })),
+                commands
+                    .iter()
+                    .any(|command| matches!(command, DrawCommand::Polygon { .. })),
                 "missing procedural polygons for {kind:?}"
             );
         }
@@ -992,7 +1001,12 @@ mod tests {
 
     #[test]
     fn boss_and_unported_enemy_kinds_are_left_for_next_migration_stage() {
-        for kind in [EnemyKind::DinhHanh, EnemyKind::TayHung, EnemyKind::Nghia, EnemyKind::Thanh] {
+        for kind in [
+            EnemyKind::DinhHanh,
+            EnemyKind::TayHung,
+            EnemyKind::Nghia,
+            EnemyKind::Thanh,
+        ] {
             let mut enemy = test_enemy();
             enemy.kind = kind;
             let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
