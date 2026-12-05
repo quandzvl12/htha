@@ -14,7 +14,10 @@ pub mod skills;
 use crate::{
     input::FrameInput,
     render::{Frame, FrameBuilder, Rgba, TextAlign, ViewportLayout},
-    ui::layout::UiRect,
+    ui::{
+        layout::UiRect,
+        widgets::{UiButtonState, UiPainter},
+    },
 };
 
 use self::{
@@ -110,6 +113,7 @@ impl Game {
     }
 
     fn draw_class_select(frame: &mut FrameBuilder, width: f32, height: f32) {
+        let ui = UiPainter::default();
         frame.text(
             "HTAH ADVENTURE",
             [width * 0.5, 58.0],
@@ -128,12 +132,7 @@ impl Game {
         for (index, class) in ClassId::ALL.into_iter().enumerate() {
             let (position, size) = class_card_bounds(index, width, height);
             let stats = definition(class);
-            frame.rectangle(position, size, Rgba::rgb(28, 43, 62));
-            frame.rectangle(
-                [position[0], position[1]],
-                [size[0], 3.0],
-                Rgba::rgb(76, 145, 205),
-            );
+            ui.panel(frame, UiRect::new(position, size), true);
             let display_name = if class == ClassId::Hakaishin {
                 "Thần Huỷ Diệt"
             } else {
@@ -172,6 +171,7 @@ impl Game {
     }
 
     fn draw_session(frame: &mut FrameBuilder, session: &GameSession, width: f32, height: f32) {
+        let ui = UiPainter::default();
         frame.text(
             &format!(
                 "STAGE {}   LV {}   GOLD {}   GEMS {}",
@@ -191,20 +191,16 @@ impl Game {
         );
 
         let bar_width = (width * 0.28).clamp(100.0, 220.0);
-        frame.rectangle([16.0, 44.0], [bar_width, 9.0], Rgba::rgb(65, 45, 49));
-        frame.rectangle(
-            [16.0, 44.0],
-            [bar_width * session.health_fraction(), 9.0],
+        ui.progress_bar(
+            frame,
+            UiRect::new([16.0, 44.0], [bar_width, 9.0]),
+            session.health_fraction(),
             Rgba::rgb(225, 65, 75),
         );
-        frame.rectangle(
-            [16.0 + bar_width + 12.0, 44.0],
-            [bar_width * 0.65, 9.0],
-            Rgba::rgb(42, 55, 78),
-        );
-        frame.rectangle(
-            [16.0 + bar_width + 12.0, 44.0],
-            [bar_width * 0.65 * session.mana_fraction(), 9.0],
+        ui.progress_bar(
+            frame,
+            UiRect::new([16.0 + bar_width + 12.0, 44.0], [bar_width * 0.65, 9.0]),
+            session.mana_fraction(),
             Rgba::rgb(65, 145, 235),
         );
 
@@ -339,30 +335,16 @@ impl Game {
                 let unavailable = skill.name == "---";
                 let locked = session.skills_locked();
                 let ready = cooldown <= 0.0 && !unavailable && !locked;
-                frame.rectangle(
-                    origin,
-                    size,
-                    if ready {
-                        Rgba::rgb(35, 67, 91)
-                    } else {
-                        Rgba::rgb(43, 48, 60)
-                    },
-                );
-                frame.rectangle(
-                    origin,
-                    [size[0], 3.0],
-                    if ready {
-                        Rgba::rgb(82, 190, 235)
-                    } else {
-                        Rgba::rgb(105, 112, 125)
-                    },
-                );
-                frame.text(
+                ui.button(
+                    frame,
+                    UiRect::new(origin, size),
                     &format!("SKILL {}", slot + 1),
-                    [origin[0] + size[0] * 0.5, origin[1] + 23.0],
                     11.0,
-                    Rgba::rgb(255, 235, 190),
-                    TextAlign::Center,
+                    if ready {
+                        UiButtonState::Ready
+                    } else {
+                        UiButtonState::Disabled
+                    },
                 );
                 let status = if unavailable || locked {
                     "LOCKED".to_owned()
