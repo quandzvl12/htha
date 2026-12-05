@@ -17,6 +17,9 @@ pollster = "0.4"
 wgpu = { version = "24", features = ["wgsl"] }
 winit = { version = "0.30", default-features = false, features = ["rwh_06", "x11", "android-native-activity"] }
 
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+
 [package.metadata.android]
 package = "com.htah.adventure"
 label = "HTAH Adventure"
