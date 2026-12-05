@@ -166,10 +166,15 @@ mod tests {
     fn landscape_contains_portrait_view_and_rejects_letterbox_touches() {
         let layout = ViewportLayout::new([915.0, 412.0]);
         close(layout.scale(), 412.0 / 640.0);
-        close(layout.physical_offset()[0], (915.0 - 360.0 * layout.scale()) * 0.5);
+        close(
+            layout.physical_offset()[0],
+            (915.0 - 360.0 * layout.scale()) * 0.5,
+        );
         close(layout.physical_offset()[1], 0.0);
         assert!(layout.physical_to_logical([10.0, 200.0]).is_none());
-        assert!(layout.physical_to_logical([layout.physical_offset()[0] + 1.0, 200.0]).is_some());
+        assert!(layout
+            .physical_to_logical([layout.physical_offset()[0] + 1.0, 200.0])
+            .is_some());
     }
 
     #[test]
@@ -180,10 +185,7 @@ mod tests {
         let round_trip = layout.physical_to_logical(physical).unwrap();
         close(round_trip[0], logical[0]);
         close(round_trip[1], logical[1]);
-        assert_eq!(
-            layout.camera().world_to_screen(logical),
-            physical
-        );
+        assert_eq!(layout.camera().world_to_screen(logical), physical);
     }
 
     #[test]
