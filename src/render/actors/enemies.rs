@@ -15,12 +15,575 @@ pub fn draw_enemy_art(
     game_time: f32,
 ) -> bool {
     match enemy.kind {
-        EnemyKind::Duc => {
-            draw_duc(frame, enemy, player, game_time);
-            true
-        }
+        EnemyKind::Duc => draw_duc(frame, enemy, player, game_time),
+        EnemyKind::Quan => draw_quan(frame, enemy, player, game_time),
+        EnemyKind::Duy => draw_duy(frame, enemy, player, game_time),
+        EnemyKind::Tam => draw_tam(frame, enemy, player, game_time),
         _ => false,
     }
+}
+
+fn draw_quan(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, time: f32) -> bool {
+    let x = enemy.position.x as f32;
+    let y = enemy.position.y as f32;
+    let phase = x * 0.1;
+    let sway = (time * 8.0 + phase).sin() * 2.6;
+    let breathe = (time * 3.0 + phase).sin() * 0.9;
+    let axe_sway = 0.75 + (time * 5.0 + phase).sin() * 0.4;
+
+    draw_enemy_shadow_and_elite(frame, enemy, x, y);
+    let mut canvas = Canvas2D::new(frame);
+    canvas.save();
+    canvas.translate(x, y);
+    if player.x < enemy.position.x {
+        canvas.scale(-1.0, 1.0);
+    }
+
+    // Heavy legs and boots.
+    canvas.fill_rect([-10.0, 15.0], [8.0, 9.0 + sway], rgb("#2e1c26"));
+    canvas.fill_rect([3.0, 15.0], [8.0, 9.0 - sway], rgb("#2e1c26"));
+    polygon(
+        &mut canvas,
+        &[
+            [-11.0, 23.0 + sway],
+            [-3.0, 23.0 + sway],
+            [-4.0, 27.0 + sway],
+            [-11.0, 27.0 + sway],
+        ],
+        "#120a10",
+        None,
+    );
+    polygon(
+        &mut canvas,
+        &[
+            [3.0, 23.0 - sway],
+            [11.0, 23.0 - sway],
+            [11.0, 27.0 - sway],
+            [4.0, 27.0 - sway],
+        ],
+        "#120a10",
+        None,
+    );
+
+    // Hunched body, belt, skull buckle and raised mane.
+    polygon(
+        &mut canvas,
+        &[
+            [-17.0, -1.0 + breathe],
+            [-9.0, -14.0 + breathe],
+            [10.0, -13.0 + breathe],
+            [18.0, 2.0],
+            [13.0, 18.0],
+            [-13.0, 18.0],
+        ],
+        "#8a4655",
+        None,
+    );
+    canvas.fill_rect([-11.0, 5.0], [22.0, 12.0], rgb("#4a2f2a"));
+    canvas.fill_rect([-11.0, 9.0], [22.0, 3.0], rgb("#b9a35a"));
+    canvas.fill_ellipse([0.0, 10.5], [3.6, 3.6], 0.0, rgb("#e9e2cc"));
+    canvas.fill_rect([-1.6, 9.4], [1.2, 1.4], rgb("#1a0a10"));
+    canvas.fill_rect([0.6, 9.4], [1.2, 1.4], rgb("#1a0a10"));
+    for index in 0..6 {
+        let k = index as f32;
+        polygon(
+            &mut canvas,
+            &[
+                [-15.0 + k * 5.0, -8.0 + breathe],
+                [-13.0 + k * 5.0, -19.0 + breathe - (index % 2) as f32 * 3.0],
+                [-10.5 + k * 5.0, -9.0 + breathe],
+            ],
+            "#1d1118",
+            None,
+        );
+    }
+
+    // Raised arm and the bloodied cleaver.
+    canvas.save();
+    canvas.translate(11.0, -4.0);
+    canvas.rotate(axe_sway * 0.25);
+    canvas.stroke_line([0.0, 0.0], [12.0, 6.0], 7.0, rgb("#9b5260"));
+    canvas.translate(12.0, 6.0);
+    canvas.rotate(axe_sway);
+    canvas.fill_rect([-1.5, -3.0], [4.0, 14.0], rgb("#4a2a1c"));
+    polygon(
+        &mut canvas,
+        &[[-1.0, -2.0], [-1.0, -26.0], [9.0, -30.0], [15.0, -22.0], [11.0, -4.0]],
+        "#c9ced1",
+        Some("#5d6468"),
+    );
+    polygon(
+        &mut canvas,
+        &[[2.0, -8.0], [9.0, -9.0], [8.0, -5.0]],
+        "#7a0c1c",
+        None,
+    );
+    polygon(
+        &mut canvas,
+        &[[0.0, -16.0], [7.0, -18.0], [6.0, -13.0]],
+        "#7a0c1c",
+        None,
+    );
+    canvas.restore();
+
+    // Spiked shoulder armor and pointed ears.
+    polygon(
+        &mut canvas,
+        &[
+            [2.0, -10.0 + breathe],
+            [16.0, -12.0 + breathe],
+            [19.0, -6.0 + breathe],
+            [10.0, -4.0 + breathe],
+        ],
+        "#4b4651",
+        None,
+    );
+    for index in 0..3 {
+        let k = index as f32;
+        polygon(
+            &mut canvas,
+            &[
+                [5.0 + k * 4.0, -10.0 + breathe],
+                [6.6 + k * 4.0, -18.0 + breathe],
+                [8.2 + k * 4.0, -10.5 + breathe],
+            ],
+            "#d7d0bd",
+            None,
+        );
+    }
+    polygon(
+        &mut canvas,
+        &[[-1.0, -25.0], [-8.0, -36.0], [6.0, -28.0]],
+        "#79414f",
+        None,
+    );
+    polygon(
+        &mut canvas,
+        &[[17.0, -24.0], [26.0, -34.0], [23.0, -23.0]],
+        "#79414f",
+        None,
+    );
+
+    // Pig head, snout, tusks and expression.
+    canvas.fill_ellipse(
+        [9.0, -17.0 + breathe * 0.5],
+        [11.0, 9.5],
+        0.0,
+        rgb("#b8606c"),
+    );
+    canvas.fill_ellipse(
+        [18.0, -13.0 + breathe * 0.5],
+        [6.8, 5.6],
+        0.0,
+        rgb("#d98a94"),
+    );
+    canvas.fill_ellipse(
+        [16.5, -14.0 + breathe * 0.5],
+        [1.3, 1.8],
+        0.0,
+        rgb("#2a0a12"),
+    );
+    canvas.fill_ellipse(
+        [20.0, -13.4 + breathe * 0.5],
+        [1.3, 1.8],
+        0.0,
+        rgb("#2a0a12"),
+    );
+    canvas.fill_ellipse(
+        [16.0, -8.5 + breathe * 0.5],
+        [7.0, 2.3],
+        0.1,
+        rgb("#150208"),
+    );
+    polygon(
+        &mut canvas,
+        &[
+            [11.0, -10.0 + breathe * 0.5],
+            [13.2, -21.0],
+            [15.4, -10.0],
+        ],
+        "#f3ecd4",
+        None,
+    );
+    polygon(
+        &mut canvas,
+        &[
+            [19.0, -9.5 + breathe * 0.5],
+            [22.5, -19.0],
+            [23.4, -9.0],
+        ],
+        "#f3ecd4",
+        None,
+    );
+    for points in [
+        [[13.0, -8.0], [14.4, -3.0], [15.8, -8.0]],
+        [[19.0, -8.0], [20.4, -3.5], [21.8, -8.0]],
+    ] {
+        polygon(&mut canvas, &points, "#f3ecd4", None);
+    }
+    canvas.stroke_polyline(&[[3.0, -23.0], [11.0, -12.0]], 1.5, rgb("#6a0a1a"));
+    canvas.stroke_polyline(&[[5.0, -24.0], [8.0, -19.0]], 1.5, rgb("#6a0a1a"));
+    glow_eye(&mut canvas, [9.0, -19.5 + breathe * 0.5], 2.8, "#ff3a1a", 0.78);
+    glow_eye(&mut canvas, [16.0, -19.0 + breathe * 0.5], 2.4, "#ff3a1a", 0.67);
+    canvas.stroke_polyline(&[[4.0, -25.0], [12.0, -20.5]], 2.2, rgb("#150208"));
+    canvas.stroke_polyline(&[[19.5, -24.0], [13.0, -20.5]], 2.2, rgb("#150208"));
+    canvas.restore();
+    true
+}
+
+fn draw_duy(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, time: f32) -> bool {
+    let x = enemy.position.x as f32;
+    let y = enemy.position.y as f32;
+    let phase = x * 0.1;
+    let sway = (time * 5.0 + phase).sin() * 2.0;
+    let lunge = (time * 2.6 + phase).sin().max(0.0) * 5.0;
+    let pulse = 0.5 + 0.5 * (time * 3.0 + phase).sin();
+    let jaw = 0.1 + 0.28 * (time * 2.6 + phase + 0.4).sin().max(0.0);
+
+    draw_enemy_shadow_and_elite(frame, enemy, x, y);
+    let mut canvas = Canvas2D::new(frame);
+    canvas.save();
+    canvas.translate(x, y);
+    if player.x < enemy.position.x {
+        canvas.scale(-1.0, 1.0);
+    }
+
+    // Spiked tail, legs and claws.
+    polygon(
+        &mut canvas,
+        &[[-22.0, 11.0], [-37.0, 15.0], [-23.0, 17.0]],
+        "#2f3a24",
+        None,
+    );
+    polygon(
+        &mut canvas,
+        &[[-30.0, 13.0], [-35.0, 8.0], [-27.0, 12.0]],
+        "#d9d0b4",
+        None,
+    );
+    canvas.fill_ellipse([-14.0, 18.0], [6.5, 5.5 + sway * 0.2], 0.0, rgb("#3d4a2e"));
+    canvas.fill_ellipse([13.0, 18.0], [6.5, 5.5 - sway * 0.2], 0.0, rgb("#3d4a2e"));
+    canvas.fill_ellipse([-5.0, 19.0], [5.0, 4.5], 0.0, rgb("#33402a"));
+    for claw_x in [-18.0_f32, -14.0, -10.0] {
+        canvas.stroke_line([claw_x, 22.0], [claw_x - 0.8, 25.5], 1.6, rgb("#efe8d0"));
+    }
+    for claw_x in [9.0_f32, 13.0, 17.0] {
+        canvas.stroke_line([claw_x, 22.0], [claw_x + 0.8, 25.5], 1.6, rgb("#efe8d0"));
+    }
+
+    // Domed shell with plate seams and hot cracks.
+    let mut shell = ellipse_arc_points([-2.0, 6.0], [24.0, 17.0], std::f32::consts::PI, std::f32::consts::TAU, 32);
+    shell.push([-26.0, 6.0]);
+    polygon(&mut canvas, &shell, "#242d1c", None);
+    canvas.fill_rect([-26.0, 5.0], [48.0, 6.0], rgb("#4a5937"));
+    canvas.stroke_polyline(
+        &quadratic_points([-14.0, 6.0], [-12.0, -4.0], [-6.0, -9.0], 8),
+        1.4,
+        rgb("#0e140a"),
+    );
+    canvas.stroke_line([-2.0, 6.0], [-2.0, -11.0], 1.4, rgb("#0e140a"));
+    canvas.stroke_polyline(
+        &quadratic_points([10.0, 6.0], [8.0, -4.0], [2.0, -9.0], 8),
+        1.4,
+        rgb("#0e140a"),
+    );
+    canvas.stroke_line([-16.0, -3.0], [16.0, -3.0], 1.4, rgb("#0e140a"));
+
+    let crack_color = Rgba::new(1.0, 0.28 + pulse * 0.28, 0.08, 0.95);
+    for path in [
+        vec![[-12.0, 5.0], [-9.0, -1.0], [-12.0, -5.0], [-7.0, -9.0]],
+        vec![[-2.0, 5.0], [1.0, -2.0], [-3.0, -6.0], [0.0, -12.0]],
+        vec![[9.0, 5.0], [6.0, -1.0], [10.0, -4.0]],
+    ] {
+        canvas.stroke_polyline(&path, 1.8, crack_color);
+    }
+    for index in 0..5 {
+        let k = index as f32;
+        let spike_x = -18.0 + k * 8.0;
+        let u = (spike_x + 2.0) / 24.0;
+        let spike_y = 6.0 - 17.0 * (1.0 - u * u).max(0.0).sqrt();
+        polygon(
+            &mut canvas,
+            &[
+                [spike_x - 3.4, spike_y + 2.0],
+                [spike_x + 0.4 * u, spike_y - 9.0 - (index % 2) as f32 * 2.0],
+                [spike_x + 3.4, spike_y + 2.0],
+            ],
+            "#e3dac0",
+            Some("#8a826a"),
+        );
+    }
+
+    // Flexible neck, hooked beak and snapping jaw.
+    canvas.stroke_polyline(
+        &quadratic_points(
+            [15.0, 7.0],
+            [21.0 + lunge * 0.5, 7.0],
+            [23.0 + lunge, 1.0],
+            9,
+        ),
+        9.0,
+        rgb("#4f6038"),
+    );
+    canvas.fill_ellipse(
+        [27.0 + lunge, 0.0],
+        [8.5, 6.5],
+        0.0,
+        rgb("#5f7243"),
+    );
+    polygon(
+        &mut canvas,
+        &[
+            [28.0 + lunge, -3.0],
+            [36.0 + lunge, 0.5],
+            [28.0 + lunge, 2.5],
+        ],
+        "#2e3a22",
+        None,
+    );
+    canvas.save();
+    canvas.translate(29.0 + lunge, 2.0);
+    canvas.rotate(jaw);
+    polygon(&mut canvas, &[[0.0, 0.0], [9.0, 0.5], [0.0, 4.0]], "#27321c", None);
+    for index in 0..3 {
+        let k = index as f32;
+        polygon(
+            &mut canvas,
+            &[
+                [2.0 + k * 2.8, 0.3],
+                [3.6 + k * 2.8, 0.5],
+                [2.8 + k * 2.8, -3.2],
+            ],
+            "#ffffff",
+            None,
+        );
+    }
+    canvas.restore();
+    for index in 0..3 {
+        let k = index as f32;
+        polygon(
+            &mut canvas,
+            &[
+                [29.0 + lunge + k * 2.8, 2.6],
+                [30.6 + lunge + k * 2.8, 2.6],
+                [29.8 + lunge + k * 2.8, 5.8],
+            ],
+            "#ffffff",
+            None,
+        );
+    }
+    polygon(
+        &mut canvas,
+        &[
+            [24.0 + lunge, -6.0],
+            [27.0 + lunge, -12.0],
+            [29.0 + lunge, -5.0],
+        ],
+        "#d9d0b4",
+        None,
+    );
+    glow_eye(&mut canvas, [28.5 + lunge, -2.4], 2.8, "#f4ff3a", 0.78);
+    canvas.stroke_line(
+        [24.0 + lunge, -6.2],
+        [32.0 + lunge, -3.8],
+        2.0,
+        rgb("#0a0f06"),
+    );
+    canvas.restore();
+    true
+}
+
+fn draw_tam(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, time: f32) -> bool {
+    let x = enemy.position.x as f32;
+    let y = enemy.position.y as f32;
+    let phase = x * 0.1;
+    let wave = (time * 4.0 + phase).sin();
+    let wave_two = (time * 5.5 + phase + 1.7).sin();
+    let mouth = 0.5 + 0.5 * (time * 6.0 + phase).sin();
+
+    draw_enemy_shadow_and_elite(frame, enemy, x, y);
+    let mut canvas = Canvas2D::new(frame);
+    canvas.save();
+    canvas.translate(x, y);
+    if player.x < enemy.position.x {
+        canvas.scale(-1.0, 1.0);
+    }
+
+    // Acid trail and translucent drips.
+    canvas.fill_ellipse(
+        [-28.0, 21.0],
+        [12.0, 3.0],
+        0.0,
+        Rgba::new(0.47, 0.92, 0.27, 0.35),
+    );
+    let drip = (time * 14.0 + phase * 60.0).rem_euclid(14.0);
+    canvas.fill_ellipse(
+        [-22.0, 22.0 + drip],
+        [1.5, 2.4],
+        0.0,
+        Rgba::new(0.51, 0.94, 0.31, 0.7),
+    );
+    canvas.fill_ellipse(
+        [-30.0, 23.0 + (drip + 7.0).rem_euclid(14.0)],
+        [1.2, 2.0],
+        0.0,
+        Rgba::new(0.51, 0.94, 0.31, 0.7),
+    );
+
+    // Slug body, sampled from the source's chain of quadratic segments.
+    let mut body = quadratic_points([-30.0, 21.0], [-30.0, 10.0], [-14.0, 10.0], 8);
+    body.push([8.0, 7.0]);
+    body.extend(quadratic_points([8.0, 7.0], [22.0, 2.0], [24.0, -6.0 + wave], 8).into_iter().skip(1));
+    body.extend(quadratic_points([24.0, -6.0 + wave], [28.0, 4.0], [27.0, 14.0], 8).into_iter().skip(1));
+    body.extend(quadratic_points([27.0, 14.0], [24.0, 22.0], [6.0, 22.0], 8).into_iter().skip(1));
+    polygon(&mut canvas, &body, "#4d5a45", None);
+    for index in 0..5 {
+        let k = index as f32;
+        canvas.stroke_polyline(
+            &quadratic_points([-22.0 + k * 8.0, 12.0], [-21.0 + k * 8.0, 17.0], [-23.0 + k * 8.0, 21.0], 7),
+            1.4,
+            rgb("#32402b"),
+        );
+    }
+    canvas.fill_ellipse([-4.0, 22.0], [26.0, 2.6], 0.0, rgb("#262e22"));
+    for index in 0..6 {
+        let k = index as f32;
+        canvas.fill_ellipse(
+            [-20.0 + k * 7.0, 16.0 + (time * 3.0 + k).sin() * 0.6],
+            [1.3, 1.3],
+            0.0,
+            rgb("#9ae06a"),
+        );
+    }
+
+    // Spiral shell, rings, luminous spiral and bone spikes.
+    let shell_center = [-9.0, -3.0];
+    canvas.fill_circle(shell_center, 17.0, rgb("#3b2236"));
+    canvas.stroke_circle(shell_center, 12.0, 1.6, rgb("#6b3d5c"));
+    canvas.stroke_circle(shell_center, 7.5, 1.6, rgb("#6b3d5c"));
+    let mut spiral = Vec::new();
+    let mut angle = 0.0;
+    while angle < 12.5 {
+        let radius = 1.5 + angle * 1.2;
+        spiral.push([
+            shell_center[0] + angle.cos() * radius,
+            shell_center[1] + angle.sin() * radius,
+        ]);
+        angle += 0.3;
+    }
+    canvas.stroke_polyline(&spiral, 2.0, rgb("#c58bff"));
+    canvas.fill_radial_gradient(
+        shell_center,
+        22.0,
+        Rgba::new(0.7, 0.32, 1.0, 0.22),
+        Rgba::new(0.7, 0.32, 1.0, 0.0),
+    );
+    for index in 0..8 {
+        let spike_angle = -std::f32::consts::PI * 1.05
+            + index as f32 * (std::f32::consts::PI * 1.05 / 7.0);
+        let ux = spike_angle.cos();
+        let uy = spike_angle.sin();
+        let bx = shell_center[0] + ux * 16.0;
+        let by = shell_center[1] + uy * 16.0;
+        polygon(
+            &mut canvas,
+            &[
+                [bx - uy * 3.2, by + ux * 3.2],
+                [bx + ux * 8.0, by + uy * 8.0],
+                [bx + uy * 3.2, by - ux * 3.2],
+            ],
+            "#e6dcc0",
+            Some("#8a806a"),
+        );
+    }
+
+    // Eye stalks, pale eyeballs and glowing red pupils.
+    let left_stalk = quadratic_points([16.0, 0.0], [10.0 + wave * 3.0, -14.0], [9.0 + wave * 5.0, -26.0], 9);
+    let right_stalk = quadratic_points([22.0, -2.0], [28.0 + wave_two * 3.0, -14.0], [26.0 + wave_two * 5.0, -25.0], 9);
+    canvas.stroke_polyline(&left_stalk, 3.4, rgb("#4d5a45"));
+    canvas.stroke_polyline(&right_stalk, 3.4, rgb("#4d5a45"));
+    for eye in [[9.0 + wave * 5.0, -26.0], [26.0 + wave_two * 5.0, -25.0]] {
+        canvas.fill_circle(eye, 4.6, rgb("#eadada"));
+        glow_eye(&mut canvas, [eye[0] + 1.0, eye[1]], 2.7, "#ff1a2e", 0.78);
+        canvas.stroke_line([eye[0] - 4.0, eye[1] - 1.0], [eye[0] - 1.5, eye[1]], 0.8, rgb("#c01830"));
+        canvas.stroke_line([eye[0] - 3.0, eye[1] + 2.5], [eye[0] - 1.0, eye[1] + 1.0], 0.8, rgb("#c01830"));
+    }
+
+    // Rotating circular maw and individual teeth.
+    canvas.fill_ellipse([24.0, 10.0], [6.4 + mouth, 7.4 + mouth], 0.0, rgb("#1c0108"));
+    for index in 0..8 {
+        let tooth_angle = index as f32 * std::f32::consts::TAU / 8.0 + time * 1.2;
+        let ux = tooth_angle.cos();
+        let uy = tooth_angle.sin();
+        polygon(
+            &mut canvas,
+            &[
+                [24.0 + ux * (6.5 + mouth) - uy * 1.3, 10.0 + uy * (7.5 + mouth) + ux * 1.3],
+                [24.0 + ux * 2.0, 10.0 + uy * 2.0],
+                [24.0 + ux * (6.5 + mouth) + uy * 1.3, 10.0 + uy * (7.5 + mouth) - ux * 1.3],
+            ],
+            "#ffffff",
+            None,
+        );
+    }
+
+    let acid_drop = (time * 16.0 + phase * 50.0).rem_euclid(12.0);
+    canvas.fill_ellipse(
+        [25.0, 16.0 + acid_drop],
+        [1.5, 2.4],
+        0.0,
+        Rgba::new(0.51, 0.94, 0.31, 0.85),
+    );
+    canvas.restore();
+    true
+}
+
+fn draw_enemy_shadow_and_elite(frame: &mut FrameBuilder, enemy: &Enemy, x: f32, y: f32) {
+    let radius = enemy.radius as f32;
+    if enemy.elite {
+        frame.ellipse_outline(
+            [x, y],
+            [radius + 9.0, radius + 9.0],
+            0.0,
+            2.0,
+            Rgba::new(1.0, 0.83, 0.35, 0.5),
+        );
+    }
+}
+
+fn ellipse_arc_points(
+    center: [f32; 2],
+    radii: [f32; 2],
+    start_angle: f32,
+    end_angle: f32,
+    steps: usize,
+) -> Vec<[f32; 2]> {
+    (0..=steps)
+        .map(|index| {
+            let angle = start_angle
+                + (end_angle - start_angle) * index as f32 / steps.max(1) as f32;
+            [
+                center[0] + angle.cos() * radii[0],
+                center[1] + angle.sin() * radii[1],
+            ]
+        })
+        .collect()
+}
+
+fn glow_eye(canvas: &mut Canvas2D<'_>, center: [f32; 2], radius: f32, color: &str, slit: f32) {
+    canvas.fill_radial_gradient(
+        center,
+        radius * 2.6,
+        rgb(color),
+        Rgba::new(rgb(color).r, rgb(color).g, rgb(color).b, 0.0),
+    );
+    canvas.fill_circle(center, radius, rgb(color));
+    canvas.fill_ellipse(
+        [center[0] + 0.5, center[1]],
+        [slit, radius * 0.85],
+        0.0,
+        rgb("#12000a"),
+    );
 }
 
 fn draw_duc(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, game_time: f32) {
