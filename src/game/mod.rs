@@ -134,10 +134,15 @@ impl Game {
                 [size[0], 3.0],
                 Rgba::rgb(76, 145, 205),
             );
+            let display_name = if class == ClassId::Hakaishin {
+                "Thần Huỷ Diệt"
+            } else {
+                stats.name
+            };
             frame.text(
-                &class.key().to_ascii_uppercase(),
+                display_name,
                 [position[0] + size[0] * 0.5, position[1] + 36.0],
-                17.0,
+                13.0,
                 Rgba::rgb(255, 220, 125),
                 TextAlign::Center,
             );
@@ -158,9 +163,9 @@ impl Game {
         }
 
         frame.text(
-            "TAP A CLASS TO START",
+            "Chạm để chọn lớp",
             [width * 0.5, height - 18.0],
-            14.0,
+            13.0,
             Rgba::rgb(180, 198, 212),
             TextAlign::Center,
         );
@@ -619,6 +624,34 @@ mod tests {
         game.update(0.016, FrameInput::new(true, [0.0, 0.0]), [360.0, 640.0]);
         let frame = game.build_frame([360.0, 640.0]);
         assert!(frame.commands.len() > 12);
+    }
+
+    #[test]
+    fn class_select_frame_contains_vietnamese_class_labels_and_prompt() {
+        let game = Game::new([360.0, 640.0]);
+        let frame = game.build_frame([360.0, 640.0]);
+        let labels: Vec<&str> = frame
+            .commands
+            .iter()
+            .filter_map(|command| match command {
+                crate::render::frame::DrawCommand::Text { value, .. } => Some(value.as_str()),
+                _ => None,
+            })
+            .collect();
+        for expected in [
+            "Chiến Binh",
+            "Cung Thủ",
+            "Pháp Sư",
+            "Anh Hùng",
+            "Triệu Hồi Sư",
+            "Tâm Goon",
+            "Slime",
+            "Thần Huỷ Diệt",
+            "Đấng Tối Cao",
+            "Chạm để chọn lớp",
+        ] {
+            assert!(labels.contains(&expected), "missing visible label: {expected}");
+        }
     }
 
     #[test]
