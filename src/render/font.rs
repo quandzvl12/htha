@@ -498,14 +498,12 @@ mod tests {
         };
         assert!(atlas.texture_data().width >= 512);
         assert!(atlas.texture_data().height >= 512);
-        assert!(missing_vietnamese_glyphs(
-            &Font::from_bytes(
-                &fs::read(atlas.source().unwrap()).unwrap(),
-                FontSettings::default()
-            )
-            .unwrap()
-        )
-        .is_empty());
+        for character in REQUIRED_VIETNAMESE_GLYPHS.chars() {
+            assert!(
+                atlas.glyphs.contains_key(&character),
+                "accepted font atlas is missing Vietnamese glyph {character}"
+            );
+        }
         assert!(!atlas
             .layout_text(
                 "Tiếng Việt: Chiến Binh, Cung Thủ, Pháp Sĩ, Triệu Hồi Sĩ, Thần Hủy Diệt, Đấng Tối Cao",
