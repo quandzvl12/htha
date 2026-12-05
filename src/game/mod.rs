@@ -722,7 +722,7 @@ mod tests {
             })
             .collect();
 
-        for expected in ["⚔️", "🛡️", "🔥", "Chém Liên H…", "Cường Hoá C…", "Hoá Bất Tử"] {
+        for expected in ["⚔️", "🛡️", "🔥", "Chém Liên Ho…", "Cường Hoá Cơ…", "Hoá Bất Tử"] {
             assert!(
                 labels.contains(&expected),
                 "missing original skill label: {expected}"
