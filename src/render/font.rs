@@ -369,7 +369,7 @@ mod tests {
     fn test_atlas() -> FontAtlas {
         let mut glyphs = HashMap::new();
         let uv = UvRect::new([0.0, 0.0], [1.0, 1.0]);
-        for (character, advance) in [('?', 10.0), ('T', 12.0), ('i', 5.0), ('ế', 12.0), ('Đ', 13.0), ('\\u{0301}', 0.0)] {
+        for (character, advance) in [('?', 10.0), ('T', 12.0), ('i', 5.0), ('ế', 12.0), ('Đ', 13.0), ('\u{0301}', 0.0)] {
             glyphs.insert(
                 character,
                 FontGlyph {
