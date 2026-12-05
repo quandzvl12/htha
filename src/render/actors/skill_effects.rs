@@ -46,7 +46,7 @@ pub fn draw_skill_effect(
         }
         SkillVisualKind::WarriorFortify => {
             draw_warrior_particle_burst(&mut canvas, elapsed, fade, [0.96, 0.62, 0.46], 18)
-        },
+        }
         SkillVisualKind::WarriorDomain => draw_warrior_domain(&mut canvas, elapsed, fade),
     }
     canvas.restore();
@@ -162,13 +162,13 @@ mod tests {
         draw_skill_effect(
             &mut frame,
             [f32::NAN, 0.0],
-            SkillVisualKind::WarriorSlash,
+            SkillVisualKind::WarriorHaste,
             0.5,
         );
         draw_skill_effect(
             &mut frame,
             [10.0, 10.0],
-            SkillVisualKind::WarriorSlash,
+            SkillVisualKind::WarriorHaste,
             f32::NAN,
         );
         assert!(frame.finish().commands.is_empty());
