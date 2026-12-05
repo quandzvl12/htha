@@ -32,6 +32,7 @@ struct NativeApp {
     skill_pressed: [bool; 3],
     touch_stick: TouchStick,
     last_frame: Option<Instant>,
+    android_immersive_handles: Option<(usize, usize)>,
 }
 
 impl NativeApp {
@@ -121,6 +122,17 @@ impl ApplicationHandler for NativeApp {
                 .expect("Failed to create the native HTAH window"),
         );
         let size = window.inner_size();
+
+        // Re-apply after Winit creates the Android window and on every resume;
+        // some system/window transitions can reset decor-view UI visibility.
+        if let Some((vm, activity)) = self.android_immersive_handles {
+            if let Err(error) = platform::enable_android_immersive_mode(
+                vm as *mut std::ffi::c_void,
+                activity as *mut std::ffi::c_void,
+            ) {
+                eprintln!("HTAH could not re-enable Android immersive mode: {error}");
+            }
+        }
 
         match pollster::block_on(WgpuRenderer::new(window.clone(), size, backend::current())) {
             Ok(renderer) => {
@@ -258,9 +270,15 @@ impl ApplicationHandler for NativeApp {
     }
 }
 
-fn run_event_loop(event_loop: EventLoop<()>) {
+fn run_event_loop(
+    event_loop: EventLoop<()>,
+    android_immersive_handles: Option<(usize, usize)>,
+) {
     event_loop.set_control_flow(ControlFlow::Poll);
-    let mut app = NativeApp::default();
+    let mut app = NativeApp {
+        android_immersive_handles,
+        ..NativeApp::default()
+    };
     event_loop
         .run_app(&mut app)
         .expect("The HTAH native event loop failed");
@@ -278,15 +296,19 @@ pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
         eprintln!("HTAH could not enable Android immersive mode: {error}");
     }
 
+    let immersive_handles = Some((
+        app.vm_as_ptr() as usize,
+        app.activity_as_ptr() as usize,
+    ));
     let event_loop = EventLoop::builder()
         .with_android_app(app)
         .build()
         .expect("Failed to create Android event loop");
-    run_event_loop(event_loop);
+    run_event_loop(event_loop, immersive_handles);
 }
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn run_desktop() {
     let event_loop = EventLoop::new().expect("Failed to create native event loop");
-    run_event_loop(event_loop);
+    run_event_loop(event_loop, None);
 }
