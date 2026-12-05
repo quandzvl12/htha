@@ -16,6 +16,7 @@ use crate::{
     render::{
         actors::{
             enemies::draw_enemy_art,
+            player::draw_player_art,
             projectiles::draw_arrow_projectile,
             skill_effects::{draw_skill_effect, SkillVisualKind},
         },
@@ -344,9 +345,34 @@ impl Game {
         }
 
         let player = [session.position.x as f32, session.position.y as f32];
-        // Smoke-test marker only; replace with the audited class artwork before visual parity.
-        frame.circle(player, 17.0, Rgba::rgb(255, 205, 70));
-        frame.circle_outline(player, 20.0, 3.0, Rgba::rgb(255, 255, 255));
+        let mut facing = [1.0_f32, 0.0_f32];
+        if let Some(target) = session.enemies.iter().min_by(|left, right| {
+            let distance = |enemy: &crate::game::runtime::RuntimeEnemy| {
+                let dx = enemy.model.position.x - session.position.x;
+                let dy = enemy.model.position.y - session.position.y;
+                dx * dx + dy * dy
+            };
+            distance(left).total_cmp(&distance(right))
+        }) {
+            let dx = (target.model.position.x - session.position.x) as f32;
+            let dy = (target.model.position.y - session.position.y) as f32;
+            let length = (dx * dx + dy * dy).sqrt();
+            if length > f32::EPSILON {
+                facing = [dx / length, dy / length];
+            }
+        }
+        if !draw_player_art(
+            frame,
+            session.character.class,
+            player,
+            facing,
+            session.game_time_seconds(),
+            session.combat.invulnerable,
+        ) {
+            // Classes without an audited painter keep the explicitly marked migration fallback.
+            frame.circle(player, 17.0, Rgba::rgb(255, 205, 70));
+            frame.circle_outline(player, 20.0, 3.0, Rgba::rgb(255, 255, 255));
+        }
         for visual in skill_visuals {
             if visual.kind == SkillVisualKind::ArcherRain {
                 continue;
@@ -365,10 +391,6 @@ impl Game {
             Rgba::rgb(180, 198, 212),
             TextAlign::Left,
         );
-
-        if session.enemies.iter().any(|enemy| enemy.model.is_boss) {
-            // The boss health display is part of draw_legacy_hud(), alongside HP/MANA/EXP.
-        }
 
         if session.time_stop_remaining() > 0.0 {
             frame.text(
@@ -1132,6 +1154,25 @@ mod tests {
         game.update(0.016, FrameInput::new(true, [0.0, 0.0]), [360.0, 640.0]);
         let frame = game.build_frame([360.0, 640.0]);
         assert!(frame.commands.len() > 12);
+    }
+
+    #[test]
+    fn warrior_and_archer_battle_frames_use_class_art_not_yellow_marker() {
+        for class in [ClassId::Warrior, ClassId::Archer] {
+            let viewport = [360.0, 640.0];
+            let mut game = Game::new(viewport);
+            game.update(0.016, FrameInput::new(true, [0.0, 0.0]), viewport);
+            game.session.as_mut().unwrap().character.class = class;
+            let frame = game.build_frame(viewport);
+            assert!(frame.commands.iter().any(|command| matches!(
+                command,
+                crate::render::frame::DrawCommand::Polygon { .. }
+            )));
+            assert!(frame.commands.iter().any(|command| matches!(
+                command,
+                crate::render::frame::DrawCommand::Ellipse { .. }
+            )));
+        }
     }
 
     #[test]
