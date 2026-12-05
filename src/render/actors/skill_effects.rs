@@ -99,11 +99,11 @@ fn draw_warrior_particle_burst(
     }
 }
 
-fn draw_arrow(canvas: &mut Canvas2D<'_>, origin: [f32; 2], angle: f32, color: &str, scale: f32) {
+fn draw_arrow(canvas: &mut Canvas2D<'_>, origin: [f32; 2], angle: f32, tint_hex: &str, scale: f32) {
     canvas.save();
     canvas.translate(origin[0], origin[1]);
     canvas.rotate(angle);
-    let shaft = color_from_hex(color);
+    let shaft = color_from_hex(tint_hex);
     canvas.stroke_line([0.0, 7.0 * scale], [0.0, -18.0 * scale], 2.0 * scale, shaft);
     canvas.fill_polygon(
         &[
