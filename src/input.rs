@@ -3,7 +3,7 @@
 pub struct FrameInput {
     /// A one-frame primary pointer/touch action.
     pub pointer_pressed: bool,
-    /// Pointer location in physical screen coordinates, if known.
+    /// Pointer location in logical game coordinates after viewport conversion, if known.
     pub pointer_position: Option<[f32; 2]>,
     /// Normalized movement direction, clamped to a unit vector.
     pub movement: [f32; 2],
@@ -68,6 +68,13 @@ impl TouchStick {
             } else {
                 76.0
             },
+        }
+    }
+
+    /// Set the joystick travel radius in the same physical units as touch events.
+    pub fn set_radius(&mut self, radius: f32) {
+        if radius.is_finite() && radius > 0.0 {
+            self.radius = radius.max(1.0);
         }
     }
 
