@@ -126,7 +126,9 @@ impl Game {
                                         skill_at_position(position, slot, viewport).is_some()
                                     });
                                 if input.skill_pressed[slot] || pointer_hit {
-                                    if session.use_skill(slot) == crate::game::runtime::SkillUseResult::Used {
+                                    if session.use_skill(slot)
+                                        == crate::game::runtime::SkillUseResult::Used
+                                    {
                                         if let Some(kind) =
                                             warrior_skill_visual(session.character.class, slot)
                                         {
@@ -818,10 +820,10 @@ mod tests {
         assert_eq!(game.skill_visuals.len(), 1);
         assert_eq!(game.skill_visuals[0].kind, SkillVisualKind::WarriorSlash);
         let frame = game.build_frame(viewport);
-        assert!(frame.commands.iter().any(|command| matches!(
-            command,
-            crate::render::frame::DrawCommand::Arc { .. }
-        )));
+        assert!(frame
+            .commands
+            .iter()
+            .any(|command| matches!(command, crate::render::frame::DrawCommand::Arc { .. })));
 
         game.update(1.0, FrameInput::default(), viewport);
         assert!(game.skill_visuals.is_empty());
