@@ -11,7 +11,7 @@
 - The legacy application code contains 85 named game-level draw/render/UI functions in the audited range, plus lower-level Canvas path helpers, procedural scene generators, and optimization/cache wrappers. A whole-file regex also detects bundled/minified functions; that larger count must not be mistaken for 519 game-specific rendering features.
 - Legacy class and enemy gameplay definitions are already represented in Rust (9 classes and 8 enemy profiles), but their artwork is not: the current Rust scene still uses circles and rectangles for the player, enemies, shots, and hazards.
 - Rust has a WGPU textured 2D pipeline, sprite/atlas/animation data structures, and camera support, but the game does not yet connect original artwork or animation clips to those systems.
-- The current Rust font path tessellates a built-in 5×7 glyph table. It supports only a small ASCII subset; Vietnamese diacritics and many Unicode glyphs become blank.
+- The Rust text path now supports runtime TrueType rasterization, a Unicode/Vietnamese glyph atlas, multiline layout, text measurement, and WGPU glyph batching. It falls back to the small 5×7 bitmap renderer if no font can be loaded; Android checks the system Roboto path, while iOS still needs an app-bundled licensed TTF.
 - The original design is portrait-first (logical 360×640). At the audit baseline, Rust declared a 960×540 landscape reference and passed physical coordinates into game layout; the first G1 micro-stage has since introduced a portrait `ViewportLayout`, physical-to-logical pointer conversion, and a 360×640 initial reference.
 
 **Conclusion:** gameplay data parity is ahead of visual parity. The native branch is a renderer smoke test, not a visual migration of HTAH. Do not add new gameplay systems until the audit is converted into working native visuals and the visual parity gates are met.
@@ -286,18 +286,18 @@ A source scan found **252 distinct literal DOM IDs** in the legacy HTML. The gro
 | Enemies | `src/game/mod.rs::draw_session` | Colored circles + health bars, not their unique art |
 | Player/hostile shots | `src/game/mod.rs::draw_session` | Circles; projectile variants are not visually distinguished |
 | Boss hazard | `src/game/mod.rs::draw_session` | Translucent circle/ring, not the original warning/attack design |
-| World/map | `src/game/mod.rs` | Missing; current battle frame draws a 64-pixel grid |
+| World/map | `src/game/mod.rs` | Missing; the temporary grid has been removed, but world art/terrain/props are not ported |
 | HUD | `src/game/mod.rs::draw_session` | Stage/level/currency/HP/MP/kills and 3 skill boxes only |
 | Shop/inventory/profile/runes/multiplayer UI | `src/game/*`, `src/items/*` | Some gameplay/data modules exist; legacy UI is not ported |
 | Sprite command | `src/render/frame.rs` | Primitive exists |
 | Atlas mapping | `src/render/atlas.rs` | Region/UV utility exists; no legacy atlas is registered |
 | Animation clock | `src/render/animation.rs` | Utility exists; not connected to player/enemy visuals |
 | Texture loading/upload | `src/render/texture.rs`, `src/render/wgpu_renderer.rs` | PNG/JPEG texture path exists; no game art pack is loaded |
-| Camera transform | `src/render/camera.rs` | Utility exists; current `Game::build_frame` does not set a scene camera |
+| Camera transform | `src/render/camera.rs`, `src/render/viewport.rs` | Portrait `ViewportLayout` camera is applied per frame; world-follow camera behavior remains unimplemented |
 | Shapes/geometry | `src/render/geometry.rs` | Rectangle/circle/ring/sprite/text geometry only; no original path/gradient/effect feature set yet |
 | Font | `src/render/font.rs`, `src/render/geometry.rs`, `src/render/wgpu_renderer.rs` | TrueType rasterization, Unicode/Vietnamese glyph atlas, text measurement/layout and WGPU batching are implemented; platform must provide a font file (Android checks system Roboto, iOS needs an app-bundled licensed TTF); bitmap remains fallback |
 | Native host/input | `src/lib.rs`, `src/input.rs`, `src/render/viewport.rs` | G1 converts pointer/touch hit-tests to logical portrait coordinates and scales the touch-stick radius; real-device behavior still needs validation |
-| UI geometry / safe area | `src/ui/layout.rs` | Reusable `UiRect`, `UiInsets`, and `UiLayout` primitives exist; class/skill hit-tests share the same rectangle logic; actual safe-area values and rendered UI components are not yet integrated |
+| UI geometry / safe area | `src/ui/layout.rs`, `src/ui/widgets.rs` | Reusable panel, button, progress-bar, and label primitives are integrated into class cards, skill buttons, HP/MP bars, and market/defeat/victory overlays; overlay buttons use the same `UiRect` for drawing and hit-testing. Platform safe-area values and the complete legacy component set remain unported |
 | Logical reference size | `src/config.rs`, `src/render/viewport.rs` | G1 now uses portrait 360×640 and responsive physical/logical mapping; requires on-device orientation/safe-area verification |
 | Game assets | `assets/` | Only `shaders/basic.wgsl`; original procedural art and UI assets not ported |
 
@@ -305,7 +305,7 @@ A source scan found **252 distinct literal DOM IDs** in the legacy HTML. The gro
 
 - At the audit baseline, `Game::build_frame` used the supplied dimensions directly and did not install a camera. G1 now builds the `ViewportLayout` camera for portrait logical coordinates.
 - `draw_session` paints a top bar, text HUD, HP/MP bars, enemies, hazards, projectiles, player, three skill boxes, and simple market/defeat/victory panels. The temporary debug grid has been removed; actor/projectile circles remain explicitly marked smoke-test placeholders.
-- `frame_batches` and `frame_vertices` in `src/render/geometry.rs` produce the geometry. Text is expanded into 5×7 glyph rectangles. `src/ui/layout.rs` now provides shared rectangles and safe-area calculations; it is geometry-only and does not yet replace the legacy visual theme/components.
+- `frame_batches` and `frame_vertices` in `src/render/geometry.rs` produce the geometry. When a platform TrueType font is available, text uses the Unicode glyph atlas; the 5×7 bitmap remains a fallback. `src/ui/layout.rs` provides shared logical rectangles/safe-area calculations, and `src/ui/widgets.rs` provides reusable panels, buttons, progress bars, and labels. These widgets are an initial foundation, not a full port of the legacy UI theme or screen hierarchy.
 - `WgpuRenderer::render` in `src/render/wgpu_renderer.rs` submits the batches to a WGPU surface.
 - `src/lib.rs::NativeApp::redraw` now converts physical pointer positions to logical game coordinates before hit-testing; the touch stick radius tracks the viewport scale.
 
@@ -362,10 +362,11 @@ The conversion is intentionally split into systems instead of mechanically trans
 
 ### G1.4 Native UI layout foundation
 
-- Build reusable panel, row, column, icon-button, progress-bar, text-label, modal, and touch-target primitives.
-- Define HUD safe areas for portrait screens and reserve distinct game-world and UI coordinate layers.
-- Ensure hit-tests derive from the same layout bounds used for drawing.
-- Verify long Vietnamese strings, smallest supported width, tall phones, and temporary landscape windows.
+- [x] Implement reusable panel, button, progress-bar, and label drawing primitives in `src/ui/widgets.rs`.
+- [x] Integrate the shared widgets into class cards, skill buttons, HP/MP bars, and market/defeat/victory overlays.
+- [x] Use the same logical `UiRect` for the state-overlay action button rendered bounds and pointer hit-test.
+- [ ] Add reusable rows, columns, icon buttons, scrollable lists, full modal composition, and complete HUD safe-area integration.
+- [ ] Verify long Vietnamese strings, the smallest supported width, tall phones, and temporary landscape windows.
 
 ## 8. Completion gates
 
@@ -391,6 +392,7 @@ The source-level inventory is complete for the named app rendering routines. Pix
 - [ ] Confirm a licensed app-bundled font is included/resolved on iOS and verify Vietnamese text visually on Android/iOS hardware.
 - [ ] Sprite atlas/animation APIs connected to a real asset manifest.
 - [x] Basic UI rectangle/hit-test and safe-area geometry tests added in `src/ui/layout.rs`.
+- [x] Reusable UI panel/button/progress-bar/label widgets added and initially integrated (`src/ui/widgets.rs`); widget geometry and overlay hit-target tests pass.
 - [x] Viewport transform tests cover reference portrait, tall portrait, wider portrait, landscape letterboxing, round-trip mapping, and invalid sizes.
 - [ ] Rendered layout test scene passes portrait, tall portrait, and landscape tests.
 - [ ] Android CI build succeeds; on-device Vulkan render is separately verified.
