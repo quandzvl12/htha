@@ -211,7 +211,32 @@ Core panels and screens include login/register/guest, class selection, profile, 
 The legacy interface is not just the canvas. HTML/CSS lays out app/login/class/profile layers, HUD and bottom controls, joystick touch area, buttons, inventory/shop/modals, multiplayer panels, and overlays around the single canvas. The native UI port must preserve their hierarchy, spacing, typography, colors, touch targets, and state transitions; do not replace them with a generic collection of rectangles.
 
 
-### 4.3 Complete literal HTML ID inventory
+
+### 4.3 Scene and screen-state inventory
+
+The native migration must account for each independent visual state, not only the live combat canvas:
+
+| Legacy state/surface | Visible content and visual systems |
+|---|---|
+| Login / account entry | Login, register, guest entry, validation messages, profile/session state |
+| Class selection | Nine class cards, class descriptions/stats, locked/admin-only class state |
+| Dungeon active play | Procedural ground, themed props/decor, player, enemies, drops, pets/allies, projectiles, HUD, joystick, skills, minimap |
+| Boss encounter | Boss-specific art, boss HUD/health, warning hazards, beams/slashes, timers and boss effects |
+| Level-up choice | Choice cards, skill icons/names, previewed stat differences, selection feedback |
+| Market intermission | Market palette, four NPC roles (skill, weapon, armor, potion), chests, portal, shop prompt |
+| Stage-clear wait | Clear countdown, progress bar, skip action, drops remaining in the field |
+| Defeat / game over / revive | Defeat overlay, retry/continue controls, revive picker and revive choices |
+| Player profile | Avatar, name, level progress, best stage, run count, kills, XP and unlocks |
+| Shop / inventory / equipment | Shop tabs and item cards; bag filters/grid/pages; item detail; equipment/pet equipment; sell/upgrade/equip actions |
+| Runes | Rune inventory, equipment board, bonus summary, opening/selling/auto actions |
+| Achievements / leaderboard | Achievement progress and leaderboard body/rows |
+| Multiplayer lobby / room | Create/join/leave, room code, class grid, player list, start/spectate, remote HUD, revive picker |
+| Lobby administration | Admin panel and rune/item/currency/save controls |
+| Titles and code redemption | Title list, redeem input/status, owned/active title chips |
+| Graphics/audio/settings | Quality selection, FPS indicator, fullscreen, sound/music toggles and status |
+| Challenge / special panels | Challenge timer/toggle, gem-sale confirmation, Slime-specific wishes/danger/offer panels |
+
+### 4.4 Complete literal HTML ID inventory
 
 A source scan found **252 distinct literal DOM IDs** in the legacy HTML. The groups below are exact ID values from the source; the runtime also creates some elements dynamically, so these literal IDs are not a complete inventory of dynamically generated nodes.
 
