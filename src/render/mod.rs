@@ -3,6 +3,7 @@
 //! Gameplay produces renderer-neutral frames. The WGPU backend owns GPU
 //! resources; atlas, animation and camera calculations are CPU-side modules.
 
+pub mod actors;
 pub mod animation;
 pub mod atlas;
 pub mod backend;
