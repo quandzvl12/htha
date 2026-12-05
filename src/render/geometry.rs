@@ -699,7 +699,7 @@ fn point_in_triangle(point: [f32; 2], a: [f32; 2], b: [f32; 2], c: [f32; 2]) -> 
         && cross(c, a, point) >= -EPSILON
 }
 
-fn triangulate_polygon(points: &[[f32; 2]]) -> Option<Vec<[usize; 3]>> {
+fn triangulate_polygon(points: &[[f32; 2]]) -> Option<Vec<[[f32; 2]; 3]>> {
     let mut polygon = sanitize_polygon(points);
     if polygon.len() < 3 {
         return None;
@@ -766,9 +766,18 @@ fn triangulate_polygon(points: &[[f32; 2]]) -> Option<Vec<[usize; 3]>> {
     }
     triangles.push([remaining[0], remaining[1], remaining[2]]);
 
-    // The cleaned/reoriented point set can differ from the input, so store its
-    // triangles as positions by using a temporary mapping in the caller.
-    Some(triangles)
+    Some(
+        triangles
+            .into_iter()
+            .map(|triangle| {
+                [
+                    polygon[triangle[0]],
+                    polygon[triangle[1]],
+                    polygon[triangle[2]],
+                ]
+            })
+            .collect(),
+    )
 }
 
 fn push_polygon(
@@ -788,9 +797,9 @@ fn push_polygon(
     if let Some(fill_color) = fill {
         if let Some(triangles) = triangulate_polygon(&cleaned) {
             for triangle in triangles {
-                for index in triangle {
+                for point in triangle {
                     vertices.push(Vertex::new(
-                        cleaned[index],
+                        point,
                         fill_color,
                         [0.5, 0.5],
                         camera,
@@ -939,8 +948,9 @@ fn push_radial_gradient(
     for ring in 0..RINGS {
         let inner_radius = radius * ring as f32 / RINGS as f32;
         let outer_radius = radius * (ring + 1) as f32 / RINGS as f32;
-        let inner_color = mix_color(inner_color, outer_color, ring as f32 / RINGS as f32);
-        let outer_color = mix_color(inner_color, outer_color, (ring + 1) as f32 / RINGS as f32);
+        let ring_inner_color = mix_color(inner_color, outer_color, ring as f32 / RINGS as f32);
+        let ring_outer_color =
+            mix_color(inner_color, outer_color, (ring + 1) as f32 / RINGS as f32);
         for segment in 0..CURVE_SEGMENTS {
             let a0 = segment as f32 * std::f32::consts::TAU / CURVE_SEGMENTS as f32;
             let a1 = (segment + 1) as f32 * std::f32::consts::TAU / CURVE_SEGMENTS as f32;
@@ -960,10 +970,10 @@ fn push_radial_gradient(
                 center[0] + a1.cos() * outer_radius,
                 center[1] + a1.sin() * outer_radius,
             ];
-            let vi0 = Vertex::new(inner0, inner_color, [0.5, 0.5], camera, viewport);
-            let vi1 = Vertex::new(inner1, inner_color, [0.5, 0.5], camera, viewport);
-            let vo0 = Vertex::new(outer0, outer_color, [0.5, 0.5], camera, viewport);
-            let vo1 = Vertex::new(outer1, outer_color, [0.5, 0.5], camera, viewport);
+            let vi0 = Vertex::new(inner0, ring_inner_color, [0.5, 0.5], camera, viewport);
+            let vi1 = Vertex::new(inner1, ring_inner_color, [0.5, 0.5], camera, viewport);
+            let vo0 = Vertex::new(outer0, ring_outer_color, [0.5, 0.5], camera, viewport);
+            let vo1 = Vertex::new(outer1, ring_outer_color, [0.5, 0.5], camera, viewport);
             vertices.extend_from_slice(&[vi0, vo0, vo1, vi0, vo1, vi1]);
         }
     }
