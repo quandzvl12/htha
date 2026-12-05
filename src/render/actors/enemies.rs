@@ -495,7 +495,7 @@ fn draw_tam(frame: &mut FrameBuilder, enemy: &Enemy, player: Position, time: f32
     canvas.stroke_circle(shell_center, 12.0, 1.6, rgb("#6b3d5c"));
     canvas.stroke_circle(shell_center, 7.5, 1.6, rgb("#6b3d5c"));
     let mut spiral = Vec::new();
-    let mut angle = 0.0;
+    let mut angle = 0.0_f32;
     while angle < 12.5 {
         let radius = 1.5 + angle * 1.2;
         spiral.push([
