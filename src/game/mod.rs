@@ -65,9 +65,7 @@ impl Game {
             Screen::Playing => {
                 if let Some(session) = self.session.as_mut() {
                     match session.state {
-                        RunState::Market
-                            if overlay_action_pressed(&input, viewport) =>
-                        {
+                        RunState::Market if overlay_action_pressed(&input, viewport) => {
                             session.advance_from_market();
                         }
                         RunState::Defeated | RunState::Victory
@@ -443,10 +441,7 @@ fn overlay_panel_bounds(width: f32, height: f32) -> UiRect {
     let panel_width = (width * 0.72).min(320.0);
     let panel_height = 172.0_f32.min(height * 0.36);
     UiRect::new(
-        [
-            (width - panel_width) * 0.5,
-            (height - panel_height) * 0.5,
-        ],
+        [(width - panel_width) * 0.5, (height - panel_height) * 0.5],
         [panel_width, panel_height],
     )
 }
@@ -591,12 +586,10 @@ mod tests {
         assert!(button.contains(button.center()));
         assert!(!button.contains([button.x - 1.0, button.center()[1]]));
 
-        let input = FrameInput::new(true, [0.0, 0.0])
-            .with_pointer_position(Some(button.center()));
+        let input = FrameInput::new(true, [0.0, 0.0]).with_pointer_position(Some(button.center()));
         assert!(overlay_action_pressed(&input, viewport));
 
-        let outside = FrameInput::new(true, [0.0, 0.0])
-            .with_pointer_position(Some([8.0, 8.0]));
+        let outside = FrameInput::new(true, [0.0, 0.0]).with_pointer_position(Some([8.0, 8.0]));
         assert!(!overlay_action_pressed(&outside, viewport));
     }
 
