@@ -65,10 +65,14 @@ impl Game {
             Screen::Playing => {
                 if let Some(session) = self.session.as_mut() {
                     match session.state {
-                        RunState::Market if input.pointer_pressed => {
+                        RunState::Market
+                            if overlay_action_pressed(&input, viewport) =>
+                        {
                             session.advance_from_market();
                         }
-                        RunState::Defeated | RunState::Victory if input.pointer_pressed => {
+                        RunState::Defeated | RunState::Victory
+                            if overlay_action_pressed(&input, viewport) =>
+                        {
                             session.restart(viewport, 0x4854_4148);
                         }
                         RunState::Active => {
@@ -365,69 +369,39 @@ impl Game {
 
         match session.state {
             RunState::Active => {}
-            RunState::Market => {
-                frame.rectangle(
-                    [width * 0.2, height * 0.38],
-                    [width * 0.6, height * 0.22],
-                    Rgba::new(0.02, 0.04, 0.07, 0.88),
-                );
-                frame.text(
-                    "MARKET",
-                    [width * 0.5, height * 0.45],
-                    30.0,
-                    Rgba::rgb(255, 215, 0),
-                    TextAlign::Center,
-                );
-                frame.text(
-                    "TAP TO CONTINUE TO THE BOSS",
-                    [width * 0.5, height * 0.53],
-                    16.0,
-                    Rgba::rgb(255, 255, 255),
-                    TextAlign::Center,
-                );
-            }
-            RunState::Defeated => {
-                frame.rectangle(
-                    [width * 0.18, height * 0.38],
-                    [width * 0.64, height * 0.2],
-                    Rgba::new(0.08, 0.02, 0.03, 0.9),
-                );
-                frame.text(
-                    "RUN OVER",
-                    [width * 0.5, height * 0.46],
-                    32.0,
-                    Rgba::rgb(255, 90, 90),
-                    TextAlign::Center,
-                );
-                frame.text(
-                    "TAP TO RESTART",
-                    [width * 0.5, height * 0.53],
-                    16.0,
-                    Rgba::rgb(255, 255, 255),
-                    TextAlign::Center,
-                );
-            }
-            RunState::Victory => {
-                frame.rectangle(
-                    [width * 0.18, height * 0.38],
-                    [width * 0.64, height * 0.2],
-                    Rgba::new(0.02, 0.08, 0.04, 0.9),
-                );
-                frame.text(
-                    "ALL STAGES CLEARED",
-                    [width * 0.5, height * 0.46],
-                    24.0,
-                    Rgba::rgb(255, 215, 0),
-                    TextAlign::Center,
-                );
-                frame.text(
-                    "TAP TO PLAY AGAIN",
-                    [width * 0.5, height * 0.53],
-                    16.0,
-                    Rgba::rgb(255, 255, 255),
-                    TextAlign::Center,
-                );
-            }
+            RunState::Market => draw_state_overlay(
+                frame,
+                &ui,
+                width,
+                height,
+                "MARKET",
+                "Prepare for the next boss",
+                "CONTINUE",
+                Rgba::rgb(255, 215, 0),
+                UiButtonState::Ready,
+            ),
+            RunState::Defeated => draw_state_overlay(
+                frame,
+                &ui,
+                width,
+                height,
+                "RUN OVER",
+                "Your run has ended",
+                "RETRY",
+                Rgba::rgb(255, 105, 115),
+                UiButtonState::Danger,
+            ),
+            RunState::Victory => draw_state_overlay(
+                frame,
+                &ui,
+                width,
+                height,
+                "ALL STAGES CLEARED",
+                "You cleared the run",
+                "PLAY AGAIN",
+                Rgba::rgb(255, 215, 0),
+                UiButtonState::Selected,
+            ),
         }
     }
 }
@@ -463,6 +437,73 @@ fn class_at_position(position: [f32; 2], viewport: [f32; 2]) -> Option<ClassId> 
                 .contains(position)
                 .then_some(class)
         })
+}
+
+fn overlay_panel_bounds(width: f32, height: f32) -> UiRect {
+    let panel_width = (width * 0.72).min(320.0);
+    let panel_height = 172.0_f32.min(height * 0.36);
+    UiRect::new(
+        [
+            (width - panel_width) * 0.5,
+            (height - panel_height) * 0.5,
+        ],
+        [panel_width, panel_height],
+    )
+}
+
+fn overlay_action_bounds(width: f32, height: f32) -> UiRect {
+    let panel = overlay_panel_bounds(width, height);
+    let button_width = (panel.width * 0.62).min(220.0);
+    UiRect::new(
+        [
+            panel.x + (panel.width - button_width) * 0.5,
+            panel.y + panel.height - 54.0,
+        ],
+        [button_width, 44.0_f32.min(panel.height - 12.0)],
+    )
+}
+
+fn overlay_action_pressed(input: &FrameInput, viewport: [f32; 2]) -> bool {
+    input.pointer_pressed
+        && input.pointer_position.map_or(true, |position| {
+            overlay_action_bounds(viewport[0], viewport[1]).contains(position)
+        })
+}
+
+fn draw_state_overlay(
+    frame: &mut FrameBuilder,
+    ui: &UiPainter,
+    width: f32,
+    height: f32,
+    title: &str,
+    subtitle: &str,
+    action: &str,
+    title_color: Rgba,
+    button_state: UiButtonState,
+) {
+    let panel = overlay_panel_bounds(width, height);
+    ui.panel(frame, panel, true);
+    frame.text(
+        title,
+        [panel.x + panel.width * 0.5, panel.y + 54.0],
+        25.0,
+        title_color,
+        TextAlign::Center,
+    );
+    frame.text(
+        subtitle,
+        [panel.x + panel.width * 0.5, panel.y + 84.0],
+        13.0,
+        Rgba::rgb(190, 205, 220),
+        TextAlign::Center,
+    );
+    ui.button(
+        frame,
+        overlay_action_bounds(width, height),
+        action,
+        13.0,
+        button_state,
+    );
 }
 
 fn skill_button_bounds(index: usize, width: f32, height: f32) -> ([f32; 2], [f32; 2]) {
@@ -538,6 +579,25 @@ mod tests {
                 Some(class)
             );
         }
+    }
+
+    #[test]
+    fn overlay_action_bounds_are_shared_by_layout_and_hit_testing() {
+        let viewport = [360.0, 640.0];
+        let panel = overlay_panel_bounds(viewport[0], viewport[1]);
+        let button = overlay_action_bounds(viewport[0], viewport[1]);
+
+        assert!(panel.contains(button.center()));
+        assert!(button.contains(button.center()));
+        assert!(!button.contains([button.x - 1.0, button.center()[1]]));
+
+        let input = FrameInput::new(true, [0.0, 0.0])
+            .with_pointer_position(Some(button.center()));
+        assert!(overlay_action_pressed(&input, viewport));
+
+        let outside = FrameInput::new(true, [0.0, 0.0])
+            .with_pointer_position(Some([8.0, 8.0]));
+        assert!(!overlay_action_pressed(&outside, viewport));
     }
 
     #[test]
