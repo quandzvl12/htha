@@ -644,7 +644,9 @@ fn push_polyline(
     viewport: [f32; 2],
 ) {
     for pair in points.windows(2) {
-        push_line_segment(vertices, pair[0], pair[1], thickness, color, camera, viewport);
+        push_line_segment(
+            vertices, pair[0], pair[1], thickness, color, camera, viewport,
+        );
     }
 }
 
@@ -801,13 +803,7 @@ fn push_polygon(
         if let Some(triangles) = triangulate_polygon(&cleaned) {
             for triangle in triangles {
                 for point in triangle {
-                    vertices.push(Vertex::new(
-                        point,
-                        fill_color,
-                        [0.5, 0.5],
-                        camera,
-                        viewport,
-                    ));
+                    vertices.push(Vertex::new(point, fill_color, [0.5, 0.5], camera, viewport));
                 }
             }
         }
