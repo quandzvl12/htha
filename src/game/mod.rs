@@ -49,15 +49,27 @@ impl ActiveSkillVisual {
     }
 }
 
-fn warrior_skill_visual(class: ClassId, slot: usize) -> Option<SkillVisualKind> {
-    if class != ClassId::Warrior {
-        return None;
-    }
-    match slot {
-        0 => Some(SkillVisualKind::WarriorHaste),
-        1 => Some(SkillVisualKind::WarriorFortify),
-        2 => Some(SkillVisualKind::WarriorDomain),
-        _ => None,
+fn skill_visuals_for(class: ClassId, slot: usize) -> [Option<SkillVisualKind>; 2] {
+    match class {
+        ClassId::Warrior => [
+            match slot {
+                0 => Some(SkillVisualKind::WarriorHaste),
+                1 => Some(SkillVisualKind::WarriorFortify),
+                2 => Some(SkillVisualKind::WarriorDomain),
+                _ => None,
+            },
+            None,
+        ],
+        ClassId::Archer => match slot {
+            0 => [Some(SkillVisualKind::ArcherRing), None],
+            1 => [Some(SkillVisualKind::ArcherRain), None],
+            2 => [
+                Some(SkillVisualKind::ArcherBurst),
+                Some(SkillVisualKind::ArcherInvulnerability),
+            ],
+            _ => [None, None],
+        },
+        _ => [None, None],
     }
 }
 
@@ -129,8 +141,10 @@ impl Game {
                                     if session.use_skill(slot)
                                         == crate::game::runtime::SkillUseResult::Used
                                     {
-                                        if let Some(kind) =
-                                            warrior_skill_visual(session.character.class, slot)
+                                        for kind in
+                                            skill_visuals_for(session.character.class, slot)
+                                                .into_iter()
+                                                .flatten()
                                         {
                                             self.skill_visuals.push(ActiveSkillVisual::new(kind));
                                         }
@@ -277,6 +291,13 @@ impl Game {
                 frame.circle(center, radius, color);
                 frame.circle_outline(center, radius + 2.0, 2.0, Rgba::rgb(235, 235, 235));
             }
+            for visual in skill_visuals
+                .iter()
+                .filter(|visual| visual.kind == SkillVisualKind::ArcherRain)
+            {
+                let progress = (visual.elapsed / visual.duration()).clamp(0.0, 1.0);
+                draw_skill_effect(frame, center, visual.kind, progress);
+            }
 
             let hp_width = if enemy.model.is_boss {
                 86.0
@@ -356,6 +377,9 @@ impl Game {
         frame.circle(player, 17.0, Rgba::rgb(255, 205, 70));
         frame.circle_outline(player, 20.0, 3.0, Rgba::rgb(255, 255, 255));
         for visual in skill_visuals {
+            if visual.kind == SkillVisualKind::ArcherRain {
+                continue;
+            }
             let progress = (visual.elapsed / visual.duration()).clamp(0.0, 1.0);
             draw_skill_effect(frame, player, visual.kind, progress);
         }
@@ -831,16 +855,35 @@ mod tests {
     }
 
     #[test]
-    fn warrior_guard_and_domain_map_to_separate_visuals() {
+    fn warrior_and_archer_skill_slots_map_to_legacy_visual_sets() {
         assert_eq!(
-            warrior_skill_visual(ClassId::Warrior, 1),
-            Some(SkillVisualKind::WarriorFortify)
+            skill_visuals_for(ClassId::Warrior, 0),
+            [Some(SkillVisualKind::WarriorHaste), None]
         );
         assert_eq!(
-            warrior_skill_visual(ClassId::Warrior, 2),
-            Some(SkillVisualKind::WarriorDomain)
+            skill_visuals_for(ClassId::Warrior, 1),
+            [Some(SkillVisualKind::WarriorFortify), None]
         );
-        assert_eq!(warrior_skill_visual(ClassId::Archer, 0), None);
+        assert_eq!(
+            skill_visuals_for(ClassId::Warrior, 2),
+            [Some(SkillVisualKind::WarriorDomain), None]
+        );
+        assert_eq!(
+            skill_visuals_for(ClassId::Archer, 0),
+            [Some(SkillVisualKind::ArcherRing), None]
+        );
+        assert_eq!(
+            skill_visuals_for(ClassId::Archer, 1),
+            [Some(SkillVisualKind::ArcherRain), None]
+        );
+        assert_eq!(
+            skill_visuals_for(ClassId::Archer, 2),
+            [
+                Some(SkillVisualKind::ArcherBurst),
+                Some(SkillVisualKind::ArcherInvulnerability)
+            ]
+        );
+        assert_eq!(skill_visuals_for(ClassId::Mage, 0), [None, None]);
     }
 
     #[test]
