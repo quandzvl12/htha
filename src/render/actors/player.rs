@@ -23,6 +23,7 @@ pub fn draw_player_art(
         .chain(facing.iter())
         .all(|value| value.is_finite())
         || !game_time.is_finite()
+        || !matches!(class, ClassId::Warrior | ClassId::Archer)
     {
         return false;
     }
