@@ -30,6 +30,9 @@ use crate::{
 use self::{
     character::{definition, ClassId},
     class_skills::starting_skills,
+    progression::{
+        current_stage_name, dungeon_number, MAX_DUNGEONS, MAX_PLAYER_LEVEL,
+    },
     runtime::{GameSession, RunState},
     state::Screen,
 };
@@ -248,37 +251,9 @@ impl Game {
         skill_visuals: &[ActiveSkillVisual],
     ) {
         let ui = UiPainter::default();
-        frame.text(
-            &format!(
-                "STAGE {}   LV {}   GOLD {}   GEMS {}",
-                session.progression.stage, session.level.level, session.coins, session.gems
-            ),
-            [16.0, 26.0],
-            16.0,
-            Rgba::rgb(255, 226, 145),
-            TextAlign::Left,
-        );
-        frame.text(
-            &format!("KILLS {}", session.kills),
-            [width - 112.0, 52.0],
-            14.0,
-            Rgba::rgb(205, 220, 235),
-            TextAlign::Left,
-        );
+        draw_legacy_hud(frame, session, width);
 
-        let bar_width = (width * 0.28).clamp(100.0, 220.0);
-        ui.progress_bar(
-            frame,
-            UiRect::new([16.0, 44.0], [bar_width, 9.0]),
-            session.health_fraction(),
-            Rgba::rgb(225, 65, 75),
-        );
-        ui.progress_bar(
-            frame,
-            UiRect::new([16.0 + bar_width + 12.0, 44.0], [bar_width * 0.65, 9.0]),
-            session.mana_fraction(),
-            Rgba::rgb(65, 145, 235),
-        );
+
 
         // DUC now uses the source-derived Vịt Quỷ painter. Other kinds stay
         // visibly marked as migration fallbacks until their own Canvas routines land.
@@ -393,28 +368,14 @@ impl Game {
             TextAlign::Left,
         );
 
-        if let Some(boss) = session.enemies.iter().find(|enemy| enemy.model.is_boss) {
-            let bar_width = (width * 0.36).clamp(110.0, 280.0);
-            let bar_x = width * 0.5 - bar_width * 0.5;
-            frame.text(
-                &format!("DINH HANH  ·  TIER {}", boss.model.boss_tier),
-                [width * 0.5, 88.0],
-                12.0,
-                Rgba::rgb(255, 174, 174),
-                TextAlign::Center,
-            );
-            frame.rectangle([bar_x, 96.0], [bar_width, 5.0], Rgba::rgb(76, 35, 48));
-            frame.rectangle(
-                [bar_x, 96.0],
-                [bar_width * boss.health_fraction(), 5.0],
-                Rgba::rgb(235, 75, 105),
-            );
+        if session.enemies.iter().any(|enemy| enemy.model.is_boss) {
+            // The boss health display is part of draw_legacy_hud(), alongside HP/MANA/EXP.
         }
 
         if session.time_stop_remaining() > 0.0 {
             frame.text(
                 &format!("TIME STOP {:.1}s", session.time_stop_remaining()),
-                [width * 0.5, 118.0],
+                [width * 0.5, 150.0],
                 12.0,
                 Rgba::rgb(150, 215, 255),
                 TextAlign::Center,
@@ -422,7 +383,7 @@ impl Game {
         } else if session.skills_locked() {
             frame.text(
                 "SKILLS DISABLED",
-                [width * 0.5, 118.0],
+                [width * 0.5, 150.0],
                 12.0,
                 Rgba::rgb(255, 150, 150),
                 TextAlign::Center,
@@ -477,6 +438,256 @@ impl Game {
                 UiButtonState::Selected,
             ),
         }
+    }
+}
+
+fn draw_legacy_hud(frame: &mut FrameBuilder, session: &GameSession, width: f32) {
+    let margin = 10.0_f32.min(width * 0.04);
+    let gap = 6.0_f32.min(width * 0.02);
+    let inner_width = (width - margin * 2.0).max(1.0);
+    let dungeon_width = inner_width * 0.36;
+    let level_width = inner_width * 0.19;
+    let gem_width = inner_width * 0.19;
+    let coin_width = (inner_width - dungeon_width - level_width - gem_width - gap * 3.0)
+        .max(36.0);
+    let row_y = 8.0;
+    let row_height = 24.0;
+    let dungeon = dungeon_number(session.progression.stage);
+
+    draw_hud_pill(
+        frame,
+        [margin, row_y],
+        [dungeon_width, row_height],
+        "DUNGEON",
+        &format!("{dungeon}/{MAX_DUNGEONS}"),
+    );
+    let x_level = margin + dungeon_width + gap;
+    draw_hud_pill(
+        frame,
+        [x_level, row_y],
+        [level_width, row_height],
+        "CẤP",
+        &session.level.level.to_string(),
+    );
+    let x_gems = x_level + level_width + gap;
+    draw_hud_pill(
+        frame,
+        [x_gems, row_y],
+        [gem_width, row_height],
+        "✦",
+        &session.gems.to_string(),
+    );
+    let x_coins = x_gems + gem_width + gap;
+    draw_hud_pill(
+        frame,
+        [x_coins, row_y],
+        [coin_width, row_height],
+        "●",
+        &session.coins.to_string(),
+    );
+
+    frame.text(
+        &current_stage_name(session.progression.stage),
+        [width * 0.5, 43.0],
+        10.0,
+        Rgba::rgb(255, 240, 183),
+        TextAlign::Center,
+    );
+
+    let bar_x = margin;
+    let bar_width = inner_width;
+    let mut bar_y = 53.0;
+    draw_hud_bar(
+        frame,
+        [bar_x, bar_y],
+        [bar_width, 13.0],
+        "HP",
+        &format!("{:.0}/{:.0}", session.combat.hp, session.combat.max_hp),
+        session.health_fraction(),
+        Rgba::rgb(228, 79, 101),
+        Rgba::rgb(255, 154, 98),
+    );
+    bar_y += 17.0;
+    draw_hud_bar(
+        frame,
+        [bar_x, bar_y],
+        [bar_width, 13.0],
+        "MANA",
+        &format!("{:.0}/{:.0}", session.combat.mana, session.combat.max_mana),
+        session.mana_fraction(),
+        Rgba::rgb(77, 168, 232),
+        Rgba::rgb(162, 140, 255),
+    );
+    bar_y += 17.0;
+    let xp_fraction = if session.level.level >= MAX_PLAYER_LEVEL {
+        1.0
+    } else if session.level.xp_required > 0 {
+        (session.level.xp / session.level.xp_required as f64).clamp(0.0, 1.0) as f32
+    } else {
+        0.0
+    };
+    let xp_text = if session.level.level >= MAX_PLAYER_LEVEL {
+        "MAX".to_owned()
+    } else {
+        format!("{:.0} / {}", session.level.xp, session.level.xp_required)
+    };
+    draw_hud_bar(
+        frame,
+        [bar_x, bar_y],
+        [bar_width, 11.0],
+        &format!("EXP • CẤP {}", session.level.level),
+        &xp_text,
+        xp_fraction,
+        Rgba::rgb(63, 207, 122),
+        Rgba::rgb(232, 255, 106),
+    );
+
+    if let Some(boss) = session.enemies.iter().find(|enemy| enemy.model.is_boss) {
+        let panel_y = 106.0;
+        frame.rounded_rectangle(
+            [margin, panel_y],
+            [inner_width, 34.0],
+            10.0,
+            Rgba::new(0.20, 0.10, 0.17, 0.86),
+        );
+        frame.rounded_rectangle(
+            [margin + 1.0, panel_y + 1.0],
+            [inner_width - 2.0, 32.0],
+            9.0,
+            Rgba::new(0.10, 0.055, 0.09, 0.88),
+        );
+        frame.text(
+            &format!("☠ BOSS {}", boss.model.name.to_uppercase()),
+            [margin + 8.0, panel_y + 12.0],
+            10.0,
+            Rgba::rgb(255, 215, 160),
+            TextAlign::Left,
+        );
+        frame.text(
+            &format!("{:.0} / {:.0}", boss.combat.hp, boss.combat.max_hp),
+            [width - margin - 8.0, panel_y + 12.0],
+            9.0,
+            Rgba::rgb(255, 125, 130),
+            TextAlign::Left,
+        );
+        draw_hud_bar(
+            frame,
+            [margin + 7.0, panel_y + 18.0],
+            [inner_width - 14.0, 10.0],
+            "",
+            "",
+            boss.health_fraction(),
+            Rgba::rgb(199, 45, 77),
+            Rgba::rgb(255, 176, 77),
+        );
+    }
+}
+
+fn draw_hud_pill(
+    frame: &mut FrameBuilder,
+    origin: [f32; 2],
+    size: [f32; 2],
+    label: &str,
+    value: &str,
+) {
+    frame.rounded_rectangle(
+        origin,
+        size,
+        7.0,
+        Rgba::new(0.13, 0.105, 0.21, 0.88),
+    );
+    frame.rounded_rectangle(
+        [origin[0] + 1.0, origin[1] + 1.0],
+        [size[0] - 2.0, size[1] - 2.0],
+        6.0,
+        Rgba::new(0.13, 0.105, 0.21, 0.84),
+    );
+    frame.text(
+        label,
+        [origin[0] + 6.0, origin[1] + 9.0],
+        7.0,
+        Rgba::rgb(194, 190, 216),
+        TextAlign::Left,
+    );
+    frame.text(
+        value,
+        [origin[0] + 6.0, origin[1] + 20.0],
+        10.0,
+        Rgba::rgb(255, 212, 92),
+        TextAlign::Left,
+    );
+}
+
+fn draw_hud_bar(
+    frame: &mut FrameBuilder,
+    origin: [f32; 2],
+    size: [f32; 2],
+    label: &str,
+    value: &str,
+    fraction: f32,
+    start_color: Rgba,
+    end_color: Rgba,
+) {
+    let fraction = if fraction.is_finite() {
+        fraction.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let radius = size[1] * 0.5;
+    frame.rounded_rectangle(
+        origin,
+        size,
+        radius,
+        Rgba::new(0.14, 0.14, 0.20, 0.96),
+    );
+    let inner_origin = [origin[0] + 2.0, origin[1] + 2.0];
+    let inner_size = [(size[0] - 4.0).max(0.0), (size[1] - 4.0).max(0.0)];
+    let inner_radius = (inner_size[1] * 0.5).max(0.0);
+    if inner_size[0] <= 0.0 || inner_size[1] <= 0.0 {
+        return;
+    }
+    frame.rounded_rectangle(
+        inner_origin,
+        inner_size,
+        inner_radius,
+        Rgba::rgb(23, 23, 42),
+    );
+    let fill_width = inner_size[0] * fraction;
+    if fill_width > 0.0 {
+        frame.rounded_rectangle(
+            inner_origin,
+            [fill_width, inner_size[1]],
+            inner_radius.min(fill_width * 0.5),
+            start_color,
+        );
+        if fill_width > 2.0 {
+            frame.linear_gradient_rect(
+                inner_origin,
+                [fill_width, inner_size[1]],
+                inner_origin,
+                [inner_origin[0] + fill_width, inner_origin[1]],
+                start_color,
+                end_color,
+            );
+        }
+    }
+    if !label.is_empty() {
+        frame.text(
+            label,
+            [origin[0] + 7.0, origin[1] + size[1] * 0.73],
+            if size[1] <= 11.0 { 7.0 } else { 8.0 },
+            Rgba::rgb(255, 255, 255),
+            TextAlign::Left,
+        );
+    }
+    if !value.is_empty() {
+        frame.text(
+            value,
+            [origin[0] + size[0] - 7.0, origin[1] + size[1] * 0.73],
+            if size[1] <= 11.0 { 7.0 } else { 8.0 },
+            Rgba::rgb(255, 255, 255),
+            TextAlign::Left,
+        );
     }
 }
 
@@ -934,6 +1145,34 @@ mod tests {
         game.update(0.016, FrameInput::new(true, [0.0, 0.0]), [360.0, 640.0]);
         let frame = game.build_frame([360.0, 640.0]);
         assert!(frame.commands.len() > 12);
+    }
+
+    #[test]
+    fn battle_hud_contains_legacy_dungeon_resource_xp_and_boss_fields() {
+        let viewport = [360.0, 640.0];
+        let mut game = Game::new(viewport);
+        game.update(0.016, FrameInput::new(true, [0.0, 0.0]), viewport);
+        let session = game.session.as_mut().unwrap();
+        session.level.level = 3;
+        session.level.xp = 36.0;
+        session.level.xp_required = 152;
+        session.coins = 1234;
+        session.gems = 56;
+        let frame = game.build_frame(viewport);
+        let labels: Vec<&str> = frame
+            .commands
+            .iter()
+            .filter_map(|command| match command {
+                crate::render::frame::DrawCommand::Text { value, .. } => Some(value.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert!(labels.iter().any(|label| label.starts_with("DUNGEON")));
+        assert!(labels.contains(&"HP"));
+        assert!(labels.contains(&"MANA"));
+        assert!(labels.contains(&"EXP • CẤP 3"));
+        assert!(labels.contains(&"1234"));
+        assert!(labels.contains(&"56"));
     }
 
     #[test]
