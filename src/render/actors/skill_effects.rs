@@ -68,20 +68,12 @@ fn draw_warrior_slash(canvas: &mut Canvas2D<'_>, phase: f32, fade: f32) {
             3.5 - index * 0.22,
             color(1.0, 0.84, 0.42, alpha),
         );
-        let start = [
-            angle.cos() * (radius - 5.0),
-            angle.sin() * (radius - 5.0),
-        ];
+        let start = [angle.cos() * (radius - 5.0), angle.sin() * (radius - 5.0)];
         let end = [
             (angle + sweep).cos() * (radius + 8.0),
             (angle + sweep).sin() * (radius + 8.0),
         ];
-        canvas.stroke_line(
-            start,
-            end,
-            1.2,
-            color(1.0, 0.98, 0.82, alpha * 0.9),
-        );
+        canvas.stroke_line(start, end, 1.2, color(1.0, 0.98, 0.82, alpha * 0.9));
     }
     canvas.fill_radial_gradient(
         [0.0, 0.0],
@@ -167,7 +159,12 @@ fn draw_warrior_domain(canvas: &mut Canvas2D<'_>, phase: f32, fade: f32) {
             [ring_radius, ring_radius * 0.72],
             0.0,
             if ring == 0 { 3.0 } else { 1.5 },
-            color(1.0, 0.48 + ring as f32 * 0.12, 0.12, fade * (0.86 - ring as f32 * 0.17)),
+            color(
+                1.0,
+                0.48 + ring as f32 * 0.12,
+                0.12,
+                fade * (0.86 - ring as f32 * 0.17),
+            ),
         );
     }
     for index in 0..16 {
@@ -226,8 +223,18 @@ mod tests {
     #[test]
     fn invalid_or_complete_visual_progress_is_safe() {
         let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
-        draw_skill_effect(&mut frame, [f32::NAN, 0.0], SkillVisualKind::WarriorSlash, 0.5);
-        draw_skill_effect(&mut frame, [10.0, 10.0], SkillVisualKind::WarriorSlash, f32::NAN);
+        draw_skill_effect(
+            &mut frame,
+            [f32::NAN, 0.0],
+            SkillVisualKind::WarriorSlash,
+            0.5,
+        );
+        draw_skill_effect(
+            &mut frame,
+            [10.0, 10.0],
+            SkillVisualKind::WarriorSlash,
+            f32::NAN,
+        );
         assert!(frame.finish().commands.is_empty());
     }
 }
