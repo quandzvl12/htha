@@ -631,7 +631,9 @@ mod tests {
         let game = Game::new(layout.logical_size());
         let frame = game.build_frame(physical);
         assert_eq!(frame.camera, layout.camera());
-        let physical_bottom = frame.camera.world_to_screen([360.0, layout.logical_size()[1]]);
+        let physical_bottom = frame
+            .camera
+            .world_to_screen([360.0, layout.logical_size()[1]]);
         assert!((physical_bottom[0] - physical[0]).abs() < 0.01);
         assert!((physical_bottom[1] - physical[1]).abs() < 0.01);
     }
