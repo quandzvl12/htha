@@ -5,6 +5,7 @@ use bytemuck::{Pod, Zeroable};
 use super::{
     camera::Camera2D,
     frame::{DrawCommand, Frame, Rgba, TextAlign, UvRect},
+    font::{FontAtlas, FONT_ATLAS_TEXTURE_KEY},
 };
 
 #[repr(C)]
@@ -45,6 +46,16 @@ pub struct GeometryBatch {
 }
 
 pub fn frame_batches(frame: &Frame, viewport: [f32; 2]) -> Vec<GeometryBatch> {
+    frame_batches_with_font(frame, viewport, None)
+}
+
+/// Build ordered geometry batches, using a TrueType atlas for text when one is available.
+/// The legacy bitmap path remains as a deterministic fallback on systems without a font.
+pub fn frame_batches_with_font(
+    frame: &Frame,
+    viewport: [f32; 2],
+    font: Option<&FontAtlas>,
+) -> Vec<GeometryBatch> {
     if !frame.camera.is_valid()
         || !viewport
             .iter()
@@ -131,17 +142,32 @@ pub fn frame_batches(frame: &Frame, viewport: [f32; 2]) -> Vec<GeometryBatch> {
                 && finite_color(*color)
                 && !value.is_empty() =>
             {
-                let batch = batch_for(&mut batches, None);
-                push_text(
-                    batch,
-                    value,
-                    *position,
-                    *font_size,
-                    *color,
-                    *alignment,
-                    frame.camera,
-                    viewport,
-                );
+                if let Some(font) = font {
+                    let batch = batch_for(&mut batches, Some(FONT_ATLAS_TEXTURE_KEY));
+                    push_font_text(
+                        batch,
+                        font,
+                        value,
+                        *position,
+                        *font_size,
+                        *color,
+                        *alignment,
+                        frame.camera,
+                        viewport,
+                    );
+                } else {
+                    let batch = batch_for(&mut batches, None);
+                    push_text(
+                        batch,
+                        value,
+                        *position,
+                        *font_size,
+                        *color,
+                        *alignment,
+                        frame.camera,
+                        viewport,
+                    );
+                }
             }
             _ => {}
         }
@@ -303,6 +329,29 @@ fn push_ring(
         let i1 = Vertex::new(inner1, color, [0.5, 0.5], camera, viewport);
         let o1 = Vertex::new(outer1, color, [0.5, 0.5], camera, viewport);
         vertices.extend_from_slice(&[i0, o0, o1, i0, o1, i1]);
+    }
+}
+
+fn push_font_text(
+    vertices: &mut Vec<Vertex>,
+    font: &FontAtlas,
+    value: &str,
+    position: [f32; 2],
+    font_size: f32,
+    color: Rgba,
+    alignment: TextAlign,
+    camera: Camera2D,
+    viewport: [f32; 2],
+) {
+    for glyph in font.layout_text(value, position, font_size, alignment) {
+        push_sprite(
+            vertices,
+            glyph.destination,
+            glyph.uv,
+            color,
+            camera,
+            viewport,
+        );
     }
 }
 
