@@ -6,7 +6,11 @@ use bytemuck::cast_slice;
 use winit::{dpi::PhysicalSize, window::Window};
 
 use super::{
-    backend::GraphicsBackend, frame::Frame, geometry::frame_batches, texture::TextureData,
+    backend::GraphicsBackend,
+    font::{FontAtlas, FONT_ATLAS_TEXTURE_KEY},
+    frame::Frame,
+    geometry::frame_batches_with_font,
+    texture::TextureData,
 };
 
 const WHITE_TEXTURE_KEY: &str = "__htah_white";
@@ -34,6 +38,7 @@ pub struct WgpuRenderer {
     texture_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     textures: HashMap<String, GpuTexture>,
+    font_atlas: Option<FontAtlas>,
     /// Reused across frames so the hot render loop does not recreate GPU buffers.
     frame_vertex_buffers: Vec<FrameVertexBuffer>,
     size: PhysicalSize<u32>,
@@ -157,13 +162,13 @@ impl WgpuRenderer {
         });
 
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("HTAH pixel-art sampler"),
+            label: Some("HTAH linear sprite and font sampler"),
             address_mode_u: wgpu::AddressMode::ClampToEdge,
             address_mode_v: wgpu::AddressMode::ClampToEdge,
             address_mode_w: wgpu::AddressMode::ClampToEdge,
-            mag_filter: wgpu::FilterMode::Nearest,
-            min_filter: wgpu::FilterMode::Nearest,
-            mipmap_filter: wgpu::FilterMode::Nearest,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
 
@@ -226,10 +231,30 @@ impl WgpuRenderer {
             texture_layout,
             sampler,
             textures: HashMap::new(),
+            font_atlas: None,
             frame_vertex_buffers: Vec::new(),
             size,
         };
         renderer.upload_texture_rgba8(WHITE_TEXTURE_KEY, 1, 1, &[255, 255, 255, 255])?;
+
+        match FontAtlas::load_platform_default() {
+            Ok(font_atlas) => {
+                let font_texture = font_atlas.texture_data().clone();
+                renderer.upload_texture_data(FONT_ATLAS_TEXTURE_KEY, &font_texture)?;
+                eprintln!(
+                    "HTAH loaded Unicode font atlas from {}",
+                    font_atlas
+                        .source()
+                        .map(|path| path.display().to_string())
+                        .unwrap_or_else(|| "memory".to_owned())
+                );
+                renderer.font_atlas = Some(font_atlas);
+            }
+            Err(error) => {
+                eprintln!("HTAH font atlas unavailable; using bitmap fallback: {error}");
+            }
+        }
+
         Ok(renderer)
     }
 
@@ -390,7 +415,11 @@ impl WgpuRenderer {
         let view = surface_texture
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
-        let batches = frame_batches(frame, [self.size.width as f32, self.size.height as f32]);
+        let batches = frame_batches_with_font(
+            frame,
+            [self.size.width as f32, self.size.height as f32],
+            self.font_atlas.as_ref(),
+        );
         let maximum_buffer_size = self.device.limits().max_buffer_size;
 
         for (index, batch) in batches.iter().enumerate() {
