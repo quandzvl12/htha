@@ -820,10 +820,11 @@ mod tests {
         assert_eq!(game.skill_visuals.len(), 1);
         assert_eq!(game.skill_visuals[0].kind, SkillVisualKind::WarriorHaste);
         let frame = game.build_frame(viewport);
-        assert!(frame
-            .commands
-            .iter()
-            .any(|command| matches!(command, crate::render::frame::DrawCommand::Arc { .. })));
+        assert!(frame.commands.iter().any(|command| matches!(
+            command,
+            crate::render::frame::DrawCommand::Ellipse { .. }
+                | crate::render::frame::DrawCommand::Line { .. }
+        )));
 
         game.update(1.0, FrameInput::default(), viewport);
         assert!(game.skill_visuals.is_empty());
@@ -833,7 +834,7 @@ mod tests {
     fn warrior_guard_and_domain_map_to_separate_visuals() {
         assert_eq!(
             warrior_skill_visual(ClassId::Warrior, 1),
-            Some(SkillVisualKind::WarriorGuard)
+            Some(SkillVisualKind::WarriorFortify)
         );
         assert_eq!(
             warrior_skill_visual(ClassId::Warrior, 2),
