@@ -4,8 +4,8 @@ use bytemuck::{Pod, Zeroable};
 
 use super::{
     camera::Camera2D,
-    frame::{DrawCommand, Frame, Rgba, TextAlign, UvRect},
     font::{FontAtlas, FONT_ATLAS_TEXTURE_KEY},
+    frame::{DrawCommand, Frame, Rgba, TextAlign, UvRect},
 };
 
 #[repr(C)]
