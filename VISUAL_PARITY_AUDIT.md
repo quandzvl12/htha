@@ -1,0 +1,328 @@
+# HTAH Visual Parity Audit
+
+> Audit baseline: `rust-native-migration` at `ba0ab0a896a97c2e4e968cd6dbf1d0680772381d`.
+> Legacy source: `main/index.html`, blob `cec37c83ffaff1a4c3ba09e0bb4321fa9a117c85`.
+> The same `index.html` blob is present on `rust-native-migration`; the migration branch has not replaced or edited the original game file.
+
+## 1. Executive findings
+
+- The legacy `index.html` contains 8,935 lines and 1,802,905 characters. Its main game view is a single `<canvas id="game">` using Canvas 2D.
+- The original game renders most world art procedurally. There is no complete exported world/character sprite pack in the Rust branch: the recursive `assets/` tree contains only `shaders/basic.wgsl`. The root `icon.png` is an application icon, not a game atlas.
+- The legacy application code contains 85 named game-level draw/render/UI functions in the audited range, plus lower-level Canvas path helpers, procedural scene generators, and optimization/cache wrappers. A whole-file regex also detects bundled/minified functions; that larger count must not be mistaken for 519 game-specific rendering features.
+- Legacy class and enemy gameplay definitions are already represented in Rust (9 classes and 8 enemy profiles), but their artwork is not: the current Rust scene still uses circles and rectangles for the player, enemies, shots, and hazards.
+- Rust has a WGPU textured 2D pipeline, sprite/atlas/animation data structures, and camera support, but the game does not yet connect original artwork or animation clips to those systems.
+- The current Rust font path tessellates a built-in 5×7 glyph table. It supports only a small ASCII subset; Vietnamese diacritics and many Unicode glyphs become blank.
+- The original design is portrait-first (logical 360×640). The Rust app currently declares a 960×540 landscape reference size and sends physical window coordinates directly into game layout/hit-testing.
+
+**Conclusion:** gameplay data parity is ahead of visual parity. The native branch is a renderer smoke test, not a visual migration of HTAH. Do not add new gameplay systems until the audit is converted into working native visuals and the visual parity gates are met.
+
+## 2. Legacy data inventory
+
+### 2.1 Playable classes
+
+The legacy `classes` definition and Rust `ClassId::ALL` / `CLASS_DEFINITIONS` contain the same nine classes:
+
+| Key | Display name | Rust gameplay definition | Native artwork |
+|---|---|---|---|
+| `warrior` | Chiến Binh | Present | Missing |
+| `archer` | Cung Thủ | Present | Missing |
+| `mage` | Pháp Sư | Present | Missing |
+| `hero` | Anh Hùng | Present | Missing |
+| `summoner` | Triệu Hồi Sư | Present | Missing |
+| `goon` | Tâm Goon | Present | Missing |
+| `slime` | Slime | Present | Missing |
+| `hakaishin` | Thần Huỷ Diệt (Hakaishin) | Present | Missing |
+| `god` | Đấng Tối Cao | Present | Missing |
+
+Legacy source: class definitions around lines 1206–1222. Rust source: `src/game/character.rs`. Rust has class stats and identity; it does not yet reproduce the class-specific Canvas compositions from `drawPlayer` and its child draw functions.
+
+### 2.2 Enemy profiles
+
+The following eight legacy profiles match Rust `EnemyKind` / `ENEMY_PROFILES`:
+
+| Key | Display name | Rust profile | Native artwork |
+|---|---|---|---|
+| `duc` | Đức | Present | Missing |
+| `tayhung` | Tày Hùng | Present | Missing |
+| `dinhhanh` | Dinh Hành | Present | Missing |
+| `quan` | Quân | Present | Missing |
+| `duy` | Duy | Present | Missing |
+| `tam` | Tâm | Present | Missing |
+| `nghia` | Nghĩa | Present | Missing |
+| `thanh` | Thành | Present | Missing |
+
+Legacy source: `enemyProfiles` around lines 1196–1205. Rust source: `src/game/enemy.rs`. This table is the gameplay profile inventory, not the full visual variant inventory: legacy visual routines also include duck, pig/orc, turtle, snail, demon lord, zombie, and summon creature artwork.
+
+### 2.3 World, environments, and stage progression
+
+- World dimensions in the legacy game: `WW = 2600`, `WH = 2600`.
+- Progression naming: 20 region names × 16 aspect names, with 300 dungeons and 10 stages per dungeon (up to 3,000 stages).
+- Environment palettes: 12 procedural `THEMES` plus a separate `MARKET_THEME`.
+- Prop kinds: `tree`, `deadtree`, `rock`, `crystal`, `mush`, `stone`, `pillar`, `brazier`.
+- Ground/decor kinds: `grass`, `skull`, `bone`, `mush`, `rune`, `crack`, `puddle`, `ember`.
+- The generator creates a tiled ground texture, randomized decorations and obstacles, a border, fog blobs, embers, and a market variant. Rendering includes camera following, viewport culling, world clipping, edge darkening, lights, fog, and a minimap.
+- Market scene objects include NPCs, chests, and a portal.
+
+The region and aspect name arrays are in the legacy source around lines 1191–1195. Theme, ground, prop, and scene generation are around lines 3490–3538.
+
+### 2.4 Projectiles, summons, and effects
+
+Projectile drawing branches in `drawShot` include: `bullet`, `blade`, `fireball`, `meteor`, `voidOrb`, `bossSlash`, `beam`, `dart`, `arrow`, `godhole`, `godverse`, `godgalaxy`, and `godmulti`.
+
+Summon/companion visuals include `ally`, `servant`, `golem`, `skeleton`, `wolf`, `tiger`, and `phoenix`; special ally drawings include Artoria, Gilgamesh, and Enkidu. Pets have a separate drawing routine.
+
+The effect inventory includes boss warning/damage hazards, zones, melee arcs, hit/skill effects, particles, float/damage/heal text, heart pickups, loot/gem drops, Hakai aura/orbs, light/fog/border glow, screen transitions, and boss-specific effects. These are not currently reproduced by the Rust draw path.
+
+## 3. Legacy draw/render/UI function inventory
+
+The line numbers below refer to `main/index.html` at the audit baseline.
+
+### 3.1 World generation, camera, and scene composition
+
+| Legacy function | Line | Purpose | Proposed native destination |
+|---|---:|---|---|
+| `mkSprite` | 3490 | Procedural radial sprite generation | `render/procedural.rs` / texture cache |
+| `buildGround` | 3491 | Procedural tiled ground texture | `game/world.rs` + GPU texture |
+| `genWorld` | 3504 | Select theme and generate props/decor/fog/border | `game/world.rs` |
+| `_pgBuild` | 3528 | Spatial buckets for props | `game/world.rs` spatial index |
+| `pushOut` | 3532 | Resolve actor/prop overlap | `game/world.rs` |
+| `updateCamera` | 3538 | Smooth camera following | `render/camera.rs` + scene state |
+| `vis` | 3539 | Viewport visibility culling | `render/scene.rs` |
+| `drawWorld` | 3540 | Ground, decor, clipping, edge vignette | `render/scene.rs` |
+| `drawDecor` | 3554 | Ground decals, runes, mushrooms, cracks, embers | `render/world_art.rs` |
+| `drawProp` | 3566 | Trees, rocks, crystals, pillars, braziers | `render/world_art.rs` |
+| `drawBorderTree` | 3613 | World boundary objects | `render/world_art.rs` |
+| `drawLights` | 3614 | Environmental light sprites | `render/effects.rs` |
+| `drawFog` | 3619 | Animated fog | `render/effects.rs` |
+| `drawBorderGlow` | 3624 | Boundary glow | `render/effects.rs` |
+| `drawScreenFx` | 3625 | Full-screen visual overlays | `render/effects.rs` |
+| `drawMinimap` | 3643 | Cached terrain + actor markers | `ui/minimap.rs` |
+| `draw` | 3653 | Main scene painter and draw ordering | `game/scene.rs` |
+
+### 3.2 Player and playable-class artwork
+
+| Legacy function | Line | Purpose | Proposed native destination |
+|---|---:|---|---|
+| `drawPlayer` | 3672 | Player actor entry point | `render/actors/player.rs` |
+| `drawHakaiEffects` | 3699 | Hakai class-specific aura/orbs | `render/actors/hakaishin.rs` |
+| `drawHakaishin` | 3720 | Hakaishin character body | `render/actors/hakaishin.rs` |
+| `drawFace` | 3739 | Shared face features | `render/actors/parts.rs` |
+| `drawWarrior` | 3747 | Warrior artwork | `render/actors/player.rs` |
+| `drawArcher` | 3754 | Archer artwork | `render/actors/player.rs` |
+| `drawMage` | 3762 | Mage artwork | `render/actors/player.rs` |
+| `drawGod` | 3771 | God-class artwork and effects | `render/actors/player.rs` |
+| `drawHero` | 3811 | Hero artwork | `render/actors/player.rs` |
+| `drawSummoner` | 3835 | Summoner artwork | `render/actors/player.rs` |
+| `drawSlime` | 3851 | Slime artwork/forms | `render/actors/player.rs` |
+| `drawGenericHero` | 3898 | Shared hero fallback/composition | `render/actors/parts.rs` |
+| `drawDragonKnight` | 3916 | Dragon-knight form/art | `render/actors/player.rs` |
+| `drawGoon` | 3935 | Goon artwork | `render/actors/player.rs` |
+
+### 3.3 Enemy and creature artwork
+
+| Legacy function | Line | Purpose | Proposed native destination |
+|---|---:|---|---|
+| `drawWolfArt` | 3950 | Wolf summon/pet | `render/actors/creatures.rs` |
+| `drawTigerArt` | 3963 | Tiger summon/pet | `render/actors/creatures.rs` |
+| `drawPhoenixArt` | 3978 | Phoenix summon/pet | `render/actors/creatures.rs` |
+| `drawGolemArt` | 3992 | Golem summon | `render/actors/creatures.rs` |
+| `drawEnemy` | 4007 | Enemy drawing dispatch | `render/actors/enemies.rs` |
+| `drawDuck` | 4020 | Duck creature artwork | `render/actors/enemies.rs` |
+| `drawPigOrc` | 4041 | Pig/orc artwork | `render/actors/enemies.rs` |
+| `drawTurtle` | 4059 | Turtle artwork | `render/actors/enemies.rs` |
+| `drawSnail` | 4077 | Snail artwork | `render/actors/enemies.rs` |
+| `drawDemonLord` | 4099 | Demon-lord/boss artwork | `render/actors/enemies.rs` |
+| `drawTayHung` | 4150 | Tày Hùng artwork | `render/actors/enemies.rs` |
+| `drawThanh` | 4183 | Thành artwork | `render/actors/enemies.rs` |
+| `drawZombie` | 4227 | Zombie artwork | `render/actors/enemies.rs` |
+| `drawEnemyArt` | 4260 | Enemy animation/art dispatch | `render/actors/enemies.rs` |
+
+### 3.4 Combat, pickups, allies, and market objects
+
+| Legacy function | Line | Purpose | Proposed native destination |
+|---|---:|---|---|
+| `drawPet` | 1978 | Equipped/following pet | `render/actors/pet.rs` |
+| `drawHazard` | 2260 | Boss hazard/warning | `render/effects.rs` |
+| `drawAlly` | 2590 | Ally actor | `render/actors/allies.rs` |
+| `drawArtoria` | 2612 | Artoria ally artwork | `render/actors/allies.rs` |
+| `drawGilgamesh` | 2693 | Gilgamesh ally artwork | `render/actors/allies.rs` |
+| `drawEnkidu` | 2774 | Enkidu ally artwork | `render/actors/allies.rs` |
+| `drawFx` | 2856 | Skill/impact effect dispatch | `render/effects.rs` |
+| `drawShot` | 4296 | Player/enemy projectile artwork | `render/actors/projectiles.rs` |
+| `drawZone` | 4364 | Persistent area/zone visuals | `render/effects.rs` |
+| `drawHeart` | 4371 | Heart pickup | `render/items/drops.rs` |
+| `drawMeleeFx` | 4376 | Melee slash arc | `render/effects.rs` |
+| `drawSkeletonArt` | 4382 | Skeleton summon | `render/actors/creatures.rs` |
+| `drawSummons` | 4392 | Summon/servant drawing dispatcher | `render/actors/allies.rs` |
+| `drawDrop` | 4408 | Gem/XP-type drop | `render/items/drops.rs` |
+| `drawLootDrop` | 4409 | Rarity-colored item drop | `render/items/drops.rs` |
+| `drawNpc` | 4417 | Market NPCs | `render/actors/market.rs` |
+| `drawChest` | 4450 | Market chest | `render/actors/market.rs` |
+| `drawPortal` | 4461 | Stage portal | `render/actors/market.rs` |
+| `drawAllyCircles` | 6747 | Multiplayer ally markers/overlays | `render/multiplayer.rs` |
+| `drawWith` | 6781 | Multiplayer composite scene drawing | `game/scene.rs` / `render/multiplayer.rs` |
+
+### 3.5 Text, particles, HUD, panels, and top-level UI renderers
+
+| Legacy function | Line | Purpose | Proposed native destination |
+|---|---:|---|---|
+| `floatText` | 2270 | Floating damage/heal/status text | `render/effects.rs` + font |
+| `addParticles` | 2272 | Particle creation | `game/effects.rs` |
+| `renderLevelChoices` | 2305 | Level-up skill choices | `ui/level_up.rs` |
+| `updateHud` | 3455 | HP/MP/XP, stage, currencies and skill states | `ui/hud.rs` |
+| `loop` | 4471 | Legacy animation/game loop | `game/scene.rs` + native event loop |
+| `renderPlayerProfile` | 1329 | Player profile panel | `ui/profile.rs` |
+| `renderLeaderboard` | 1632 | Leaderboard panel | `ui/leaderboard.rs` |
+| `renderAchv` | 1691 | Achievement panel | `ui/achievements.rs` |
+| `renderSkillButtons` | 1888 | Dynamic skill button layout/content | `ui/hud.rs` |
+| `renderShop` | 4663 | Shop tabs/cards | `ui/shop.rs` |
+| `renderRevivePicker` | 4778 | Revive selection | `ui/revive.rs` |
+| `renderEquipPanel` | 4855 | Equipment panel | `ui/inventory.rs` |
+| `renderPetEquipPanel` | 4945 | Pet equipment panel | `ui/inventory.rs` |
+| `renderBagSideStats` | 4981 | Inventory side stats | `ui/inventory.rs` |
+| `renderBagStats` | 4997 | Inventory stats | `ui/inventory.rs` |
+| `renderBag` | 5022 | Inventory/bag grid | `ui/inventory.rs` |
+| `paintClearPanel` | 5667 | Stage-clear overlay painter | `ui/game_overlays.rs` |
+| `labelSprite` | 5751 | Cached canvas text sprites | `render/font.rs` |
+| `renderLobbyAdmin` | 6963 | Multiplayer lobby admin UI | `ui/multiplayer.rs` |
+| `renderRunePanel` | 7584 | Rune system panel | `ui/runes.rs` |
+| `renderRuneEquipBoard` | 7603 | Rune equipment board | `ui/runes.rs` |
+| `renderRuneBonus` | 7636 | Rune bonus display | `ui/runes.rs` |
+| `renderRuneBag` | 7651 | Rune inventory | `ui/runes.rs` |
+| `render` | 8857 | Late-stage title/overlay render wrapper | `ui/title.rs` after source verification |
+
+Other named visual helpers that do not use the `draw`/`render` prefix: `pg` (polygon path), `el` (ellipse), `glowEye`, `aura`, `flames`, `glowLine`, `mkSprite`, `buildGround`, `genWorld`, `pushOut`, `updateCamera`, `vis`, `labelSprite`, `_mkSprite`, `_bake`, plus the quality-level sprite-cache/warm-up wrappers around `drawProp`, `drawDecor`, `drawEnemyArt`, and `drawShot`. These helpers are part of visual parity even though they are not separate top-level draw dispatchers.
+
+## 4. HUD and UI inventory
+
+### 4.1 In-game HUD and touch controls
+
+The following legacy element IDs are the first-pass native HUD contract:
+
+`hud`, `stage`, `stage-max`, `stageText`, `level`, `gems`, `coins`, `hp-bar`, `mana-bar`, `xp-bar`, `xp-label`, `xp-text`, `boss-hud`, `boss-hp-bar`, `boss-hp-text`, `skills`, `bottom-ui`, `upgrade-strip`, `power-btn`, `speed-btn`, `health-btn`, `joy-zone`, `joystick`, `stick`, `toast`, `npc-prompt`, `challenge-timer-pill`, `challenge-timer`, `gameover`.
+
+Core panels and screens include login/register/guest, class selection, profile, shop, bag/inventory, equipment and item detail, rune panel/board/bag, achievements, leaderboard, multiplayer lobby/room/revive/overlays, admin and lobby admin, revive picker, level-up choices, stage-clear/game-over overlays, graphics quality controls, save export/import/restore, pet equipment, and challenge controls. These are separate UI surfaces; rendering only the basic class cards and battle HUD does not count as full UI parity.
+
+### 4.2 Legacy HTML/CSS screen groups
+
+The legacy interface is not just the canvas. HTML/CSS lays out app/login/class/profile layers, HUD and bottom controls, joystick touch area, buttons, inventory/shop/modals, multiplayer panels, and overlays around the single canvas. The native UI port must preserve their hierarchy, spacing, typography, colors, touch targets, and state transitions; do not replace them with a generic collection of rectangles.
+
+## 5. Current Rust implementation comparison
+
+| Feature | Existing Rust source | Current state vs legacy |
+|---|---|---|
+| Nine class IDs and base stats | `src/game/character.rs` | Data present (9/9); class art missing |
+| Eight enemy profile models | `src/game/enemy.rs` | Data present (8/8); enemy art missing |
+| Combat/session models | `src/game/runtime.rs` | Partial gameplay model; visual dispatch is separate |
+| Main menu and battle frame | `src/game/mod.rs` | Minimal native class cards and a simple arena only |
+| Main player | `src/game/mod.rs::draw_session` | Yellow circle + outline placeholder |
+| Enemies | `src/game/mod.rs::draw_session` | Colored circles + health bars, not their unique art |
+| Player/hostile shots | `src/game/mod.rs::draw_session` | Circles; projectile variants are not visually distinguished |
+| Boss hazard | `src/game/mod.rs::draw_session` | Translucent circle/ring, not the original warning/attack design |
+| World/map | `src/game/mod.rs` | Missing; current battle frame draws a 64-pixel grid |
+| HUD | `src/game/mod.rs::draw_session` | Stage/level/currency/HP/MP/kills and 3 skill boxes only |
+| Shop/inventory/profile/runes/multiplayer UI | `src/game/*`, `src/items/*` | Some gameplay/data modules exist; legacy UI is not ported |
+| Sprite command | `src/render/frame.rs` | Primitive exists |
+| Atlas mapping | `src/render/atlas.rs` | Region/UV utility exists; no legacy atlas is registered |
+| Animation clock | `src/render/animation.rs` | Utility exists; not connected to player/enemy visuals |
+| Texture loading/upload | `src/render/texture.rs`, `src/render/wgpu_renderer.rs` | PNG/JPEG texture path exists; no game art pack is loaded |
+| Camera transform | `src/render/camera.rs` | Utility exists; current `Game::build_frame` does not set a scene camera |
+| Shapes/geometry | `src/render/geometry.rs` | Rectangle/circle/ring/sprite/text geometry only; no original path/gradient/effect feature set yet |
+| Font | `src/render/geometry.rs::glyph_rows` | 5×7 bitmap subset, not a full Vietnamese-capable font |
+| Native host/input | `src/lib.rs`, `src/input.rs` | Winit event loop and touch stick exist; screen coordinates are not normalized to the legacy portrait logical space |
+| Logical reference size | `src/config.rs` | 960×540 landscape; legacy is portrait 360×640 |
+| Game assets | `assets/` | Only `shaders/basic.wgsl`; original procedural art and UI assets not ported |
+
+### 5.1 Exact current draw path
+
+- `Game::build_frame` in `src/game/mod.rs` builds the frame using the supplied viewport dimensions directly and does not install a camera.
+- `draw_session` paints a top bar, text HUD, HP/MP bars, grid lines, enemies, hazards, both projectile sets, player, three skill boxes, and simple market/defeat/victory panels.
+- `frame_batches` and `frame_vertices` in `src/render/geometry.rs` produce the geometry. Text is expanded into 5×7 glyph rectangles.
+- `WgpuRenderer::render` in `src/render/wgpu_renderer.rs` submits the batches to a WGPU surface.
+- `src/lib.rs::NativeApp::redraw` passes the physical window dimensions directly to game update/build-frame, while pointer/touch positions arrive in screen coordinates.
+
+### 5.2 Current missing renderer capabilities
+
+The legacy painter uses paths, polygons, ellipses, gradients, shadow/glow, rotation/translation, clipping, per-command alpha, animated procedural details, cached offscreen sprites, and a large font/UI layout system. The current frame command vocabulary is limited to Rectangle, Circle, CircleOutline, Sprite, and Text. The first G1 pass must establish a portrait logical coordinate system and robust responsive layout; subsequent renderer increments can add path/ellipse/gradient/blend/clip primitives only when tied to audited legacy functions.
+
+## 6. Legacy-to-native conversion map
+
+The conversion is intentionally split into systems instead of mechanically translating each Canvas call one-for-one.
+
+| Legacy area | Native owner to create/extend | Shared renderer feature required |
+|---|---|---|
+| Canvas size, DPR, resize/orientation | `render/viewport.rs`, `src/lib.rs` | Logical-to-physical transform, safe area/orientation handling |
+| World camera and culling | `render/camera.rs`, `game/world.rs` | Camera matrix, clip/viewport culling |
+| Ground/theme/props/decor | `game/world.rs`, `render/world_art.rs` | Texture upload, sprite cache, paths/ellipses, repeat sampling |
+| Class art and animation | `render/actors/player.rs` | Atlas/sprite, frame animation, transform, alpha |
+| Enemy art and bosses | `render/actors/enemies.rs` | Atlas/sprite, animation, glow, status overlays |
+| Pet/ally/summon | `render/actors/allies.rs`, `render/actors/pet.rs` | Sprite animation, depth ordering |
+| Projectiles and combat VFX | `render/actors/projectiles.rs`, `render/effects.rs` | Rotation, path/line, particles, gradients, blend |
+| HUD/joystick/skill buttons | `ui/hud.rs`, `ui/controls.rs` | Layout constraints, nine-patch/panel, text measurement |
+| Shop/bag/equipment/runes/profile | `ui/*` | Scrollable panels, icon grid, text/font, touch hitboxes |
+| Lobby/multiplayer overlays | `ui/multiplayer.rs`, `render/multiplayer.rs` | Layered UI and remote actor rendering |
+| Toast/level-up/clear/game-over | `ui/game_overlays.rs` | Modal layers, transitions, animated text |
+| Text and labels | `render/font.rs` | UTF-8 glyph coverage, glyph metrics, kerning, batching |
+| Procedural Canvas caches | `render/cache.rs` | Offscreen texture generation/cache invalidation |
+
+## 7. G1 — Renderer and UI foundation plan
+
+### G1.1 Portrait coordinate system (first micro-stage)
+
+- Change the logical reference size to 360×640.
+- For portrait devices, preserve 360 logical units of width and derive visible logical height from the actual aspect ratio; do not stretch the scene.
+- For landscape/square windows, contain the 360×640 portrait view and center it, leaving explicit letterbox bars rather than distorting UI.
+- Use one `ViewportLayout` for rendering and inverse pointer conversion. Camera transform and hit-tests must use the same logical coordinate space.
+- Scale the virtual joystick radius with the physical/logical scale.
+- Add tests for 360×640, tall portrait (for example 412×915), landscape, invalid dimensions, and physical↔logical round-trips.
+- Remove the temporary battle grid. Until world art is ported, keep the remaining circle actors clearly identified in code as smoke-test placeholders; do not add gameplay content to that scene.
+
+### G1.2 Typography
+
+- Replace the 5×7 placeholder with a real font rasterization/atlas path.
+- Support Vietnamese UTF-8, combining marks/diacritics, digits, punctuation, and icons required by the audited UI.
+- Provide text measurement and baseline metrics so layout can avoid clipped/overlapping labels.
+- Validate at small phone sizes and all 9 class names.
+
+### G1.3 Sprite/scene foundation
+
+- Register named textures/atlas regions through an asset manifest.
+- Connect `SpriteAtlas` and `FrameAnimation` to draw commands/game visuals instead of leaving them unused.
+- Establish actor/world/UI draw layers and deterministic draw ordering.
+- Keep texture upload errors explicit; missing required art must be reported rather than silently replaced with colored circles.
+
+### G1.4 Native UI layout foundation
+
+- Build reusable panel, row, column, icon-button, progress-bar, text-label, modal, and touch-target primitives.
+- Define HUD safe areas for portrait screens and reserve distinct game-world and UI coordinate layers.
+- Ensure hit-tests derive from the same layout bounds used for drawing.
+- Verify long Vietnamese strings, smallest supported width, tall phones, and temporary landscape windows.
+
+## 8. Completion gates
+
+### G0 audit gate
+
+- [x] Legacy source baseline and blob identity recorded.
+- [x] Nine playable classes inventoried and compared.
+- [x] Eight enemy profiles inventoried and compared.
+- [x] World/theme/props/decor/progression inventory recorded.
+- [x] Named drawing, effects, actor, market, and UI render functions listed.
+- [x] Current Rust modules and placeholder draw path compared.
+- [ ] Detailed per-function visual screenshots/reference captures attached (requires running the original game at representative class, enemy, boss, market, and UI states).
+- [ ] Every dynamic Canvas branch / animation state is visually captured and matched to a native acceptance image.
+
+The source-level inventory is complete for the named app rendering routines. Pixel-perfect acceptance still needs reference captures from the running original game; source inspection alone cannot prove the appearance of every runtime branch.
+
+### G1 renderer/UI gate
+
+- [ ] Portrait 360×640 logical layout and responsive transform merged.
+- [ ] Physical input converted back to the same logical space used for hit tests.
+- [ ] No grid lines in the native smoke scene.
+- [ ] Full Vietnamese-capable font path integrated and tested.
+- [ ] Sprite atlas/animation APIs connected to a real asset manifest.
+- [ ] Basic native UI primitives and safe-area tests pass.
+- [ ] Layout test scene passes portrait, tall portrait, and landscape tests.
+- [ ] Android CI build succeeds; on-device Vulkan render is separately verified.
+- [ ] iOS CI/build and real Metal device verification scheduled before platform parity claims.
+
+**Do not mark Wave 1 complete while any required G0 or G1 checkbox is open.** A successful Rust CI or APK package alone is not visual parity.
