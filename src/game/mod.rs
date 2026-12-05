@@ -13,7 +13,7 @@ pub mod skills;
 
 use crate::{
     input::FrameInput,
-    render::{Frame, FrameBuilder, Rgba, TextAlign},
+    render::{Frame, FrameBuilder, Rgba, TextAlign, ViewportLayout},
 };
 
 use self::{
@@ -86,11 +86,14 @@ impl Game {
         }
     }
 
-    /// Build one native frame from the current class-select menu or live arena.
-    pub fn build_frame(&self, viewport: [f32; 2]) -> Frame {
-        let width = viewport[0].max(1.0);
-        let height = viewport[1].max(1.0);
+    /// Build one native frame in portrait logical units, mapped to the physical surface.
+    pub fn build_frame(&self, physical_viewport: [f32; 2]) -> Frame {
+        let layout = ViewportLayout::new(physical_viewport);
+        let logical_viewport = layout.logical_size();
+        let width = logical_viewport[0].max(1.0);
+        let height = logical_viewport[1].max(1.0);
         let mut frame = FrameBuilder::new(Rgba::rgb(13, 20, 30));
+        frame.set_camera(layout.camera());
         frame.rectangle([0.0, 0.0], [width, 72.0], Rgba::rgb(20, 31, 49));
 
         match self.screen {
@@ -199,21 +202,8 @@ impl Game {
             Rgba::rgb(65, 145, 235),
         );
 
-        let mut x = 0.0;
-        while x < width {
-            frame.rectangle(
-                [x, 76.0],
-                [1.0, (height - 76.0).max(0.0)],
-                Rgba::new(0.16, 0.22, 0.25, 0.22),
-            );
-            x += 64.0;
-        }
-        let mut y = 104.0;
-        while y < height {
-            frame.rectangle([0.0, y], [width, 1.0], Rgba::new(0.16, 0.22, 0.25, 0.22));
-            y += 64.0;
-        }
-
+        // The temporary debug grid has been removed; world art is ported in a later stage.
+        // The actor circles below remain smoke-test markers, not replacement artwork.
         for enemy in &session.enemies {
             let center = [enemy.model.position.x as f32, enemy.model.position.y as f32];
             let radius = enemy.model.radius as f32;
@@ -285,6 +275,7 @@ impl Game {
         }
 
         let player = [session.position.x as f32, session.position.y as f32];
+        // Smoke-test marker only; replace with the audited class artwork before visual parity.
         frame.circle(player, 17.0, Rgba::rgb(255, 205, 70));
         frame.circle_outline(player, 20.0, 3.0, Rgba::rgb(255, 255, 255));
 
@@ -524,10 +515,10 @@ mod tests {
 
     #[test]
     fn game_starts_at_menu_and_creates_live_session_on_primary_action() {
-        let mut game = Game::new([800.0, 600.0]);
+        let mut game = Game::new([360.0, 640.0]);
         assert!(game.session().is_none());
 
-        game.update(0.016, FrameInput::new(true, [0.0, 0.0]), [800.0, 600.0]);
+        game.update(0.016, FrameInput::new(true, [0.0, 0.0]), [360.0, 640.0]);
         let session = game.session().unwrap();
         assert_eq!(session.character.class, ClassId::Warrior);
         assert_eq!(session.progression.stage, 1);
@@ -536,7 +527,7 @@ mod tests {
 
     #[test]
     fn tapping_a_class_card_starts_the_selected_class() {
-        let viewport = [960.0, 540.0];
+        let viewport = [360.0, 640.0];
         let (origin, size) = class_card_bounds(1, viewport[0], viewport[1]);
         let point = [origin[0] + size[0] * 0.5, origin[1] + size[1] * 0.5];
         let mut game = Game::new(viewport);
@@ -567,7 +558,7 @@ mod tests {
 
     #[test]
     fn tapping_a_skill_button_activates_its_matching_slot() {
-        let viewport = [960.0, 540.0];
+        let viewport = [360.0, 640.0];
         let mut game = Game::new(viewport);
         game.update(0.016, FrameInput::new(true, [0.0, 0.0]), viewport);
         let session = game.session.as_mut().unwrap();
@@ -586,7 +577,7 @@ mod tests {
 
     #[test]
     fn keyboard_skill_input_reaches_the_runtime() {
-        let viewport = [960.0, 540.0];
+        let viewport = [360.0, 640.0];
         let mut game = Game::new(viewport);
         game.update(0.016, FrameInput::new(true, [0.0, 0.0]), viewport);
         game.update(
@@ -599,7 +590,7 @@ mod tests {
 
     #[test]
     fn boss_hazards_and_hostile_projectiles_are_included_in_the_native_frame() {
-        let viewport = [800.0, 600.0];
+        let viewport = [360.0, 640.0];
         let mut game = Game::new(viewport);
         game.update(0.016, FrameInput::new(true, [0.0, 0.0]), viewport);
         let session = game.session.as_mut().unwrap();
@@ -627,10 +618,22 @@ mod tests {
 
     #[test]
     fn frame_contains_hud_and_live_arena_commands() {
-        let mut game = Game::new([800.0, 600.0]);
-        game.update(0.016, FrameInput::new(true, [0.0, 0.0]), [800.0, 600.0]);
-        let frame = game.build_frame([800.0, 600.0]);
+        let mut game = Game::new([360.0, 640.0]);
+        game.update(0.016, FrameInput::new(true, [0.0, 0.0]), [360.0, 640.0]);
+        let frame = game.build_frame([360.0, 640.0]);
         assert!(frame.commands.len() > 12);
+    }
+
+    #[test]
+    fn frame_uses_the_portrait_layout_camera_on_tall_surfaces() {
+        let physical = [412.0, 915.0];
+        let layout = ViewportLayout::new(physical);
+        let game = Game::new(layout.logical_size());
+        let frame = game.build_frame(physical);
+        assert_eq!(frame.camera, layout.camera());
+        let physical_bottom = frame.camera.world_to_screen([360.0, layout.logical_size()[1]]);
+        assert!((physical_bottom[0] - physical[0]).abs() < 0.01);
+        assert!((physical_bottom[1] - physical[1]).abs() < 0.01);
     }
 
     #[test]
