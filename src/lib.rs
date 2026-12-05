@@ -85,9 +85,7 @@ impl NativeApp {
         .with_skill_pressed(std::mem::replace(&mut self.skill_pressed, [false; 3]));
 
         let logical_viewport = layout.logical_size();
-        let game = self
-            .game
-            .get_or_insert_with(|| Game::new(logical_viewport));
+        let game = self.game.get_or_insert_with(|| Game::new(logical_viewport));
         game.update(dt, input, logical_viewport);
         let frame = game.build_frame(physical_viewport);
 
