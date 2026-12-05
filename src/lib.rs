@@ -15,6 +15,7 @@ mod input;
 mod items;
 mod platform;
 mod render;
+mod ui;
 
 use game::Game;
 use input::{FrameInput, TouchStick};
