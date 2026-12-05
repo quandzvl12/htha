@@ -326,7 +326,10 @@ fn platform_font_candidates() -> &'static [&'static str] {
             "/System/Library/Fonts/Supplemental/Arial.ttf",
         ]
     }
-    #[cfg(all(unix, not(any(target_os = "android", target_os = "ios", target_os = "macos"))))]
+    #[cfg(all(
+        unix,
+        not(any(target_os = "android", target_os = "ios", target_os = "macos"))
+    ))]
     {
         &[
             "assets/fonts/HTAH-Regular.ttf",
@@ -369,7 +372,14 @@ mod tests {
     fn test_atlas() -> FontAtlas {
         let mut glyphs = HashMap::new();
         let uv = UvRect::new([0.0, 0.0], [1.0, 1.0]);
-        for (character, advance) in [('?', 10.0), ('T', 12.0), ('i', 5.0), ('ế', 12.0), ('Đ', 13.0), ('\u{0301}', 0.0)] {
+        for (character, advance) in [
+            ('?', 10.0),
+            ('T', 12.0),
+            ('i', 5.0),
+            ('ế', 12.0),
+            ('Đ', 13.0),
+            ('\u{0301}', 0.0),
+        ] {
             glyphs.insert(
                 character,
                 FontGlyph {
@@ -427,14 +437,27 @@ mod tests {
         };
         assert!(atlas.texture_data().width >= 512);
         assert!(atlas.texture_data().height >= 512);
-        assert!(!atlas.layout_text("Tiếng Việt: Đấng Tối Cao", [0.0, 40.0], 20.0, TextAlign::Left).is_empty());
-        assert!(!atlas.layout_text("Hồi sinh quái vật", [0.0, 40.0], 20.0, TextAlign::Left).is_empty());
+        assert!(!atlas
+            .layout_text(
+                "Tiếng Việt: Đấng Tối Cao",
+                [0.0, 40.0],
+                20.0,
+                TextAlign::Left
+            )
+            .is_empty());
+        assert!(!atlas
+            .layout_text("Hồi sinh quái vật", [0.0, 40.0], 20.0, TextAlign::Left)
+            .is_empty());
     }
 
     #[test]
     fn invalid_layout_inputs_are_rejected() {
         let atlas = test_atlas();
-        assert!(atlas.layout_text("Việt", [f32::NAN, 0.0], 20.0, TextAlign::Left).is_empty());
-        assert!(atlas.layout_text("Việt", [0.0, 0.0], f32::INFINITY, TextAlign::Left).is_empty());
+        assert!(atlas
+            .layout_text("Việt", [f32::NAN, 0.0], 20.0, TextAlign::Left)
+            .is_empty());
+        assert!(atlas
+            .layout_text("Việt", [0.0, 0.0], f32::INFINITY, TextAlign::Left)
+            .is_empty());
     }
 }
