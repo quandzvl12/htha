@@ -153,12 +153,12 @@ mod tests {
 
     #[test]
     fn safe_area_insets_are_clamped_to_viewport() {
-        let layout = UiLayout::new(
-            [360.0, 640.0],
-            UiInsets::new(900.0, 20.0, 900.0, 500.0),
-        );
+        let layout = UiLayout::new([360.0, 640.0], UiInsets::new(900.0, 20.0, 900.0, 500.0));
         assert_eq!(layout.viewport(), [360.0, 640.0]);
-        assert_eq!(layout.safe_bounds(), UiRect::new([360.0, 640.0], [0.0, 0.0]));
+        assert_eq!(
+            layout.safe_bounds(),
+            UiRect::new([360.0, 640.0], [0.0, 0.0])
+        );
     }
 
     #[test]
