@@ -142,10 +142,9 @@ impl Game {
                                     if session.use_skill(slot)
                                         == crate::game::runtime::SkillUseResult::Used
                                     {
-                                        for kind in
-                                            skill_visuals_for(session.character.class, slot)
-                                                .into_iter()
-                                                .flatten()
+                                        for kind in skill_visuals_for(session.character.class, slot)
+                                            .into_iter()
+                                            .flatten()
                                         {
                                             self.skill_visuals.push(ActiveSkillVisual::new(kind));
                                         }
