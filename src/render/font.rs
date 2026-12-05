@@ -19,7 +19,7 @@ use super::{
 pub const FONT_ATLAS_TEXTURE_KEY: &str = "__htah_font";
 const FONT_PIXEL_SIZE: f32 = 40.0;
 const ATLAS_WIDTH: u32 = 1024;
-const ATLAS_HEIGHT: u32 = 1024;
+const ATLAS_HEIGHT: u32 = 1536;
 const ATLAS_PADDING: u32 = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
