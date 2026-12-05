@@ -227,11 +227,7 @@ impl Game {
             };
             let hp_x = center[0] - hp_width * 0.5;
             let hp_y = center[1] - radius - 15.0;
-            frame.rectangle(
-                [hp_x, hp_y],
-                [hp_width, 5.0],
-                Rgba::rgb(34, 24, 43),
-            );
+            frame.rectangle([hp_x, hp_y], [hp_width, 5.0], Rgba::rgb(34, 24, 43));
             frame.rectangle(
                 [hp_x, hp_y],
                 [hp_width * enemy.health_fraction(), 5.0],
