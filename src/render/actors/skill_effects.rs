@@ -41,20 +41,12 @@ pub fn draw_skill_effect(
     canvas.save();
     canvas.translate(center[0], center[1]);
     match kind {
-        SkillVisualKind::WarriorHaste => draw_warrior_particle_burst(
-            &mut canvas,
-            elapsed,
-            fade,
-            [1.0, 0.88, 0.42],
-            18,
-        ),
-        SkillVisualKind::WarriorFortify => draw_warrior_particle_burst(
-            &mut canvas,
-            elapsed,
-            fade,
-            [0.96, 0.62, 0.46],
-            18,
-        ),
+        SkillVisualKind::WarriorHaste => {
+            draw_warrior_particle_burst(&mut canvas, elapsed, fade, [1.0, 0.88, 0.42], 18)
+        }
+        SkillVisualKind::WarriorFortify => {
+            draw_warrior_particle_burst(&mut canvas, elapsed, fade, [0.96, 0.62, 0.46], 18)
+        },
         SkillVisualKind::WarriorDomain => draw_warrior_domain(&mut canvas, elapsed, fade),
     }
     canvas.restore();
@@ -83,11 +75,7 @@ fn draw_warrior_particle_burst(
         let y = angle.sin() * (distance + travel);
         let size = (2.6 - elapsed * 1.8).max(0.6);
         let alpha = fade * (0.95 - seed.rem_euclid(4.0) * 0.08).clamp(0.0, 1.0);
-        canvas.fill_circle(
-            [x, y],
-            size,
-            color(tint[0], tint[1], tint[2], alpha),
-        );
+        canvas.fill_circle([x, y], size, color(tint[0], tint[1], tint[2], alpha));
         canvas.stroke_line(
             [x, y],
             [x - angle.cos() * 5.0, y - angle.sin() * 5.0],
@@ -101,8 +89,7 @@ fn draw_warrior_domain(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
     // This reproduces drawFx()'s FX.dom and FX.inv: the orange domain
     // occupies two-thirds of the original 2600×2600 map, with a small gold ring.
     let pulse = 0.16 + 0.06 * (elapsed * 6.0).sin();
-    let domain_radius =
-        (2600.0_f32 * 2600.0 * 2.0 / (3.0 * std::f32::consts::PI)).sqrt();
+    let domain_radius = (2600.0_f32 * 2600.0 * 2.0 / (3.0 * std::f32::consts::PI)).sqrt();
     canvas.fill_circle(
         [0.0, 0.0],
         domain_radius,
@@ -114,12 +101,7 @@ fn draw_warrior_domain(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
         4.0,
         color(1.0, 0.72, 0.30, 0.6 * fade),
     );
-    canvas.stroke_circle(
-        [0.0, 0.0],
-        28.0,
-        3.0,
-        color(1.0, 0.886, 0.466, 0.5 * fade),
-    );
+    canvas.stroke_circle([0.0, 0.0], 28.0, 3.0, color(1.0, 0.886, 0.466, 0.5 * fade));
 }
 
 #[cfg(test)]
