@@ -224,20 +224,20 @@ mod tests {
     use super::*;
     use crate::render::frame::{DrawCommand, Rgba};
 
-    fn frame() -> FrameBuilder {
+    fn new_frame() -> FrameBuilder {
         FrameBuilder::new(Rgba::rgb(0, 0, 0))
     }
 
     #[test]
     fn panel_uses_logical_bounds_and_skips_invalid_rectangles() {
         let painter = UiPainter::default();
-        let mut frame = frame();
+        let mut frame = new_frame();
         let bounds = UiRect::new([12.0, 18.0], [120.0, 64.0]);
 
         assert_eq!(painter.panel(&mut frame, bounds, true), Some(bounds));
         assert_eq!(frame.finish().commands.len(), 3);
 
-        let mut frame = frame();
+        let mut frame = new_frame();
         assert!(painter
             .panel(&mut frame, UiRect::new([0.0, 0.0], [0.0, 10.0]), true)
             .is_none());
@@ -247,7 +247,7 @@ mod tests {
     #[test]
     fn button_returns_the_same_rectangle_used_as_its_touch_target() {
         let painter = UiPainter::default();
-        let mut frame = frame();
+        let mut frame = new_frame();
         let bounds = UiRect::new([20.0, 30.0], [88.0, 52.0]);
 
         assert_eq!(
@@ -265,7 +265,7 @@ mod tests {
     fn progress_bar_clamps_values_and_never_draws_negative_fill() {
         let painter = UiPainter::default();
         let bounds = UiRect::new([10.0, 20.0], [102.0, 10.0]);
-        let mut frame = frame();
+        let mut frame = new_frame();
 
         assert_eq!(
             painter.progress_bar(&mut frame, bounds, 1.5, Rgba::rgb(0, 255, 0)),
@@ -278,7 +278,7 @@ mod tests {
             DrawCommand::Rectangle { size, .. } if (size[0] - 100.0).abs() < 0.001 && size[1] == 8.0
         ));
 
-        let mut frame = frame();
+        let mut frame = new_frame();
         painter.progress_bar(&mut frame, bounds, f32::NAN, Rgba::rgb(0, 255, 0));
         assert_eq!(frame.finish().commands.len(), 2);
     }
@@ -286,7 +286,7 @@ mod tests {
     #[test]
     fn label_rejects_invalid_geometry_and_font_size() {
         let painter = UiPainter::default();
-        let mut frame = frame();
+        let mut frame = new_frame();
         assert!(!painter.label(
             &mut frame,
             UiRect::new([0.0, 0.0], [0.0, 12.0]),
