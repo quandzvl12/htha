@@ -219,13 +219,7 @@ impl FrameBuilder {
         });
     }
 
-    pub fn ellipse(
-        &mut self,
-        center: [f32; 2],
-        radii: [f32; 2],
-        rotation: f32,
-        color: Rgba,
-    ) {
+    pub fn ellipse(&mut self, center: [f32; 2], radii: [f32; 2], rotation: f32, color: Rgba) {
         self.frame.commands.push(DrawCommand::Ellipse {
             center,
             radii,
@@ -251,13 +245,7 @@ impl FrameBuilder {
         });
     }
 
-    pub fn line(
-        &mut self,
-        start: [f32; 2],
-        end: [f32; 2],
-        thickness: f32,
-        color: Rgba,
-    ) {
+    pub fn line(&mut self, start: [f32; 2], end: [f32; 2], thickness: f32, color: Rgba) {
         self.frame.commands.push(DrawCommand::Line {
             start,
             end,
@@ -266,12 +254,7 @@ impl FrameBuilder {
         });
     }
 
-    pub fn polyline(
-        &mut self,
-        points: impl Into<Vec<[f32; 2]>>,
-        thickness: f32,
-        color: Rgba,
-    ) {
+    pub fn polyline(&mut self, points: impl Into<Vec<[f32; 2]>>, thickness: f32, color: Rgba) {
         self.frame.commands.push(DrawCommand::Polyline {
             points: points.into(),
             thickness,
