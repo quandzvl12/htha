@@ -12,7 +12,7 @@
 - Legacy class and enemy gameplay definitions are already represented in Rust (9 classes and 8 enemy profiles), but their artwork is not: the current Rust scene still uses circles and rectangles for the player, enemies, shots, and hazards.
 - Rust has a WGPU textured 2D pipeline, sprite/atlas/animation data structures, and camera support, but the game does not yet connect original artwork or animation clips to those systems.
 - The current Rust font path tessellates a built-in 5×7 glyph table. It supports only a small ASCII subset; Vietnamese diacritics and many Unicode glyphs become blank.
-- The original design is portrait-first (logical 360×640). The Rust app currently declares a 960×540 landscape reference size and sends physical window coordinates directly into game layout/hit-testing.
+- The original design is portrait-first (logical 360×640). At the audit baseline, Rust declared a 960×540 landscape reference and passed physical coordinates into game layout; the first G1 micro-stage has since introduced a portrait `ViewportLayout`, physical-to-logical pointer conversion, and a 360×640 initial reference.
 
 **Conclusion:** gameplay data parity is ahead of visual parity. The native branch is a renderer smoke test, not a visual migration of HTAH. Do not add new gameplay systems until the audit is converted into working native visuals and the visual parity gates are met.
 
@@ -229,17 +229,17 @@ The legacy interface is not just the canvas. HTML/CSS lays out app/login/class/p
 | Camera transform | `src/render/camera.rs` | Utility exists; current `Game::build_frame` does not set a scene camera |
 | Shapes/geometry | `src/render/geometry.rs` | Rectangle/circle/ring/sprite/text geometry only; no original path/gradient/effect feature set yet |
 | Font | `src/render/geometry.rs::glyph_rows` | 5×7 bitmap subset, not a full Vietnamese-capable font |
-| Native host/input | `src/lib.rs`, `src/input.rs` | Winit event loop and touch stick exist; screen coordinates are not normalized to the legacy portrait logical space |
-| Logical reference size | `src/config.rs` | 960×540 landscape; legacy is portrait 360×640 |
+| Native host/input | `src/lib.rs`, `src/input.rs`, `src/render/viewport.rs` | G1 converts pointer/touch hit-tests to logical portrait coordinates and scales the touch-stick radius; real-device behavior still needs validation |
+| Logical reference size | `src/config.rs`, `src/render/viewport.rs` | G1 now uses portrait 360×640 and responsive physical/logical mapping; requires on-device orientation/safe-area verification |
 | Game assets | `assets/` | Only `shaders/basic.wgsl`; original procedural art and UI assets not ported |
 
 ### 5.1 Exact current draw path
 
-- `Game::build_frame` in `src/game/mod.rs` builds the frame using the supplied viewport dimensions directly and does not install a camera.
-- `draw_session` paints a top bar, text HUD, HP/MP bars, grid lines, enemies, hazards, both projectile sets, player, three skill boxes, and simple market/defeat/victory panels.
+- At the audit baseline, `Game::build_frame` used the supplied dimensions directly and did not install a camera. G1 now builds the `ViewportLayout` camera for portrait logical coordinates.
+- `draw_session` paints a top bar, text HUD, HP/MP bars, enemies, hazards, projectiles, player, three skill boxes, and simple market/defeat/victory panels. The temporary debug grid has been removed; actor/projectile circles remain explicitly marked smoke-test placeholders.
 - `frame_batches` and `frame_vertices` in `src/render/geometry.rs` produce the geometry. Text is expanded into 5×7 glyph rectangles.
 - `WgpuRenderer::render` in `src/render/wgpu_renderer.rs` submits the batches to a WGPU surface.
-- `src/lib.rs::NativeApp::redraw` passes the physical window dimensions directly to game update/build-frame, while pointer/touch positions arrive in screen coordinates.
+- `src/lib.rs::NativeApp::redraw` now converts physical pointer positions to logical game coordinates before hit-testing; the touch stick radius tracks the viewport scale.
 
 ### 5.2 Current missing renderer capabilities
 
@@ -315,9 +315,9 @@ The source-level inventory is complete for the named app rendering routines. Pix
 
 ### G1 renderer/UI gate
 
-- [ ] Portrait 360×640 logical layout and responsive transform merged.
-- [ ] Physical input converted back to the same logical space used for hit tests.
-- [ ] No grid lines in the native smoke scene.
+- [x] Portrait 360×640 logical layout and responsive transform merged (`src/render/viewport.rs`).
+- [x] Physical input converted back to the same logical space used for hit tests.
+- [x] No grid lines in the native smoke scene.
 - [ ] Full Vietnamese-capable font path integrated and tested.
 - [ ] Sprite atlas/animation APIs connected to a real asset manifest.
 - [ ] Basic native UI primitives and safe-area tests pass.
