@@ -156,7 +156,13 @@ fn draw_archer_ring(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
             let alpha = fade * (0.78 - volley as f32 * 0.12);
             canvas.save();
             canvas.multiply_global_alpha(alpha);
-            draw_arrow(canvas, origin, angle + std::f32::consts::FRAC_PI_2, "#b8f283", 0.78);
+            draw_arrow(
+                canvas,
+                origin,
+                angle + std::f32::consts::FRAC_PI_2,
+                "#b8f283",
+                0.78,
+            );
             canvas.restore();
         }
     }
@@ -171,7 +177,13 @@ fn draw_archer_rain(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
     let wobble = (elapsed * 11.0).sin() * 3.0;
     canvas.save();
     canvas.multiply_global_alpha(fade);
-    draw_arrow(canvas, [wobble, y], std::f32::consts::FRAC_PI_2, "#8dff6a", 1.05);
+    draw_arrow(
+        canvas,
+        [wobble, y],
+        std::f32::consts::FRAC_PI_2,
+        "#8dff6a",
+        1.05,
+    );
     canvas.stroke_line(
         [wobble, y - 34.0],
         [wobble, y - 56.0],
@@ -187,7 +199,12 @@ fn draw_archer_burst(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
     let radius = 26.0 + progress * 250.0;
     let alpha = fade * (1.0 - progress) * 0.86;
     canvas.stroke_circle([0.0, 0.0], radius, 3.0, color(0.78, 1.0, 0.44, alpha));
-    canvas.stroke_circle([0.0, 0.0], radius * 0.74, 1.5, color(0.92, 1.0, 0.72, alpha * 0.72));
+    canvas.stroke_circle(
+        [0.0, 0.0],
+        radius * 0.74,
+        1.5,
+        color(0.92, 1.0, 0.72, alpha * 0.72),
+    );
     for index in 0..24 {
         let angle = index as f32 * std::f32::consts::TAU / 24.0 + elapsed * 3.0;
         let inner = radius * 0.28;
@@ -318,7 +335,12 @@ mod tests {
             .any(|command| matches!(command, DrawCommand::Polygon { .. })));
 
         let mut burst = FrameBuilder::new(Rgba::rgb(0, 0, 0));
-        draw_skill_effect(&mut burst, [140.0, 210.0], SkillVisualKind::ArcherBurst, 0.3);
+        draw_skill_effect(
+            &mut burst,
+            [140.0, 210.0],
+            SkillVisualKind::ArcherBurst,
+            0.3,
+        );
         assert!(burst.finish().commands.len() >= 40);
     }
 
