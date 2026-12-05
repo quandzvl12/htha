@@ -149,7 +149,7 @@ mod tests {
                 .iter()
                 .filter(|command| matches!(
                     command,
-                    DrawCommand::Circle { .. } | DrawCommand::CircleOutline { .. }
+                    DrawCommand::Ellipse { .. } | DrawCommand::EllipseOutline { .. }
                 ))
                 .count(),
             3
