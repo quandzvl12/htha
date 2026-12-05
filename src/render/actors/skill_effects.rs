@@ -10,6 +10,10 @@ pub enum SkillVisualKind {
     WarriorHaste,
     WarriorFortify,
     WarriorDomain,
+    ArcherRing,
+    ArcherRain,
+    ArcherBurst,
+    ArcherInvulnerability,
 }
 
 impl SkillVisualKind {
@@ -17,6 +21,10 @@ impl SkillVisualKind {
         match self {
             Self::WarriorHaste | Self::WarriorFortify => 0.65,
             Self::WarriorDomain => 10.0,
+            Self::ArcherRing => 10.0,
+            Self::ArcherRain => 15.0,
+            Self::ArcherBurst => 0.8,
+            Self::ArcherInvulnerability => 20.0,
         }
     }
 }
@@ -48,6 +56,12 @@ pub fn draw_skill_effect(
             draw_warrior_particle_burst(&mut canvas, elapsed, fade, [0.96, 0.62, 0.46], 18)
         }
         SkillVisualKind::WarriorDomain => draw_warrior_domain(&mut canvas, elapsed, fade),
+        SkillVisualKind::ArcherRing => draw_archer_ring(&mut canvas, elapsed, fade),
+        SkillVisualKind::ArcherRain => draw_archer_rain(&mut canvas, elapsed, fade),
+        SkillVisualKind::ArcherBurst => draw_archer_burst(&mut canvas, elapsed, fade),
+        SkillVisualKind::ArcherInvulnerability => {
+            draw_archer_invulnerability(&mut canvas, elapsed, fade)
+        }
     }
     canvas.restore();
 }
@@ -83,6 +97,133 @@ fn draw_warrior_particle_burst(
             color(1.0, 0.94, 0.74, alpha * 0.72),
         );
     }
+}
+
+fn draw_arrow(canvas: &mut Canvas2D<'_>, origin: [f32; 2], angle: f32, color: &str, scale: f32) {
+    canvas.save();
+    canvas.translate(origin[0], origin[1]);
+    canvas.rotate(angle);
+    let shaft = color_from_hex(color);
+    canvas.stroke_line([0.0, 7.0 * scale], [0.0, -18.0 * scale], 2.0 * scale, shaft);
+    canvas.fill_polygon(
+        &[
+            [0.0, -27.0 * scale],
+            [-5.0 * scale, -15.0 * scale],
+            [0.0, -18.0 * scale],
+            [5.0 * scale, -15.0 * scale],
+        ],
+        color(0.78, 0.86, 0.72, 1.0),
+    );
+    canvas.fill_polygon(
+        &[
+            [-1.0 * scale, 3.0 * scale],
+            [-6.0 * scale, 8.0 * scale],
+            [-1.0 * scale, 6.0 * scale],
+        ],
+        color(0.56, 0.83, 0.42, 1.0),
+    );
+    canvas.fill_polygon(
+        &[
+            [1.0 * scale, 3.0 * scale],
+            [6.0 * scale, 8.0 * scale],
+            [1.0 * scale, 6.0 * scale],
+        ],
+        color(0.56, 0.83, 0.42, 1.0),
+    );
+    canvas.restore();
+}
+
+fn color_from_hex(hex: &str) -> Rgba {
+    let hex = hex.strip_prefix('#').unwrap_or(hex);
+    if hex.len() != 6 {
+        return Rgba::rgb(184, 243, 131);
+    }
+    let channel = |index| u8::from_str_radix(&hex[index..index + 2], 16).unwrap_or(184);
+    Rgba::rgb(channel(0), channel(2), channel(4))
+}
+
+fn draw_archer_ring(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
+    // Legacy fxTick emits eight arrows per ring tick, each travelling outward.
+    // Show three staggered volleys to convey the continuous 360-degree stream.
+    let travel = (elapsed / 0.9).rem_euclid(1.0);
+    for volley in 0..3 {
+        let stagger = volley as f32 * 0.16;
+        let distance = 22.0 + (travel + stagger).rem_euclid(1.0) * 145.0;
+        let angle_offset = elapsed * 2.4 + volley as f32 * 0.37;
+        for index in 0..8 {
+            let angle = angle_offset + index as f32 * std::f32::consts::TAU / 8.0;
+            let origin = [angle.cos() * distance, angle.sin() * distance];
+            let alpha = fade * (0.78 - volley as f32 * 0.12);
+            canvas.save();
+            canvas.multiply_global_alpha(alpha);
+            draw_arrow(canvas, origin, angle + std::f32::consts::FRAC_PI_2, "#b8f283", 0.78);
+            canvas.restore();
+        }
+    }
+    canvas.stroke_circle([0.0, 0.0], 18.0, 1.4, color(0.72, 1.0, 0.48, fade * 0.42));
+}
+
+fn draw_archer_rain(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
+    // fxTick creates one arrow above each living enemy every 0.3 seconds:
+    // y = enemy.y - 230, vy = 900, lifetime = 0.3.
+    let cycle = (elapsed / 0.3).rem_euclid(1.0);
+    let y = -230.0 + cycle * 270.0;
+    let wobble = (elapsed * 11.0).sin() * 3.0;
+    canvas.save();
+    canvas.multiply_global_alpha(fade);
+    draw_arrow(canvas, [wobble, y], std::f32::consts::FRAC_PI_2, "#8dff6a", 1.05);
+    canvas.stroke_line(
+        [wobble, y - 34.0],
+        [wobble, y - 56.0],
+        1.4,
+        color(0.56, 1.0, 0.42, fade * 0.55),
+    );
+    canvas.restore();
+}
+
+fn draw_archer_burst(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
+    // The legacy third skill adds a global meleeFx flash and 50 particles.
+    let progress = (elapsed / 0.8).clamp(0.0, 1.0);
+    let radius = 26.0 + progress * 250.0;
+    let alpha = fade * (1.0 - progress) * 0.86;
+    canvas.stroke_circle([0.0, 0.0], radius, 3.0, color(0.78, 1.0, 0.44, alpha));
+    canvas.stroke_circle([0.0, 0.0], radius * 0.74, 1.5, color(0.92, 1.0, 0.72, alpha * 0.72));
+    for index in 0..24 {
+        let angle = index as f32 * std::f32::consts::TAU / 24.0 + elapsed * 3.0;
+        let inner = radius * 0.28;
+        let outer = radius * (0.7 + 0.28 * ((index as f32 * 1.71).sin().abs()));
+        canvas.stroke_line(
+            [angle.cos() * inner, angle.sin() * inner],
+            [angle.cos() * outer, angle.sin() * outer],
+            1.5,
+            color(0.68, 1.0, 0.42, alpha * 0.92),
+        );
+    }
+    for index in 0..24 {
+        let angle = index as f32 * 2.399_963_1;
+        let distance = 18.0 + (index as f32 * 19.0).rem_euclid(120.0) + elapsed * 75.0;
+        canvas.fill_circle(
+            [angle.cos() * distance, angle.sin() * distance],
+            2.0,
+            color(0.82, 1.0, 0.54, alpha),
+        );
+    }
+}
+
+fn draw_archer_invulnerability(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
+    let pulse = 0.5 + 0.5 * (elapsed * 6.0).sin();
+    canvas.fill_radial_gradient(
+        [0.0, 0.0],
+        54.0,
+        color(0.84, 1.0, 0.48, fade * 0.10),
+        color(0.72, 1.0, 0.35, 0.0),
+    );
+    canvas.stroke_circle(
+        [0.0, 0.0],
+        28.0 + pulse * 2.0,
+        3.0,
+        color(1.0, 0.886, 0.466, fade * 0.72),
+    );
 }
 
 fn draw_warrior_domain(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
@@ -154,6 +295,31 @@ mod tests {
                 .count(),
             3
         );
+    }
+
+    #[test]
+    fn archer_skills_use_arrow_ring_enemy_rain_and_global_burst_shapes() {
+        let mut ring = FrameBuilder::new(Rgba::rgb(0, 0, 0));
+        draw_skill_effect(&mut ring, [180.0, 320.0], SkillVisualKind::ArcherRing, 0.35);
+        let ring_commands = ring.finish().commands;
+        assert!(ring_commands.len() >= 24);
+        assert!(ring_commands
+            .iter()
+            .any(|command| matches!(command, DrawCommand::Polygon { .. })));
+
+        let mut rain = FrameBuilder::new(Rgba::rgb(0, 0, 0));
+        draw_skill_effect(&mut rain, [140.0, 210.0], SkillVisualKind::ArcherRain, 0.5);
+        let rain_commands = rain.finish().commands;
+        assert!(rain_commands
+            .iter()
+            .any(|command| matches!(command, DrawCommand::Line { .. })));
+        assert!(rain_commands
+            .iter()
+            .any(|command| matches!(command, DrawCommand::Polygon { .. })));
+
+        let mut burst = FrameBuilder::new(Rgba::rgb(0, 0, 0));
+        draw_skill_effect(&mut burst, [140.0, 210.0], SkillVisualKind::ArcherBurst, 0.3);
+        assert!(burst.finish().commands.len() >= 40);
     }
 
     #[test]
