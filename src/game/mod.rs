@@ -76,7 +76,9 @@ impl Game {
                             session.restart(viewport, 0x4854_4148);
                         }
                         RunState::Active => {
-                            for slot in 0..3 {
+                            let visible_skill_count =
+                                starting_skills(session.character.class).len().min(3);
+                            for slot in 0..visible_skill_count {
                                 let pointer_hit = input.pointer_pressed
                                     && input.pointer_position.is_some_and(|position| {
                                         skill_at_position(position, slot, viewport).is_some()
@@ -343,40 +345,14 @@ impl Game {
         }
 
         if session.state == RunState::Active {
-            for slot in 0..3 {
-                let Some(skill) = starting_skills(session.character.class).get(slot) else {
-                    continue;
-                };
-                let (origin, size) = skill_button_bounds(slot, width, height);
+            let skills = starting_skills(session.character.class);
+            let visible_skill_count = skills.len().min(3);
+            for (slot, skill) in skills.iter().take(visible_skill_count).enumerate() {
+                let bounds = skill_button_bounds(slot, width, height, visible_skill_count);
                 let cooldown = session.skill_cooldown_remaining(slot).unwrap_or(0.0);
                 let unavailable = skill.name == "---";
                 let locked = session.skills_locked();
-                let ready = cooldown <= 0.0 && !unavailable && !locked;
-                ui.button(
-                    frame,
-                    UiRect::new(origin, size),
-                    &format!("SKILL {}", slot + 1),
-                    11.0,
-                    if ready {
-                        UiButtonState::Ready
-                    } else {
-                        UiButtonState::Disabled
-                    },
-                );
-                let status = if unavailable || locked {
-                    "LOCKED".to_owned()
-                } else if cooldown > 0.0 {
-                    format!("CD {:.0}", cooldown.ceil())
-                } else {
-                    format!("MP {:.0}", skill.mana_cost)
-                };
-                frame.text(
-                    &status,
-                    [origin[0] + size[0] * 0.5, origin[1] + 42.0],
-                    10.0,
-                    Rgba::rgb(205, 220, 235),
-                    TextAlign::Center,
-                );
+                draw_skill_button(frame, bounds, skill, cooldown, unavailable, locked);
             }
         }
 
@@ -516,23 +492,128 @@ fn draw_state_overlay(
     );
 }
 
-fn skill_button_bounds(index: usize, width: f32, height: f32) -> ([f32; 2], [f32; 2]) {
-    let margin = 14.0_f32.min(width * 0.04);
-    let gap = 7.0_f32.min(width * 0.02);
-    let button_width = ((width - margin * 2.0 - gap * 2.0) * 0.48 / 3.0).clamp(40.0, 68.0);
-    let total_width = button_width * 3.0 + gap * 2.0;
-    let x = (width - margin - total_width) + index as f32 * (button_width + gap);
-    ([x, (height - 78.0).max(78.0)], [button_width, 54.0])
+fn skill_button_bounds(
+    index: usize,
+    width: f32,
+    height: f32,
+    visible_count: usize,
+) -> UiRect {
+    let count = visible_count.clamp(1, 3);
+    let margin = 12.0_f32.min(width * 0.04);
+    let gap = 8.0_f32.min(width * 0.025);
+    let available = (width - margin * 2.0 - gap * (count - 1) as f32).max(0.0);
+    let button_width = (available / count as f32).min(70.0).max(48.0);
+    let total_width = button_width * count as f32 + gap * (count - 1) as f32;
+    let x = width - margin - total_width + index as f32 * (button_width + gap);
+    let y = (height - 90.0).max(78.0);
+    UiRect::new([x, y], [button_width, 82.0])
 }
 
-fn skill_at_position(position: [f32; 2], index: usize, viewport: [f32; 2]) -> Option<usize> {
+fn skill_at_position(
+    position: [f32; 2],
+    index: usize,
+    viewport: [f32; 2],
+) -> Option<usize> {
     if index >= 3 || !position.iter().all(|value| value.is_finite()) {
         return None;
     }
-    let (origin, size) = skill_button_bounds(index, viewport[0], viewport[1]);
-    UiRect::new(origin, size)
+    skill_button_bounds(index, viewport[0], viewport[1], 3)
         .contains(position)
         .then_some(index)
+}
+
+fn compact_skill_name(name: &str, max_chars: usize) -> String {
+    let mut chars = name.chars();
+    let kept: String = chars.by_ref().take(max_chars).collect();
+    if chars.next().is_some() {
+        format!("{kept}…")
+    } else {
+        kept
+    }
+}
+
+fn draw_skill_button(
+    frame: &mut FrameBuilder,
+    bounds: UiRect,
+    skill: &crate::game::class_skills::StartingSkill,
+    cooldown: f64,
+    unavailable: bool,
+    locked: bool,
+) {
+    let x = bounds.x;
+    let y = bounds.y;
+    let width = bounds.width;
+    let height = bounds.height;
+    let center_x = x + width * 0.5;
+
+    // Legacy .skill-btn: dark violet surface, light border and 19px corners.
+    frame.rounded_rectangle(
+        bounds.origin(),
+        bounds.size(),
+        19.0,
+        Rgba::new(0.38, 0.34, 0.50, 0.82),
+    );
+    frame.rounded_rectangle(
+        [x + 1.0, y + 1.0],
+        [width - 2.0, height - 2.0],
+        18.0,
+        Rgba::new(0.145, 0.125, 0.22, 0.91),
+    );
+
+    frame.text(
+        skill.icon,
+        [center_x, y + 34.0],
+        25.0,
+        Rgba::rgb(255, 255, 255),
+        TextAlign::Center,
+    );
+    frame.text(
+        &compact_skill_name(skill.name, 12),
+        [center_x, y + 53.0],
+        8.5,
+        Rgba::rgb(233, 229, 255),
+        TextAlign::Center,
+    );
+
+    if unavailable || locked || cooldown > 0.0 {
+        frame.rounded_rectangle(
+            [x + 3.0, y + 3.0],
+            [width - 6.0, height - 6.0],
+            15.0,
+            Rgba::new(0.035, 0.045, 0.10, 0.72),
+        );
+        let status = if unavailable || locked {
+            "LOCK"
+        } else {
+            // Match the legacy cooldown overlay's centered countdown.
+            return draw_cooldown_label(frame, center_x, y + height * 0.58, cooldown);
+        };
+        frame.text(
+            status,
+            [center_x, y + height * 0.60],
+            13.0,
+            Rgba::rgb(245, 242, 255),
+            TextAlign::Center,
+        );
+    } else if skill.mana_cost > 0.0 {
+        frame.text(
+            &format!("MP {:.0}", skill.mana_cost),
+            [center_x, y + height - 7.0],
+            8.0,
+            Rgba::rgb(180, 205, 240),
+            TextAlign::Center,
+        );
+    }
+}
+
+fn draw_cooldown_label(frame: &mut FrameBuilder, center_x: f32, baseline: f32, cooldown: f64) {
+    frame.text(
+        &format!("{:.0}s", cooldown.ceil()),
+        [center_x, baseline],
+        15.0,
+        Rgba::rgb(245, 242, 255),
+        TextAlign::Center,
+    );
 }
 
 fn color_from_hex(value: &str) -> Rgba {
@@ -616,8 +697,8 @@ mod tests {
         let session = game.session.as_mut().unwrap();
         session.position = crate::game::enemy::Position { x: 500.0, y: 250.0 };
         session.enemies.clear();
-        let (origin, size) = skill_button_bounds(0, viewport[0], viewport[1]);
-        let point = [origin[0] + size[0] * 0.5, origin[1] + size[1] * 0.5];
+        let bounds = skill_button_bounds(0, viewport[0], viewport[1], 3);
+        let point = bounds.center();
         let before = session.skill_cooldown_remaining(0).unwrap();
         game.update(
             0.016,
@@ -625,6 +706,46 @@ mod tests {
             viewport,
         );
         assert!(game.session().unwrap().skill_cooldown_remaining(0).unwrap() > before);
+    }
+
+    #[test]
+    fn skill_buttons_render_real_class_icons_and_names() {
+        let mut game = Game::new([360.0, 640.0]);
+        game.update(0.016, FrameInput::new(true, [0.0, 0.0]), [360.0, 640.0]);
+        let frame = game.build_frame([360.0, 640.0]);
+        let labels: Vec<&str> = frame
+            .commands
+            .iter()
+            .filter_map(|command| match command {
+                crate::render::frame::DrawCommand::Text { value, .. } => Some(value.as_str()),
+                _ => None,
+            })
+            .collect();
+
+        for expected in ["⚔️", "🛡️", "🔥", "Chém Liên H…", "Cường Hoá C…", "Hoá Bất Tử"] {
+            assert!(
+                labels.contains(&expected),
+                "missing original skill label: {expected}"
+            );
+        }
+        assert!(!labels.iter().any(|label| label.starts_with("SKILL ")));
+    }
+
+    #[test]
+    fn three_skill_button_bounds_match_the_legacy_bottom_right_strip() {
+        let viewport = [360.0, 640.0];
+        let bounds: Vec<UiRect> = (0..3)
+            .map(|index| skill_button_bounds(index, viewport[0], viewport[1], 3))
+            .collect();
+        for button in &bounds {
+            assert!(button.x >= 0.0);
+            assert!(button.y >= 0.0);
+            assert!(button.x + button.width <= viewport[0]);
+            assert!(button.y + button.height <= viewport[1]);
+            assert_eq!(button.height, 82.0);
+        }
+        assert!(bounds[0].x + bounds[0].width < bounds[1].x);
+        assert!(bounds[1].x + bounds[1].width < bounds[2].x);
     }
 
     #[test]
