@@ -14,7 +14,11 @@ pub mod skills;
 use crate::{
     input::FrameInput,
     render::{
-        actors::enemies::draw_enemy_art, Frame, FrameBuilder, Rgba, TextAlign, ViewportLayout,
+        actors::{
+            enemies::draw_enemy_art,
+            skill_effects::{draw_skill_effect, SkillVisualKind},
+        },
+        Frame, FrameBuilder, Rgba, TextAlign, ViewportLayout,
     },
     ui::{
         layout::UiRect,
@@ -29,11 +33,40 @@ use self::{
     state::Screen,
 };
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct ActiveSkillVisual {
+    kind: SkillVisualKind,
+    elapsed: f32,
+}
+
+impl ActiveSkillVisual {
+    fn new(kind: SkillVisualKind) -> Self {
+        Self { kind, elapsed: 0.0 }
+    }
+
+    fn duration(self) -> f32 {
+        self.kind.duration_seconds()
+    }
+}
+
+fn warrior_skill_visual(class: ClassId, slot: usize) -> Option<SkillVisualKind> {
+    if class != ClassId::Warrior {
+        return None;
+    }
+    match slot {
+        0 => Some(SkillVisualKind::WarriorSlash),
+        1 => Some(SkillVisualKind::WarriorGuard),
+        2 => Some(SkillVisualKind::WarriorDomain),
+        _ => None,
+    }
+}
+
 /// Native game controller. The renderer receives a graphics-API-independent
 /// frame; gameplay and combat live in GameSession rather than the render loop.
 pub struct Game {
     screen: Screen,
     session: Option<GameSession>,
+    skill_visuals: Vec<ActiveSkillVisual>,
 }
 
 impl Game {
@@ -41,6 +74,7 @@ impl Game {
         Self {
             screen: Screen::MainMenu,
             session: None,
+            skill_visuals: Vec::new(),
         }
     }
 
@@ -53,6 +87,13 @@ impl Game {
     }
 
     pub fn update(&mut self, dt: f32, input: FrameInput, viewport: [f32; 2]) {
+        let visual_dt = if dt.is_finite() { dt.max(0.0) } else { 0.0 };
+        for visual in &mut self.skill_visuals {
+            visual.elapsed += visual_dt;
+        }
+        self.skill_visuals
+            .retain(|visual| visual.elapsed < visual.duration());
+
         match self.screen {
             Screen::MainMenu => {
                 if input.pointer_pressed {
@@ -74,6 +115,7 @@ impl Game {
                             if overlay_action_pressed(&input, viewport) =>
                         {
                             session.restart(viewport, 0x4854_4148);
+                            self.skill_visuals.clear();
                         }
                         RunState::Active => {
                             let visible_skill_count =
@@ -84,7 +126,13 @@ impl Game {
                                         skill_at_position(position, slot, viewport).is_some()
                                     });
                                 if input.skill_pressed[slot] || pointer_hit {
-                                    let _ = session.use_skill(slot);
+                                    if session.use_skill(slot) == crate::game::runtime::SkillUseResult::Used {
+                                        if let Some(kind) =
+                                            warrior_skill_visual(session.character.class, slot)
+                                        {
+                                            self.skill_visuals.push(ActiveSkillVisual::new(kind));
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -110,7 +158,7 @@ impl Game {
             Screen::MainMenu => Self::draw_class_select(&mut frame, width, height),
             Screen::Playing => {
                 if let Some(session) = self.session.as_ref() {
-                    Self::draw_session(&mut frame, session, width, height);
+                    Self::draw_session(&mut frame, session, width, height, &self.skill_visuals);
                 }
             }
         }
@@ -176,7 +224,13 @@ impl Game {
         );
     }
 
-    fn draw_session(frame: &mut FrameBuilder, session: &GameSession, width: f32, height: f32) {
+    fn draw_session(
+        frame: &mut FrameBuilder,
+        session: &GameSession,
+        width: f32,
+        height: f32,
+        skill_visuals: &[ActiveSkillVisual],
+    ) {
         let ui = UiPainter::default();
         frame.text(
             &format!(
@@ -299,6 +353,10 @@ impl Game {
         // Smoke-test marker only; replace with the audited class artwork before visual parity.
         frame.circle(player, 17.0, Rgba::rgb(255, 205, 70));
         frame.circle_outline(player, 20.0, 3.0, Rgba::rgb(255, 255, 255));
+        for visual in skill_visuals {
+            let progress = (visual.elapsed / visual.duration()).clamp(0.0, 1.0);
+            draw_skill_effect(frame, player, visual.kind, progress);
+        }
 
         frame.text(
             "MOVE: LEFT TOUCH / WASD - AUTO ATTACK",
@@ -744,6 +802,42 @@ mod tests {
         }
         assert!(bounds[0].x + bounds[0].width < bounds[1].x);
         assert!(bounds[1].x + bounds[1].width < bounds[2].x);
+    }
+
+    #[test]
+    fn warrior_skill_activation_adds_visual_and_visual_expires() {
+        let viewport = [360.0, 640.0];
+        let mut game = Game::new(viewport);
+        game.update(0.016, FrameInput::new(true, [0.0, 0.0]), viewport);
+        game.update(
+            0.016,
+            FrameInput::default().with_skill_pressed([true, false, false]),
+            viewport,
+        );
+
+        assert_eq!(game.skill_visuals.len(), 1);
+        assert_eq!(game.skill_visuals[0].kind, SkillVisualKind::WarriorSlash);
+        let frame = game.build_frame(viewport);
+        assert!(frame.commands.iter().any(|command| matches!(
+            command,
+            crate::render::frame::DrawCommand::Arc { .. }
+        )));
+
+        game.update(1.0, FrameInput::default(), viewport);
+        assert!(game.skill_visuals.is_empty());
+    }
+
+    #[test]
+    fn warrior_guard_and_domain_map_to_separate_visuals() {
+        assert_eq!(
+            warrior_skill_visual(ClassId::Warrior, 1),
+            Some(SkillVisualKind::WarriorGuard)
+        );
+        assert_eq!(
+            warrior_skill_visual(ClassId::Warrior, 2),
+            Some(SkillVisualKind::WarriorDomain)
+        );
+        assert_eq!(warrior_skill_visual(ClassId::Archer, 0), None);
     }
 
     #[test]
