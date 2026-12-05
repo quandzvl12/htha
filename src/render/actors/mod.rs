@@ -2,3 +2,4 @@
 
 pub mod enemies;
 pub mod skill_effects;
+pub mod projectiles;
