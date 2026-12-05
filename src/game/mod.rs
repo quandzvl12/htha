@@ -13,7 +13,9 @@ pub mod skills;
 
 use crate::{
     input::FrameInput,
-    render::{Frame, FrameBuilder, Rgba, TextAlign, ViewportLayout},
+    render::{
+        actors::enemies::draw_enemy_art, Frame, FrameBuilder, Rgba, TextAlign, ViewportLayout,
+    },
     ui::{
         layout::UiRect,
         widgets::{UiButtonState, UiPainter},
@@ -206,23 +208,40 @@ impl Game {
             Rgba::rgb(65, 145, 235),
         );
 
-        // The temporary debug grid has been removed; world art is ported in a later stage.
-        // The actor circles below remain smoke-test markers, not replacement artwork.
+        // DUC now uses the source-derived Vịt Quỷ painter. Other kinds stay
+        // visibly marked as migration fallbacks until their own Canvas routines land.
+        let animation_time = session.game_time_seconds();
         for enemy in &session.enemies {
             let center = [enemy.model.position.x as f32, enemy.model.position.y as f32];
             let radius = enemy.model.radius as f32;
-            let color = color_from_hex(enemy.model.color);
-            frame.circle(center, radius, color);
-            frame.circle_outline(center, radius + 2.0, 2.0, Rgba::rgb(235, 235, 235));
+            if !draw_enemy_art(frame, &enemy.model, session.position, animation_time) {
+                let color = color_from_hex(enemy.model.color);
+                frame.circle(center, radius, color);
+                frame.circle_outline(center, radius + 2.0, 2.0, Rgba::rgb(235, 235, 235));
+            }
 
-            let hp_width = (radius * 2.4).max(34.0);
+            let hp_width = if enemy.model.is_boss {
+                86.0
+            } else {
+                (radius * 2.5).max(34.0)
+            };
             let hp_x = center[0] - hp_width * 0.5;
-            let hp_y = center[1] - radius - 9.0;
-            frame.rectangle([hp_x, hp_y], [hp_width, 4.0], Rgba::rgb(72, 35, 39));
+            let hp_y = center[1] - radius - 15.0;
             frame.rectangle(
                 [hp_x, hp_y],
-                [hp_width * enemy.health_fraction(), 4.0],
-                Rgba::rgb(225, 65, 75),
+                [hp_width, 5.0],
+                Rgba::rgb(34, 24, 43),
+            );
+            frame.rectangle(
+                [hp_x, hp_y],
+                [hp_width * enemy.health_fraction(), 5.0],
+                if enemy.model.is_boss {
+                    Rgba::rgb(255, 202, 93)
+                } else if enemy.model.elite {
+                    Rgba::rgb(255, 212, 92)
+                } else {
+                    Rgba::rgb(255, 102, 112)
+                },
             );
         }
 
