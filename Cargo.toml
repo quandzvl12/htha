@@ -12,6 +12,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 bytemuck = { version = "1", features = ["derive"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+fontdue = "0.9"
 pollster = "0.4"
 wgpu = { version = "24", features = ["wgsl"] }
 winit = { version = "0.30", default-features = false, features = ["rwh_06", "x11", "android-native-activity"] }
