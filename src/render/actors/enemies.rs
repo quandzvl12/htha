@@ -65,21 +65,19 @@ fn draw_duc_local(canvas: &mut Canvas2D<'_>, time: f32, phase: f32, sway: f32) {
     // Ragged tail feathers.
     polygon(
         canvas,
-        &[[-9.0, 3.0], [-25.0, -5.0], [-18.0, 4.0], [-28.0, 8.0], [-15.0, 11.0]],
+        &[
+            [-9.0, 3.0],
+            [-25.0, -5.0],
+            [-18.0, 4.0],
+            [-28.0, 8.0],
+            [-15.0, 11.0],
+        ],
         "#3f4a33",
         None,
     );
 
-    canvas.stroke_polyline(
-        &[[-4.0, 12.0], [-5.0, 19.0 + sway]],
-        3.0,
-        rgb("#5b2f18"),
-    );
-    canvas.stroke_polyline(
-        &[[5.0, 12.0], [6.0, 19.0 - sway]],
-        3.0,
-        rgb("#5b2f18"),
-    );
+    canvas.stroke_polyline(&[[-4.0, 12.0], [-5.0, 19.0 + sway]], 3.0, rgb("#5b2f18"));
+    canvas.stroke_polyline(&[[5.0, 12.0], [6.0, 19.0 - sway]], 3.0, rgb("#5b2f18"));
     polygon(
         canvas,
         &[
@@ -243,12 +241,7 @@ fn draw_duc_local(canvas: &mut Canvas2D<'_>, time: f32, phase: f32, sway: f32) {
     let _ = (phase, sway);
 }
 
-fn polygon(
-    canvas: &mut Canvas2D<'_>,
-    points: &[[f32; 2]],
-    fill: &str,
-    stroke: Option<&str>,
-) {
+fn polygon(canvas: &mut Canvas2D<'_>, points: &[[f32; 2]], fill: &str, stroke: Option<&str>) {
     canvas.fill_polygon(points, rgb(fill));
     if let Some(stroke) = stroke {
         canvas.stroke_polygon(points, 1.0, rgb(stroke));
@@ -267,12 +260,8 @@ fn quadratic_points(
             let t = index as f32 / steps as f32;
             let inverse = 1.0 - t;
             [
-                inverse * inverse * start[0]
-                    + 2.0 * inverse * t * control[0]
-                    + t * t * end[0],
-                inverse * inverse * start[1]
-                    + 2.0 * inverse * t * control[1]
-                    + t * t * end[1],
+                inverse * inverse * start[0] + 2.0 * inverse * t * control[0] + t * t * end[0],
+                inverse * inverse * start[1] + 2.0 * inverse * t * control[1] + t * t * end[1],
             ]
         })
         .collect()
@@ -332,9 +321,15 @@ mod tests {
             1.25
         ));
         let commands = frame.finish().commands;
-        assert!(commands.iter().any(|command| matches!(command, DrawCommand::Polygon { .. })));
-        assert!(commands.iter().any(|command| matches!(command, DrawCommand::Ellipse { .. })));
-        assert!(!commands.iter().any(|command| matches!(command, DrawCommand::Circle { .. })));
+        assert!(commands
+            .iter()
+            .any(|command| matches!(command, DrawCommand::Polygon { .. })));
+        assert!(commands
+            .iter()
+            .any(|command| matches!(command, DrawCommand::Ellipse { .. })));
+        assert!(!commands
+            .iter()
+            .any(|command| matches!(command, DrawCommand::Circle { .. })));
     }
 
     #[test]
