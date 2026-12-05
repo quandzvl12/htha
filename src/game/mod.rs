@@ -54,8 +54,8 @@ fn warrior_skill_visual(class: ClassId, slot: usize) -> Option<SkillVisualKind> 
         return None;
     }
     match slot {
-        0 => Some(SkillVisualKind::WarriorSlash),
-        1 => Some(SkillVisualKind::WarriorGuard),
+        0 => Some(SkillVisualKind::WarriorHaste),
+        1 => Some(SkillVisualKind::WarriorFortify),
         2 => Some(SkillVisualKind::WarriorDomain),
         _ => None,
     }
@@ -818,7 +818,7 @@ mod tests {
         );
 
         assert_eq!(game.skill_visuals.len(), 1);
-        assert_eq!(game.skill_visuals[0].kind, SkillVisualKind::WarriorSlash);
+        assert_eq!(game.skill_visuals[0].kind, SkillVisualKind::WarriorHaste);
         let frame = game.build_frame(viewport);
         assert!(frame
             .commands
