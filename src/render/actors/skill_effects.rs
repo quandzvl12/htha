@@ -42,7 +42,6 @@ pub fn draw_skill_effect(
     }
     let progress = progress.clamp(0.0, 1.0);
     let fade = (1.0 - progress).clamp(0.0, 1.0);
-    let phase = progress * std::f32::consts::TAU;
     let elapsed = progress * kind.duration_seconds();
 
     let mut canvas = Canvas2D::new(frame);
