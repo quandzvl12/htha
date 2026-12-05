@@ -127,7 +127,15 @@ pub fn frame_batches_with_font(
                 && finite_color(*color) =>
             {
                 let batch = batch_for(&mut batches, None);
-                push_ellipse(batch, *center, *radii, *rotation, *color, frame.camera, viewport);
+                push_ellipse(
+                    batch,
+                    *center,
+                    *radii,
+                    *rotation,
+                    *color,
+                    frame.camera,
+                    viewport,
+                );
             }
             DrawCommand::EllipseOutline {
                 center,
@@ -166,7 +174,15 @@ pub fn frame_batches_with_font(
                 && finite_color(*color) =>
             {
                 let batch = batch_for(&mut batches, None);
-                push_line_segment(batch, *start, *end, *thickness, *color, frame.camera, viewport);
+                push_line_segment(
+                    batch,
+                    *start,
+                    *end,
+                    *thickness,
+                    *color,
+                    frame.camera,
+                    viewport,
+                );
             }
             DrawCommand::Polyline {
                 points,
@@ -526,12 +542,7 @@ fn push_ring(
 
 const CURVE_SEGMENTS: usize = 48;
 
-fn ellipse_point(
-    center: [f32; 2],
-    radii: [f32; 2],
-    rotation: f32,
-    angle: f32,
-) -> [f32; 2] {
+fn ellipse_point(center: [f32; 2], radii: [f32; 2], rotation: f32, angle: f32) -> [f32; 2] {
     let local_x = angle.cos() * radii[0];
     let local_y = angle.sin() * radii[1];
     let (sin_rotation, cos_rotation) = rotation.sin_cos();
@@ -633,15 +644,7 @@ fn push_polyline(
     viewport: [f32; 2],
 ) {
     for pair in points.windows(2) {
-        push_line_segment(
-            vertices,
-            pair[0],
-            pair[1],
-            thickness,
-            color,
-            camera,
-            viewport,
-        );
+        push_line_segment(vertices, pair[0], pair[1], thickness, color, camera, viewport);
     }
 }
 
@@ -845,10 +848,26 @@ fn rounded_rectangle_points(origin: [f32; 2], size: [f32; 2], radius: f32) -> Ve
     }
 
     let corners = [
-        ([x + radius, y + radius], std::f32::consts::PI, std::f32::consts::FRAC_PI_2 * 3.0),
-        ([x + width - radius, y + radius], -std::f32::consts::FRAC_PI_2, 0.0),
-        ([x + width - radius, y + height - radius], 0.0, std::f32::consts::FRAC_PI_2),
-        ([x + radius, y + height - radius], std::f32::consts::FRAC_PI_2, std::f32::consts::PI),
+        (
+            [x + radius, y + radius],
+            std::f32::consts::PI,
+            std::f32::consts::FRAC_PI_2 * 3.0,
+        ),
+        (
+            [x + width - radius, y + radius],
+            -std::f32::consts::FRAC_PI_2,
+            0.0,
+        ),
+        (
+            [x + width - radius, y + height - radius],
+            0.0,
+            std::f32::consts::FRAC_PI_2,
+        ),
+        (
+            [x + radius, y + height - radius],
+            std::f32::consts::FRAC_PI_2,
+            std::f32::consts::PI,
+        ),
     ];
     let mut points = Vec::with_capacity(36);
     for (center, start, end) in corners {
@@ -926,12 +945,7 @@ fn push_linear_gradient_rect(
         )
     });
     vertices.extend_from_slice(&[
-        corners[0],
-        corners[1],
-        corners[2],
-        corners[0],
-        corners[2],
-        corners[3],
+        corners[0], corners[1], corners[2], corners[0], corners[2], corners[3],
     ]);
 }
 
@@ -994,13 +1008,15 @@ fn push_arc(
     if sweep.abs() <= f32::EPSILON {
         return;
     }
-    let segments = ((sweep.abs() / std::f32::consts::TAU * CURVE_SEGMENTS as f32)
-        .ceil() as usize)
+    let segments = ((sweep.abs() / std::f32::consts::TAU * CURVE_SEGMENTS as f32).ceil() as usize)
         .clamp(1, CURVE_SEGMENTS * 4);
     let points: Vec<[f32; 2]> = (0..=segments)
         .map(|index| {
             let angle = start_angle + sweep * index as f32 / segments as f32;
-            [center[0] + angle.cos() * radius, center[1] + angle.sin() * radius]
+            [
+                center[0] + angle.cos() * radius,
+                center[1] + angle.sin() * radius,
+            ]
         })
         .collect();
     push_polyline(&mut *vertices, &points, thickness, color, camera, viewport);
@@ -1240,17 +1256,12 @@ mod tests {
             Some(Rgba::rgb(0, 0, 0)),
             1.0,
         );
-        builder.rounded_rectangle(
-            [40.0, 40.0],
-            [60.0, 30.0],
-            8.0,
-            Rgba::rgb(30, 100, 160),
-        );
+        builder.rounded_rectangle([40.0, 40.0], [60.0, 30.0], 8.0, Rgba::rgb(30, 100, 160));
         let vertices = frame_vertices(&builder.finish(), [120.0, 100.0]);
         assert!(vertices.len() >= 4 * 6 + 6 * 3);
-        assert!(vertices.iter().all(|vertex| {
-            vertex.position.iter().all(|value| value.is_finite())
-        }));
+        assert!(vertices
+            .iter()
+            .all(|vertex| { vertex.position.iter().all(|value| value.is_finite()) }));
     }
 
     #[test]
