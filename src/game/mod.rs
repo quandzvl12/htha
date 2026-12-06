@@ -217,17 +217,24 @@ impl Game {
                 Rgba::rgb(255, 220, 125),
                 TextAlign::Center,
             );
+            let stats_text = format!(
+                "HP {}  DMG {}",
+                compact_class_value(stats.base_hp),
+                compact_class_value(stats.damage)
+            );
+            let stats_font = if class == ClassId::God { 8.5 } else { 12.0 };
+            let range_font = if class == ClassId::God { 9.0 } else { 11.0 };
             frame.text(
-                &format!("HP {:.0}  DMG {:.0}", stats.base_hp, stats.damage),
+                &stats_text,
                 [position[0] + size[0] * 0.5, position[1] + 70.0],
-                12.0,
+                stats_font,
                 Rgba::rgb(205, 218, 230),
                 TextAlign::Center,
             );
             frame.text(
-                &format!("RANGE {:.0}", stats.range),
+                &format!("RANGE {}", compact_class_value(stats.range)),
                 [position[0] + size[0] * 0.5, position[1] + 91.0],
-                11.0,
+                range_font,
                 Rgba::rgb(165, 185, 205),
                 TextAlign::Center,
             );
@@ -697,6 +704,19 @@ fn draw_hud_bar(
             Rgba::rgb(255, 255, 255),
             TextAlign::Left,
         );
+    }
+}
+
+fn compact_class_value(value: f64) -> String {
+    let absolute = value.abs();
+    if absolute >= 1_000_000.0 {
+        let compact = (value / 1_000_000.0 * 100.0).floor() / 100.0;
+        format!("{compact:.2}M")
+    } else if absolute >= 1_000.0 {
+        let compact = (value / 1_000.0 * 10.0).floor() / 10.0;
+        format!("{compact:.1}K")
+    } else {
+        format!("{value:.0}")
     }
 }
 
@@ -1201,6 +1221,25 @@ mod tests {
         assert!(labels.contains(&"EXP • CẤP 3"));
         assert!(labels.contains(&"1234"));
         assert!(labels.contains(&"56"));
+    }
+
+    #[test]
+    fn god_class_select_stats_are_compact_and_do_not_print_seven_digit_values() {
+        let viewport = [360.0, 640.0];
+        let game = Game::new(viewport);
+        let frame = game.build_frame(viewport);
+        let labels: Vec<&str> = frame
+            .commands
+            .iter()
+            .filter_map(|command| match command {
+                crate::render::frame::DrawCommand::Text { value, .. } => Some(value.as_str()),
+                _ => None,
+            })
+            .collect();
+
+        assert!(labels.contains(&"HP 9.99M  DMG 9.99M"));
+        assert!(labels.contains(&"RANGE 9.9K"));
+        assert!(!labels.iter().any(|label| label.contains("9999999")));
     }
 
     #[test]
