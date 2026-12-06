@@ -211,7 +211,7 @@ impl Game {
                     let selected = match input.pointer_position {
                         Some(position) => {
                             class_at_position_scrolled(position, viewport, self.class_scroll_offset)
-                        },
+                        }
                         None => Some(ClassId::Warrior),
                     };
                     if let Some(class) = selected {
@@ -301,7 +301,7 @@ impl Game {
         match self.screen {
             Screen::MainMenu => {
                 Self::draw_class_select(&mut frame, width, height, self.class_scroll_offset)
-            },
+            }
             Screen::Playing => {
                 if let Some(session) = self.session.as_ref() {
                     Self::draw_session(
