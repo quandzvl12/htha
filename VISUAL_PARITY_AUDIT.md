@@ -287,7 +287,7 @@ A source scan found **252 distinct literal DOM IDs** in the legacy HTML. The gro
 | Player/hostile shots | `src/game/mod.rs::draw_session`, `src/render/actors/projectiles.rs` | Archer auto-attack uses a source-derived arrow; non-Archer and hostile projectile variants remain simplified |
 | Boss hazard | `src/game/mod.rs::draw_session` | Translucent circle/ring, not the original warning/attack design |
 | World/map | `src/game/mod.rs` | Missing; the temporary grid has been removed, but world art/terrain/props are not ported |
-| HUD | `src/game/mod.rs::draw_session` | Dungeon/level/currency, HP/Mana/EXP, boss bar, and skill buttons are present; joystick, minimap, additional status overlays, and full legacy layout remain pending |
+| HUD | `src/game/mod.rs::draw_session` | Dungeon/level/currency, HP/Mana/EXP, boss bar, and skill buttons are present; God has a 15-slot horizontal strip (3 visible at once, 52×68, swipe paging, absolute-slot hit tests). Joystick, minimap, additional status overlays, and full legacy layout remain pending |
 | Shop/inventory/profile/runes/multiplayer UI | `src/game/*`, `src/items/*` | Some gameplay/data modules exist; legacy UI is not ported |
 | Sprite command | `src/render/frame.rs` | Primitive exists |
 | Atlas mapping | `src/render/atlas.rs` | Region/UV utility exists; no legacy atlas is registered |
@@ -304,7 +304,7 @@ A source scan found **252 distinct literal DOM IDs** in the legacy HTML. The gro
 ### 5.1 Exact current draw path
 
 - At the audit baseline, `Game::build_frame` used the supplied dimensions directly and did not install a camera. G1 now builds the `ViewportLayout` camera for portrait logical coordinates.
-- `draw_session` paints the expanded combat HUD, source-derived player and enemy painters, Archer arrow projectiles, skill effects, hazards, and simple market/defeat/victory panels. Several non-Archer/hostile projectile, boss-hazard, world, summon, pet, and screen-effect branches are still simplified or unported.
+- `draw_session` paints the expanded combat HUD, source-derived player and enemy painters, Archer arrow projectiles, class-specific skill effects, hazards, and simple market/defeat/victory panels. The God skill bar exposes all 15 starting skill slots through a horizontally swipeable three-button viewport; touch paging and pointer hit-testing resolve to the absolute skill slot. Several non-Archer/hostile projectile, boss-hazard, world, summon, pet, and screen-effect branches are still simplified or unported.
 - `frame_batches` and `frame_vertices` in `src/render/geometry.rs` produce the geometry. When a platform TrueType font is available, text uses the Unicode glyph atlas; the 5×7 bitmap remains a fallback. `src/ui/layout.rs` provides shared logical rectangles/safe-area calculations, and `src/ui/widgets.rs` provides reusable panels, buttons, progress bars, and labels. These widgets are an initial foundation, not a full port of the legacy UI theme or screen hierarchy.
 - `WgpuRenderer::render` in `src/render/wgpu_renderer.rs` submits the batches to a WGPU surface.
 - `src/lib.rs::NativeApp::redraw` now converts physical pointer positions to logical game coordinates before hit-testing; the touch stick radius tracks the viewport scale.
@@ -367,6 +367,7 @@ The conversion is intentionally split into systems instead of mechanically trans
 - [x] Implement reusable panel, button, progress-bar, and label drawing primitives in `src/ui/widgets.rs`.
 - [x] Integrate the shared widgets into class cards, skill buttons, HP/MP bars, and market/defeat/victory overlays.
 - [x] Use the same logical `UiRect` for the state-overlay action button rendered bounds and pointer hit-test.
+- [x] Restore the God class's 15-slot horizontal skill strip: three 52×68 buttons visible at a time, Android swipe paging, keyboard access to slots 1–15, and absolute-slot pointer/activation mapping.
 - [ ] Add reusable rows, columns, icon buttons, scrollable lists, full modal composition, and complete HUD safe-area integration.
 - [ ] Verify long Vietnamese strings, the smallest supported width, tall phones, and temporary landscape windows.
 
