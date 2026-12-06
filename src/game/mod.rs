@@ -72,6 +72,18 @@ fn skill_visuals_for(class: ClassId, slot: usize) -> [Option<SkillVisualKind>; 2
             ],
             _ => [None, None],
         },
+        ClassId::Mage => match slot {
+            0 => [Some(SkillVisualKind::MageBlackHole), None],
+            1 => [Some(SkillVisualKind::MageSilence), None],
+            2 => [Some(SkillVisualKind::MageRestore), None],
+            _ => [None, None],
+        },
+        ClassId::Hero => match slot {
+            0 => [Some(SkillVisualKind::HeroSlash), None],
+            1 => [Some(SkillVisualKind::HeroDomain), None],
+            2 => [Some(SkillVisualKind::HeroFortify), None],
+            _ => [None, None],
+        },
         _ => [None, None],
     }
 }
@@ -1125,6 +1137,34 @@ mod tests {
             ]
         );
         assert_eq!(skill_visuals_for(ClassId::Mage, 0), [None, None]);
+    }
+
+    #[test]
+    fn mage_and_hero_skill_slots_map_to_distinct_visuals() {
+        assert_eq!(
+            skill_visuals_for(ClassId::Mage, 0),
+            [Some(SkillVisualKind::MageBlackHole), None]
+        );
+        assert_eq!(
+            skill_visuals_for(ClassId::Mage, 1),
+            [Some(SkillVisualKind::MageSilence), None]
+        );
+        assert_eq!(
+            skill_visuals_for(ClassId::Mage, 2),
+            [Some(SkillVisualKind::MageRestore), None]
+        );
+        assert_eq!(
+            skill_visuals_for(ClassId::Hero, 0),
+            [Some(SkillVisualKind::HeroSlash), None]
+        );
+        assert_eq!(
+            skill_visuals_for(ClassId::Hero, 1),
+            [Some(SkillVisualKind::HeroDomain), None]
+        );
+        assert_eq!(
+            skill_visuals_for(ClassId::Hero, 2),
+            [Some(SkillVisualKind::HeroFortify), None]
+        );
     }
 
     #[test]
