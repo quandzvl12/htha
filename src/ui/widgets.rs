@@ -192,7 +192,7 @@ impl UiPainter {
         Some(bounds)
     }
 
-    /// Place a label inside a logical rectangle using its center or left edge.
+    /// Place a label inside a logical rectangle using left, center, or right alignment.
     pub fn label(
         &self,
         frame: &mut FrameBuilder,
@@ -208,6 +208,7 @@ impl UiPainter {
         let x = match alignment {
             TextAlign::Left => bounds.x,
             TextAlign::Center => bounds.x + bounds.width * 0.5,
+            TextAlign::Right => bounds.x + bounds.width,
         };
         let y = bounds.y + bounds.height * 0.5 + font_size * 0.35;
         frame.text(value, [x, y], font_size, color, alignment);
