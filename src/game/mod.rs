@@ -1883,7 +1883,7 @@ mod tests {
 
         for expected in [
             "🌌",
-            "Toàn năng vũ trụ •\\nHồi chiêu 0 • 15\\nkỹ năng.",
+            "Toàn năng vũ trụ •\nHồi chiêu 0 • 15\nkỹ năng.",
             "Model",
             "✦ Chúa",
             "Quyền truy cập",
