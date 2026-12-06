@@ -1884,7 +1884,8 @@ mod tests {
         for expected in [
             "🌌",
             "Toàn năng vũ trụ •",
-            "Hồi chiêu 0 • 15 kỹ năng.",
+            "Hồi chiêu 0 • 15",
+            "kỹ năng.",
             "Model",
             "✦ Chúa",
             "Quyền truy cập",

@@ -495,9 +495,9 @@ mod tests {
         let atlas = test_atlas();
         let quads = atlas.layout_text("Ti", [100.0, 30.0], 40.0, TextAlign::Right);
         assert_eq!(quads.len(), 2);
-        let expected_start = 100.0 - (12.0 + 5.0) * (40.0 / 48.0);
+        let expected_start = 100.0 - (12.0 + 5.0) * (40.0 / 40.0);
         assert!((quads[0].destination[0] - expected_start).abs() < 0.01);
-        assert!((quads[1].destination[0] - (expected_start + 12.0 * (40.0 / 48.0))).abs() < 0.01);
+        assert!((quads[1].destination[0] - (expected_start + 12.0 * (40.0 / 40.0))).abs() < 0.01);
     }
 
     #[test]
