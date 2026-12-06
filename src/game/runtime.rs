@@ -1021,9 +1021,7 @@ impl GameSession {
                 (1, level) if level >= 50 && !self.slime_beelzebuth_active => {
                     self.combat.max_mana * 0.40
                 }
-                (1, level)
-                    if (10..50).contains(&level) && !self.slime_predator_active =>
-                {
+                (1, level) if (10..50).contains(&level) && !self.slime_predator_active => {
                     self.combat.max_mana * 0.30
                 }
                 (2, level) if level >= 100 => self.combat.max_mana * 0.70,
