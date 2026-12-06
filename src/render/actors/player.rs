@@ -31,6 +31,8 @@ pub fn draw_player_art(
                 | ClassId::Hero
                 | ClassId::Summoner
                 | ClassId::Goon
+                | ClassId::Slime
+                | ClassId::Hakaishin
         )
     {
         return false;
@@ -48,13 +50,15 @@ pub fn draw_player_art(
         canvas.scale(-1.0, 1.0);
     }
 
-    // The original drawPlayer paints this shadow before the class-specific art.
-    canvas.fill_ellipse(
-        [0.0, 22.0],
-        [22.0, 7.0],
-        0.0,
-        Rgba::new(0.0, 0.0, 0.0, 0.32),
-    );
+    // drawSlime owns its squash-shaped shadow; human/humanoid classes share drawPlayer's.
+    if class != ClassId::Slime {
+        canvas.fill_ellipse(
+            [0.0, 22.0],
+            [22.0, 7.0],
+            0.0,
+            Rgba::new(0.0, 0.0, 0.0, 0.32),
+        );
+    }
 
     match class {
         ClassId::Warrior => draw_warrior(&mut canvas, side, back, walk, bob, game_time),
@@ -63,6 +67,8 @@ pub fn draw_player_art(
         ClassId::Hero => draw_hero(&mut canvas, side, back, walk, game_time),
         ClassId::Summoner => draw_summoner(&mut canvas, side, back, walk, game_time),
         ClassId::Goon => draw_goon(&mut canvas, side, back, walk, game_time),
+        ClassId::Slime => draw_slime(&mut canvas, game_time),
+        ClassId::Hakaishin => draw_hakaishin(&mut canvas, back, game_time),
         _ => {
             canvas.restore();
             return false;
@@ -465,6 +471,228 @@ fn draw_goon(canvas: &mut Canvas2D<'_>, side: bool, back: bool, walk: f32, game_
     }
 }
 
+fn draw_slime(canvas: &mut Canvas2D<'_>, game_time: f32) {
+    // Source-derived base slime: a soft green gel body with a squash/stretch loop.
+    let phase = game_time * 2.8;
+    let bob = phase.sin() * 2.5;
+    let squash = phase.sin().abs() * 0.18;
+    let horizontal = 1.0 + squash;
+    let vertical = 1.0 - squash;
+
+    canvas.save();
+    canvas.fill_ellipse(
+        [0.0, 22.0],
+        [22.0 * horizontal, 7.0 * (1.0 - squash * 0.4)],
+        0.0,
+        Rgba::new(0.0, 0.0, 0.0, 0.32),
+    );
+    canvas.fill_ellipse(
+        [0.0, bob],
+        [18.0 * horizontal, 20.0 * vertical],
+        0.0,
+        rgb("#4acc6a"),
+    );
+    canvas.fill_ellipse(
+        [0.0, -2.0 + bob],
+        [16.0 * horizontal, 17.0 * vertical],
+        0.0,
+        rgb("#6dff8a"),
+    );
+
+    // White eyes, dark pupils and a wet highlight.
+    for eye_x in [-5.0_f32, 5.0] {
+        canvas.fill_ellipse(
+            [eye_x, -6.0 + bob],
+            [3.5, 4.5],
+            0.0,
+            rgb("#ffffff"),
+        );
+        canvas.fill_ellipse(
+            [eye_x, -6.0 + bob],
+            [2.0, 3.0],
+            0.0,
+            rgb("#1a0a2a"),
+        );
+    }
+    canvas.fill_circle(
+        [-7.0, -10.0 + bob],
+        2.5,
+        Rgba::new(1.0, 1.0, 1.0, 0.55),
+    );
+
+    // Four short lower tentacles ripple independently as the slime moves.
+    for index in 0..4 {
+        let angle = std::f32::consts::PI + index as f32 * (std::f32::consts::PI / 3.0) - 0.5;
+        let radius = 14.0 * horizontal;
+        let x = angle.cos() * radius;
+        let y = 18.0 + angle.sin() * 6.0 + bob;
+        let drip = (game_time * 3.0 + index as f32).sin() * 1.5;
+        canvas.fill_ellipse(
+            [x, y],
+            [3.5, 5.0 + drip],
+            0.3,
+            Rgba::new(0.29, 0.80, 0.42, 0.88),
+        );
+    }
+    canvas.restore();
+}
+
+fn draw_hakaishin(canvas: &mut Canvas2D<'_>, back: bool, game_time: f32) {
+    let bob = (game_time * 2.6).sin() * 1.4;
+    let step = (game_time * 13.0).sin() * 2.0;
+
+    // Purple aura behind the fighter and a long flexible tail.
+    canvas.fill_radial_gradient(
+        [0.0, -4.0],
+        44.0,
+        Rgba::new(0.65, 0.26, 0.87, 0.30 + 0.12 * (game_time * 5.0).sin()),
+        Rgba::new(0.65, 0.26, 0.87, 0.0),
+    );
+    let tail = (0..=8)
+        .map(|index| {
+            let t = index as f32 / 8.0;
+            let inverse = 1.0 - t;
+            let start = [-10.0, 10.0];
+            let control_a = [-31.0, 20.0 + (game_time * 3.0).sin() * 4.0];
+            let control_b = [-28.0, 31.0 + (game_time * 2.0).sin() * 3.0];
+            let end = [-16.0, 28.0 + (game_time * 2.0).sin() * 3.0];
+            [
+                inverse.powi(3) * start[0]
+                    + 3.0 * inverse.powi(2) * t * control_a[0]
+                    + 3.0 * inverse * t.powi(2) * control_b[0]
+                    + t.powi(3) * end[0],
+                inverse.powi(3) * start[1]
+                    + 3.0 * inverse.powi(2) * t * control_a[1]
+                    + 3.0 * inverse * t.powi(2) * control_b[1]
+                    + t.powi(3) * end[1],
+            ]
+        })
+        .collect::<Vec<_>>();
+    canvas.stroke_polyline(&tail, 3.3, rgb("#8f42b8"));
+
+    // Blue split robe and heavy dark-blue / brown boots.
+    polygon(
+        canvas,
+        &[
+            [-12.0, 4.0 + bob],
+            [-18.0, 22.0 + step * 0.4],
+            [-8.0, 28.0 + step * 0.4],
+            [-1.0, 15.0 + bob],
+            [4.0, 28.0 - step * 0.4],
+            [16.0, 23.0 - step * 0.4],
+            [11.0, 3.0 + bob],
+        ],
+        "#1577bd",
+        None,
+    );
+    canvas.fill_rect([-16.0, 24.0 + step * 0.4], [10.0, 5.0], rgb("#0b3b69"));
+    canvas.fill_rect([4.0, 24.0 - step * 0.4], [11.0, 5.0], rgb("#0b3b69"));
+    canvas.fill_rect([-16.0, 28.0 + step * 0.4], [12.0, 4.0], rgb("#8c542e"));
+    canvas.fill_rect([3.0, 28.0 - step * 0.4], [13.0, 4.0], rgb("#8c542e"));
+
+    // Purple shoulders, high crest and pale inner horn markings.
+    polygon(
+        canvas,
+        &[
+            [-13.0, -10.0 + bob],
+            [-21.0, 1.0 + bob],
+            [-13.0, 8.0 + bob],
+            [-8.0, bob],
+            [13.0, -10.0 + bob],
+            [21.0, 1.0 + bob],
+            [13.0, 8.0 + bob],
+            [8.0, bob],
+        ],
+        "#8c4cc3",
+        None,
+    );
+    polygon(
+        canvas,
+        &[
+            [-10.0, -12.0 + bob],
+            [-17.0, -52.0 + bob],
+            [-4.0, -39.0 + bob],
+            [0.0, -42.0 + bob],
+            [4.0, -39.0 + bob],
+            [17.0, -52.0 + bob],
+            [10.0, -12.0 + bob],
+        ],
+        "#7f40b4",
+        None,
+    );
+    polygon(
+        canvas,
+        &[[-12.0, -45.0 + bob], [-7.0, -26.0 + bob], [-4.0, -39.0 + bob]],
+        "#ad70d4",
+        None,
+    );
+    polygon(
+        canvas,
+        &[[12.0, -45.0 + bob], [7.0, -26.0 + bob], [4.0, -39.0 + bob]],
+        "#ad70d4",
+        None,
+    );
+
+    // Purple face with gold eyes and the dark central robe panel.
+    canvas.fill_ellipse([0.0, -17.0 + bob], [12.0, 15.0], 0.0, rgb("#8a4abf"));
+    canvas.fill_ellipse([0.0, -8.0 + bob], [8.0, 5.0], 0.0, rgb("#a66bd0"));
+    if !back {
+        for eye_x in [-5.0_f32, 5.0] {
+            canvas.fill_ellipse(
+                [eye_x, -18.0 + bob],
+                [2.4, 3.0],
+                0.0,
+                rgb("#f4d45a"),
+            );
+            canvas.fill_rect([eye_x - 0.6, -18.0 + bob], [1.2, 3.0], rgb("#351643"));
+        }
+        canvas.stroke_line(
+            [-3.0, -10.0 + bob],
+            [0.0, -8.0 + bob],
+            1.4,
+            rgb("#53215d"),
+        );
+        canvas.stroke_line(
+            [0.0, -8.0 + bob],
+            [3.0, -10.0 + bob],
+            1.4,
+            rgb("#53215d"),
+        );
+    }
+    polygon(
+        canvas,
+        &[[-9.0, -4.0 + bob], [0.0, 13.0 + bob], [9.0, -4.0 + bob]],
+        "#151a29",
+        None,
+    );
+    polygon(
+        canvas,
+        &[
+            [-13.0, -7.0 + bob],
+            [0.0, 6.0 + bob],
+            [13.0, -7.0 + bob],
+            [9.0, 3.0 + bob],
+            [0.0, 11.0 + bob],
+            [-9.0, 3.0 + bob],
+        ],
+        "#1787c8",
+        None,
+    );
+    canvas.stroke_polyline(
+        &[[-14.0, -7.0 + bob], [0.0, 9.0 + bob], [14.0, -7.0 + bob]],
+        2.0,
+        rgb("#e9c65a"),
+    );
+
+    // Gold chest clasp and paired trim plates.
+    canvas.fill_rect([-3.0, 10.0 + bob], [6.0, 3.0], rgb("#e5c453"));
+    canvas.fill_rect([-1.5, 10.5 + bob], [3.0, 2.0], rgb("#d72f42"));
+    canvas.fill_rect([-18.0, 1.0 + bob], [7.0, 3.0], rgb("#e7c754"));
+    canvas.fill_rect([11.0, 1.0 + bob], [7.0, 3.0], rgb("#e7c754"));
+    canvas.fill_rect([-15.0, 7.0 + bob], [5.0, 2.0], rgb("#e7c754"));
+    canvas.fill_rect([10.0, 7.0 + bob], [5.0, 2.0], rgb("#e7c754"));
+}
+
 fn draw_face(
     canvas: &mut Canvas2D<'_>,
     hair: &str,
@@ -557,6 +785,8 @@ mod tests {
             ClassId::Hero,
             ClassId::Summoner,
             ClassId::Goon,
+            ClassId::Slime,
+            ClassId::Hakaishin,
         ] {
             let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
             assert!(draw_player_art(
@@ -585,7 +815,7 @@ mod tests {
         let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
         assert!(!draw_player_art(
             &mut frame,
-            ClassId::Slime,
+            ClassId::God,
             [180.0, 320.0],
             [0.0, -1.0],
             1.2,
