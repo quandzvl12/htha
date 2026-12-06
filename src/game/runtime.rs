@@ -7,7 +7,7 @@
 
 use super::{
     character::{Character, ClassId},
-    class_skills::starting_skills,
+    class_skills::skills_for_level,
     combat::{damage_enemy, hurt_player, DamageTaken, EnemyCombatState, PlayerCombatState},
     economy::KillReward,
     enemy::{spawn_enemy, Enemy, Position, SpawnRolls, WorldBounds},
@@ -137,6 +137,15 @@ impl Projectile {
     }
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct SlimeAbsorbedForm {
+    pub name: &'static str,
+    pub color: &'static str,
+    pub radius: f64,
+    pub max_hp: f64,
+    pub is_boss: bool,
+}
+
 /// One orbiting Hakai sphere; gameplay owns the angle and world position.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HakaiOrb {
@@ -202,6 +211,10 @@ pub struct GameSession {
     hakai_seed_remaining: f64,
     hakai_seed_next: f64,
     hakai_orbs: Vec<HakaiOrb>,
+    slime_predator_active: bool,
+    slime_beelzebuth_active: bool,
+    slime_predator_tick: f64,
+    slime_absorbed_forms: Vec<SlimeAbsorbedForm>,
     stage_clear_delay: f64,
     spawn_index: usize,
     rng_state: u64,
@@ -239,7 +252,7 @@ impl GameSession {
             skill_disabled_remaining: 0.0,
             shared_time_stop_cooldown: 0.0,
             player_attack_cooldown: 0.0,
-            skill_cooldowns: vec![0.0; starting_skills(class).len()],
+            skill_cooldowns: vec![0.0; skills_for_level(class, 1).len()],
             damage_boost_remaining: 0.0,
             damage_boost_multiplier: 1.0,
             damage_reduction_remaining: 0.0,
@@ -250,6 +263,10 @@ impl GameSession {
             hakai_seed_remaining: 0.0,
             hakai_seed_next: 0.0,
             hakai_orbs: Vec::new(),
+            slime_predator_active: false,
+            slime_beelzebuth_active: false,
+            slime_predator_tick: 0.0,
+            slime_absorbed_forms: Vec::new(),
             stage_clear_delay: 0.0,
             spawn_index: 0,
             rng_state: if seed == 0 {
@@ -301,6 +318,10 @@ impl GameSession {
 
         self.combat.mana =
             (self.combat.mana + self.character.mana_regen * dt).min(self.combat.max_mana);
+        if self.character.class == ClassId::Slime {
+            self.combat.hp =
+                (self.combat.hp + self.combat.max_hp * 0.10 * dt).min(self.combat.max_hp);
+        }
         let attack_rate_multiplier = if self.combat.hakaishin_aura_active {
             100.0
         } else {
@@ -336,6 +357,11 @@ impl GameSession {
                 enemy.model.position.x += dx / distance * travel;
                 enemy.model.position.y += dy / distance * travel;
             } else {
+                if self.character.class == ClassId::Slime {
+                    // The legacy pure form is immune to physical contact attacks.
+                    enemy.attack_cooldown = (enemy.model.attack_rate_ms / 1000.0).max(0.2);
+                    continue;
+                }
                 enemy.attack_cooldown -= dt;
                 if enemy.attack_cooldown <= 0.0 {
                     let rolls = attack_rolls[index];
@@ -363,7 +389,7 @@ impl GameSession {
             }
         }
 
-        if self.update_hakai_effects(dt) {
+        if self.update_slime_skills(dt) || self.update_hakai_effects(dt) {
             self.state = RunState::Defeated;
             self.sync_character_resources();
             return;
@@ -458,6 +484,158 @@ impl GameSession {
             }
         }
         self.sync_character_resources();
+    }
+
+    fn toggle_slime_predator(&mut self) {
+        if self.slime_predator_active {
+            self.slime_predator_active = false;
+            return;
+        }
+        let cost = self.combat.max_mana * 0.30;
+        self.combat.mana = (self.combat.mana - cost).max(0.0);
+        self.slime_beelzebuth_active = false;
+        self.slime_predator_active = true;
+        self.slime_predator_tick = 0.0;
+    }
+
+    fn toggle_slime_beelzebuth(&mut self) {
+        if self.slime_beelzebuth_active {
+            self.slime_beelzebuth_active = false;
+            return;
+        }
+        let cost = self.combat.max_mana * 0.40;
+        self.combat.mana = (self.combat.mana - cost).max(0.0);
+        self.slime_predator_active = false;
+        self.slime_beelzebuth_active = true;
+    }
+
+    fn cast_slime_uriel(&mut self) {
+        // First native approximation of the source Uriel branches: prison + barrier.
+        let player_position = self.position;
+        if let Some(target) = self
+            .enemies
+            .iter_mut()
+            .filter(|enemy| !enemy.combat.dead)
+            .min_by(|left, right| {
+                let ldx = left.model.position.x - player_position.x;
+                let ldy = left.model.position.y - player_position.y;
+                let rdx = right.model.position.x - player_position.x;
+                let rdy = right.model.position.y - player_position.y;
+                ldx.hypot(ldy).total_cmp(&rdx.hypot(rdy))
+            })
+        {
+            target.disabled_seconds = target.disabled_seconds.max(20.0);
+        }
+        self.invulnerability_remaining = self.invulnerability_remaining.max(15.0);
+        self.combat.invulnerable = true;
+    }
+
+    fn cast_slime_shub(&mut self) {
+        // Temporary native whole-map strike; source wish-panel is not ported yet.
+        let radius = self.world.width.hypot(self.world.height);
+        self.cast_area_skill(radius, 4.0, 0.0, 0.0);
+    }
+
+    fn update_slime_skills(&mut self, dt: f64) -> bool {
+        if self.character.class != ClassId::Slime {
+            return false;
+        }
+
+        if self.slime_predator_active {
+            let drain = self.combat.max_mana * 0.04 * dt;
+            self.combat.mana = (self.combat.mana - drain).max(0.0);
+            if self.combat.mana <= 0.0 || self.level.level >= 50 {
+                self.slime_predator_active = false;
+            } else {
+                self.slime_predator_tick -= dt;
+                if self.slime_predator_tick <= 0.0 {
+                    self.slime_predator_tick = 0.5;
+                    let player_position = self.position;
+                    let target_index = self
+                        .enemies
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, enemy)| !enemy.combat.dead)
+                        .map(|(index, enemy)| {
+                            let dx = enemy.model.position.x - player_position.x;
+                            let dy = enemy.model.position.y - player_position.y;
+                            (index, dx.hypot(dy))
+                        })
+                        .filter(|(_, distance)| *distance <= 120.0)
+                        .min_by(|left, right| left.1.total_cmp(&right.1))
+                        .map(|(index, _)| index);
+
+                    if let Some(index) = target_index {
+                        let enemy = &mut self.enemies[index];
+                        if self.slime_absorbed_forms.len() < 5 {
+                            self.slime_absorbed_forms.push(SlimeAbsorbedForm {
+                                name: enemy.model.name,
+                                color: enemy.model.color,
+                                radius: enemy.model.radius,
+                                max_hp: enemy.combat.max_hp,
+                                is_boss: enemy.model.is_boss,
+                            });
+                        }
+                        enemy.combat.hp = 0.0;
+                        enemy.combat.dead = true;
+                        enemy.model.hp = 0;
+                    }
+                }
+            }
+        }
+
+        if self.slime_beelzebuth_active {
+            let drain = self.combat.max_mana * 0.025 * dt;
+            self.combat.mana = (self.combat.mana - drain).max(0.0);
+            if self.combat.mana <= 0.0 {
+                self.slime_beelzebuth_active = false;
+            } else {
+                let player_position = self.position;
+                let base_damage = self.current_attack_damage();
+                let mut pending_damage = Vec::new();
+
+                for (index, enemy) in self.enemies.iter_mut().enumerate() {
+                    if enemy.combat.dead {
+                        continue;
+                    }
+                    let dx = player_position.x - enemy.model.position.x;
+                    let dy = player_position.y - enemy.model.position.y;
+                    let distance = dx.hypot(dy).max(1.0);
+                    let pull_speed = if enemy.model.is_boss { 30.0 } else { 80.0 };
+                    enemy.model.position.x += dx / distance * pull_speed * dt;
+                    enemy.model.position.y += dy / distance * pull_speed * dt;
+
+                    if distance < 200.0 {
+                        pending_damage.push((
+                            index,
+                            (200.0 - distance) / 200.0 * base_damage * 0.3 * dt,
+                        ));
+                    }
+                    let contact = enemy.model.radius + 30.0;
+                    if !enemy.model.is_boss && distance < contact {
+                        enemy.combat.hp = 0.0;
+                        enemy.combat.dead = true;
+                        enemy.model.hp = 0;
+                    } else if enemy.model.is_boss && distance < contact + 4.0 {
+                        pending_damage.push((index, base_damage * 2.0 * dt));
+                    }
+                }
+
+                for (index, damage) in pending_damage {
+                    if index >= self.enemies.len() || self.enemies[index].combat.dead {
+                        continue;
+                    }
+                    let roll = self.next_random();
+                    let result = self.apply_enemy_damage(index, damage, roll);
+                    if result.reflected_damage > 0.0
+                        && self.apply_reflected_damage(result.reflected_damage)
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
     }
 
     fn cast_hakai_aura(&mut self) {
@@ -755,6 +933,32 @@ impl GameSession {
         self.game_time as f32
     }
 
+    pub fn available_skills(&self) -> Vec<super::class_skills::StartingSkill> {
+        skills_for_level(self.character.class, self.level.level)
+    }
+
+    pub fn slime_mode(&self) -> u8 {
+        if self.slime_beelzebuth_active {
+            2
+        } else if self.slime_predator_active {
+            1
+        } else {
+            0
+        }
+    }
+
+    pub fn slime_predator_active(&self) -> bool {
+        self.slime_predator_active
+    }
+
+    pub fn slime_beelzebuth_active(&self) -> bool {
+        self.slime_beelzebuth_active
+    }
+
+    pub fn slime_absorbed_form_count(&self) -> usize {
+        self.slime_absorbed_forms.len()
+    }
+
     pub fn hakai_aura_active(&self) -> bool {
         self.hakai_aura_remaining > 0.0
     }
@@ -797,7 +1001,8 @@ impl GameSession {
         if self.skills_locked() {
             return SkillUseResult::SkillLocked;
         }
-        let Some(skill) = starting_skills(self.character.class).get(slot).copied() else {
+        let current_skills = self.available_skills();
+        let Some(skill) = current_skills.get(slot).copied() else {
             return SkillUseResult::InvalidSlot;
         };
         if skill.name == "---" {
@@ -813,6 +1018,18 @@ impl GameSession {
         if self.combat.mana + f64::EPSILON < skill.mana_cost {
             return SkillUseResult::InsufficientMana;
         }
+        if self.character.class == ClassId::Slime {
+            let activation_cost = match (slot, self.level.level) {
+                (1, level) if level >= 50 && !self.slime_beelzebuth_active => self.combat.max_mana * 0.40,
+                (1, level) if level >= 10 && !self.slime_predator_active => self.combat.max_mana * 0.30,
+                (2, level) if level >= 100 => self.combat.max_mana * 0.70,
+                (3, level) if level >= 300 => self.combat.max_mana,
+                _ => 0.0,
+            };
+            if self.combat.mana + f64::EPSILON < activation_cost {
+                return SkillUseResult::InsufficientMana;
+            }
+        }
         if self.character.class == ClassId::Hakaishin && slot == 1 {
             if self.hakai_orbs.len() >= 15 {
                 return SkillUseResult::Unavailable;
@@ -826,6 +1043,25 @@ impl GameSession {
         self.combat.mana = (self.combat.mana - skill.mana_cost).max(0.0);
         if let Some(cooldown) = self.skill_cooldowns.get_mut(slot) {
             *cooldown = skill.cooldown_seconds.max(0.0);
+        }
+
+        if self.character.class == ClassId::Slime {
+            match slot {
+                0 => {}
+                1 if self.level.level >= 50 => self.toggle_slime_beelzebuth(),
+                1 => self.toggle_slime_predator(),
+                2 if self.level.level >= 100 => {
+                    self.combat.mana = (self.combat.mana - self.combat.max_mana * 0.70).max(0.0);
+                    self.cast_slime_uriel();
+                }
+                3 if self.level.level >= 300 => {
+                    self.combat.mana = (self.combat.mana - self.combat.max_mana).max(0.0);
+                    self.cast_slime_shub();
+                }
+                _ => return SkillUseResult::Unavailable,
+            }
+            self.sync_character_resources();
+            return SkillUseResult::Used;
         }
 
         match skill_effect(self.character.class, slot) {
@@ -1415,14 +1651,24 @@ impl GameSession {
             return;
         }
 
+        let xp_multiplier = if self.character.class == ClassId::Slime {
+            0.5
+        } else {
+            1.0
+        };
         for reward in rewards {
             self.coins = self.coins.saturating_add(reward.gold);
             self.gems = self.gems.saturating_add(u64::from(reward.gems));
-            self.level.gain_xp(f64::from(reward.xp), 1.0);
+            self.level.gain_xp(f64::from(reward.xp), xp_multiplier);
             self.kills = self.kills.saturating_add(1);
+        }
+        if self.character.class == ClassId::Slime && self.level.level >= 50 {
+            self.slime_predator_active = false;
         }
         self.enemies
             .retain(|enemy| !enemy.combat.dead && enemy.combat.hp > 0.0);
+        self.skill_cooldowns
+            .resize(self.available_skills().len(), 0.0);
     }
 
     fn finish_stage(&mut self) {
@@ -1645,6 +1891,82 @@ mod tests {
         game.update(0.2, FrameInput::default());
         assert!(game.enemies[0].combat.hp < before);
         assert!(game.hakai_seed_remaining() > 19.0);
+    }
+
+    #[test]
+    fn slime_passive_regenerates_ten_percent_hp_and_ignores_physical_contact() {
+        let mut game = session(ClassId::Slime);
+        game.combat.hp = 30.0;
+        for enemy in &mut game.enemies {
+            enemy.model.speed = 0.0;
+            enemy.model.position = Position {
+                x: game.position.x + 250.0,
+                y: game.position.y + 160.0,
+            };
+        }
+        let enemy = &mut game.enemies[0];
+        enemy.model.position = Position {
+            x: game.position.x + enemy.model.radius + 5.0,
+            y: game.position.y,
+        };
+        enemy.attack_cooldown = 0.0;
+
+        game.update(1.0, FrameInput::default());
+        assert!((game.combat.hp - 38.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn slime_predator_unlocks_at_level_ten_drains_mana_and_absorbs_one_enemy() {
+        let mut game = session(ClassId::Slime);
+        game.level = LevelProgress::new(10, 0.0);
+        game.skill_cooldowns.resize(game.available_skills().len(), 0.0);
+        game.combat.mana = game.combat.max_mana;
+
+        for (index, enemy) in game.enemies.iter_mut().enumerate() {
+            enemy.model.position = Position {
+                x: game.position.x + if index == 0 { 90.0 } else { 250.0 + index as f64 * 30.0 },
+                y: game.position.y + 170.0,
+            };
+            enemy.model.speed = 0.0;
+            enemy.combat.hp = 10_000.0;
+            enemy.combat.max_hp = 10_000.0;
+            enemy.model.hp = 10_000;
+        }
+        game.enemies[0].model.position.y = game.position.y;
+
+        assert_eq!(game.available_skills()[1].name, "Kẻ Săn Mồi");
+        assert_eq!(game.use_skill(1), SkillUseResult::Used);
+        assert!(game.slime_predator_active());
+        game.update(0.016, FrameInput::default());
+        assert_eq!(game.slime_absorbed_form_count(), 1);
+        assert!(game.combat.mana < game.combat.max_mana * 0.70);
+    }
+
+    #[test]
+    fn slime_level_fifty_replaces_predator_with_beelzebuth_and_pulls_enemies() {
+        let mut game = session(ClassId::Slime);
+        game.level = LevelProgress::new(50, 0.0);
+        game.skill_cooldowns.resize(game.available_skills().len(), 0.0);
+        game.combat.mana = game.combat.max_mana;
+
+        for (index, enemy) in game.enemies.iter_mut().enumerate() {
+            enemy.model.position = Position {
+                x: game.position.x + 180.0 + index as f64 * 50.0,
+                y: game.position.y + 100.0,
+            };
+            enemy.model.speed = 0.0;
+            enemy.combat.hp = 10_000.0;
+            enemy.combat.max_hp = 10_000.0;
+            enemy.model.hp = 10_000;
+        }
+        let before_x = game.enemies[0].model.position.x;
+        assert_eq!(game.available_skills()[1].name, "Beelzebuth");
+        assert_eq!(game.use_skill(1), SkillUseResult::Used);
+        assert!(game.slime_beelzebuth_active());
+        assert!(!game.slime_predator_active());
+
+        game.update(0.1, FrameInput::default());
+        assert!(game.enemies[0].model.position.x < before_x);
     }
 
     #[test]

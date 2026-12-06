@@ -533,3 +533,15 @@ The nine player painters, eight enemy profile painters, class active-skill visua
 - [x] Render the persistent aura, live orbiting spheres and per-enemy falling seed strikes from runtime state.
 - [ ] Verify Hakaishin target re-selection and visual timing against a live legacy/native recording.
 - [ ] Port Slime's level-gated Predator/Beelzebuth/Uriel/Shub/Azathoth state machine and save schema; Slime active abilities are still placeholders.
+
+
+### 9.11 Slime level gates and sustain modes (2026-12-06)
+
+- [x] Dynamic Slime skill list follows source level gates: Kẻ Săn Mồi at level 10, Beelzebuth at 50, Uriel at 100, Shub-Niggurath at 300.
+- [x] Pure Slime regenerates 10% max HP per second and ignores physical contact attacks in the current native damage model.
+- [x] Kẻ Săn Mồi spends 30% max Mana to activate, drains 4% max Mana per second and absorbs one nearby enemy every 0.5 seconds (up to five appearance records).
+- [x] Beelzebuth spends 40% max Mana to activate, drains 2.5% max Mana per second, pulls nearby enemies and applies proximity damage.
+- [x] Slime body palette and 120/200-unit active-mode rings respond to Predator/Beelzebuth state.
+- [~] Uriel currently uses a native prison/barrier approximation; Shub currently uses a whole-map strike pending the source wish-panel and servant flow.
+- [ ] Persist absorbed forms/stolen skills in a native save schema; add transform, stolen-skill, Raphael and Azathoth sacrifice/unlock flows.
+- [ ] Verify Slime level transitions and visual state against live legacy/native recordings.

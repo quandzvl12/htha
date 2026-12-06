@@ -20,6 +20,22 @@ pub fn draw_player_art(
     damage_flash: bool,
     buff_active: bool,
 ) -> bool {
+    draw_player_art_with_slime_mode(
+        frame, class, position, facing, game_time, invulnerable, damage_flash, buff_active, 0,
+    )
+}
+
+pub fn draw_player_art_with_slime_mode(
+    frame: &mut FrameBuilder,
+    class: ClassId,
+    position: [f32; 2],
+    facing: [f32; 2],
+    game_time: f32,
+    invulnerable: bool,
+    damage_flash: bool,
+    buff_active: bool,
+    slime_mode: u8,
+) -> bool {
     if !position
         .iter()
         .chain(facing.iter())
@@ -73,7 +89,7 @@ pub fn draw_player_art(
         ClassId::Hero => draw_hero(&mut canvas, side, back, walk, game_time),
         ClassId::Summoner => draw_summoner(&mut canvas, side, back, walk, game_time),
         ClassId::Goon => draw_goon(&mut canvas, side, back, walk, game_time),
-        ClassId::Slime => draw_slime(&mut canvas, game_time),
+        ClassId::Slime => draw_slime(&mut canvas, game_time, slime_mode),
         ClassId::Hakaishin => draw_hakaishin(&mut canvas, back, game_time),
         ClassId::God => draw_god(&mut canvas, walk, game_time),
     }
@@ -484,8 +500,13 @@ fn draw_goon(canvas: &mut Canvas2D<'_>, side: bool, back: bool, walk: f32, game_
     }
 }
 
-fn draw_slime(canvas: &mut Canvas2D<'_>, game_time: f32) {
-    // Source-derived base slime: a soft green gel body with a squash/stretch loop.
+fn draw_slime(canvas: &mut Canvas2D<'_>, game_time: f32, mode: u8) {
+    // Source-derived base slime: green, cyan Predator, or pink Beelzebuth.
+    let (body_color, highlight_color, drip_color) = match mode {
+        1 => ("#4aa8cc", "#6ddfff", "#6ddfff"),
+        2 => ("#cc4a88", "#ff6daa", "#ff6daa"),
+        _ => ("#4acc6a", "#6dff8a", "#4acc6a"),
+    };
     let phase = game_time * 2.8;
     let bob = phase.sin() * 2.5;
     let squash = phase.sin().abs() * 0.18;
@@ -503,13 +524,13 @@ fn draw_slime(canvas: &mut Canvas2D<'_>, game_time: f32) {
         [0.0, bob],
         [18.0 * horizontal, 20.0 * vertical],
         0.0,
-        rgb("#4acc6a"),
+        rgb(body_color),
     );
     canvas.fill_ellipse(
         [0.0, -2.0 + bob],
         [16.0 * horizontal, 17.0 * vertical],
         0.0,
-        rgb("#6dff8a"),
+        rgb(highlight_color),
     );
 
     // White eyes, dark pupils and a wet highlight.
@@ -530,10 +551,18 @@ fn draw_slime(canvas: &mut Canvas2D<'_>, game_time: f32) {
             [x, y],
             [3.5, 5.0 + drip],
             0.3,
-            Rgba::new(0.29, 0.80, 0.42, 0.88),
+            color_for_slime_drip(drip_color),
         );
     }
     canvas.restore();
+}
+
+fn color_for_slime_drip(hex: &str) -> Rgba {
+    match hex {
+        "#6ddfff" => Rgba::new(0.43, 0.87, 1.0, 0.88),
+        "#ff6daa" => Rgba::new(1.0, 0.42, 0.67, 0.88),
+        _ => Rgba::new(0.29, 0.80, 0.42, 0.88),
+    }
 }
 
 fn draw_hakaishin(canvas: &mut Canvas2D<'_>, back: bool, game_time: f32) {

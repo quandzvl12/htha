@@ -276,6 +276,48 @@ pub fn starting_skills(class: ClassId) -> &'static [StartingSkill] {
     }
 }
 
+/// Returns the starting abilities currently unlocked by the run level.
+/// Most classes have a fixed list; Slime is the level-gated exception.
+pub fn skills_for_level(class: ClassId, level: u32) -> Vec<StartingSkill> {
+    if class != ClassId::Slime {
+        return starting_skills(class).to_vec();
+    }
+
+    let mut skills = vec![SLIME[0]];
+    if level >= 50 {
+        skills.push(StartingSkill {
+            icon: "👑",
+            name: "Beelzebuth",
+            mana_cost: 0.0,
+            cooldown_seconds: 0.0,
+        });
+    } else if level >= 10 {
+        skills.push(StartingSkill {
+            icon: "🍖",
+            name: "Kẻ Săn Mồi",
+            mana_cost: 0.0,
+            cooldown_seconds: 0.0,
+        });
+    }
+    if level >= 100 {
+        skills.push(StartingSkill {
+            icon: "⚡",
+            name: "Uriel",
+            mana_cost: 0.0,
+            cooldown_seconds: 50.0,
+        });
+    }
+    if level >= 300 {
+        skills.push(StartingSkill {
+            icon: "🐉",
+            name: "Shub-Niggurath",
+            mana_cost: 0.0,
+            cooldown_seconds: 500.0,
+        });
+    }
+    skills
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -301,6 +343,17 @@ mod tests {
         let skills = starting_skills(ClassId::God);
         assert_eq!(skills.len(), 15);
         assert_eq!(skills[14].name, "CHUNG CỤC VÔ ĐỊCH");
+    }
+
+    #[test]
+    fn slime_ability_buttons_unlock_at_source_level_thresholds() {
+        assert_eq!(skills_for_level(ClassId::Slime, 9).len(), 1);
+        assert_eq!(skills_for_level(ClassId::Slime, 10)[1].name, "Kẻ Săn Mồi");
+        assert_eq!(skills_for_level(ClassId::Slime, 49)[1].name, "Kẻ Săn Mồi");
+        assert_eq!(skills_for_level(ClassId::Slime, 50)[1].name, "Beelzebuth");
+        assert_eq!(skills_for_level(ClassId::Slime, 100)[2].name, "Uriel");
+        assert_eq!(skills_for_level(ClassId::Slime, 300)[3].name, "Shub-Niggurath");
+        assert_eq!(skills_for_level(ClassId::Warrior, 300).len(), 3);
     }
 
     #[test]

@@ -16,10 +16,11 @@ use crate::{
     render::{
         actors::{
             enemies::draw_enemy_art,
-            player::draw_player_art,
+            player::{draw_player_art, draw_player_art_with_slime_mode},
             projectiles::draw_arrow_projectile,
             skill_effects::{
-                draw_hakai_aura_status, draw_hakai_seed_fall, draw_skill_effect, SkillVisualKind,
+                draw_hakai_aura_status, draw_hakai_seed_fall, draw_skill_effect,
+                draw_slime_mode_status, SkillVisualKind,
             },
         },
         Frame, FrameBuilder, Rgba, TextAlign, ViewportLayout,
@@ -32,7 +33,7 @@ use crate::{
 
 use self::{
     character::{definition, ClassId},
-    class_skills::starting_skills,
+    class_skills::skills_for_level,
     progression::{current_stage_name, dungeon_number, MAX_DUNGEONS, MAX_PLAYER_LEVEL},
     runtime::{GameSession, RunState},
     state::Screen,
@@ -155,8 +156,7 @@ impl Game {
     /// True when the selected class uses the original horizontally-scrollable skill strip.
     pub fn has_scrollable_skill_bar(&self) -> bool {
         self.session.as_ref().is_some_and(|session| {
-            let class = session.character.class;
-            session.state == RunState::Active && starting_skills(class).len() > 3
+            session.state == RunState::Active && session.available_skills().len() > 3
         })
     }
 
@@ -167,6 +167,10 @@ impl Game {
         }
         self.skill_visuals
             .retain(|visual| visual.elapsed < visual.duration());
+        if let Some(session) = self.session.as_ref() {
+            self.skill_cast_remaining
+                .resize(session.available_skills().len(), 0.0);
+        }
         for remaining in &mut self.skill_cast_remaining {
             *remaining = (*remaining - visual_dt).max(0.0);
         }
@@ -179,8 +183,9 @@ impl Game {
         }
 
         if let Some(session) = self.session.as_ref() {
-            if session.character.class == ClassId::God && session.state == RunState::Active {
-                let max_offset = starting_skills(ClassId::God).len().saturating_sub(3);
+            let skill_count = session.available_skills().len();
+            if skill_count > 3 && session.state == RunState::Active {
+                let max_offset = skill_count.saturating_sub(3);
                 self.skill_scroll_accumulator += input.skill_scroll_delta;
                 while self.skill_scroll_accumulator >= 61.0 && self.skill_scroll_offset < max_offset
                 {
@@ -217,8 +222,9 @@ impl Game {
                         None => Some(ClassId::Warrior),
                     };
                     if let Some(class) = selected {
-                        self.session = Some(GameSession::new(class, viewport, 0x4854_4148));
-                        self.skill_cast_remaining = vec![0.0; starting_skills(class).len()];
+                        let session = GameSession::new(class, viewport, 0x4854_4148);
+                        self.skill_cast_remaining = vec![0.0; session.available_skills().len()];
+                        self.session = Some(session);
                         self.skill_scroll_offset = 0;
                         self.skill_scroll_accumulator = 0.0;
                         self.class_scroll_offset = 0.0;
@@ -242,9 +248,9 @@ impl Game {
                             self.skill_scroll_accumulator = 0.0;
                         }
                         RunState::Active => {
-                            let skills = starting_skills(session.character.class);
+                            let skills = session.available_skills();
                             let god_mode = session.character.class == ClassId::God;
-                            let first_slot = if god_mode {
+                            let first_slot = if skills.len() > 3 {
                                 self.skill_scroll_offset.min(skills.len().saturating_sub(3))
                             } else {
                                 0
@@ -606,7 +612,7 @@ impl Game {
                 0.0,
             );
         }
-        if !draw_player_art(
+        if !draw_player_art_with_slime_mode(
             frame,
             session.character.class,
             player,
@@ -615,11 +621,13 @@ impl Game {
             session.combat.invulnerable,
             session.damage_flash_active(),
             session.buff_visual_active(),
+            session.slime_mode(),
         ) {
             // Classes without an audited painter keep the explicitly marked migration fallback.
             frame.circle(player, 17.0, Rgba::rgb(255, 205, 70));
             frame.circle_outline(player, 20.0, 3.0, Rgba::rgb(255, 255, 255));
         }
+        draw_slime_mode_status(frame, player, animation_time, session.slime_mode());
         for visual in skill_visuals {
             if visual.kind == SkillVisualKind::ArcherRain {
                 continue;
@@ -658,9 +666,9 @@ impl Game {
         }
 
         if session.state == RunState::Active {
-            let skills = starting_skills(session.character.class);
+            let skills = session.available_skills();
             let god_mode = session.character.class == ClassId::God;
-            let first_slot = if god_mode {
+            let first_slot = if skills.len() > 3 {
                 skill_scroll_offset.min(skills.len().saturating_sub(3))
             } else {
                 0
