@@ -3,7 +3,7 @@ use std::{collections::HashSet, sync::Arc, time::Instant};
 use winit::{
     application::ApplicationHandler,
     dpi::PhysicalSize,
-    event::{ElementState, MouseButton, TouchPhase, WindowEvent},
+    event::{ElementState, MouseButton, MouseScrollDelta, TouchPhase, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
     keyboard::{KeyCode, PhysicalKey},
     window::{Window, WindowId},
@@ -29,6 +29,30 @@ struct SkillTouch {
     dragged: bool,
 }
 
+#[derive(Clone, Copy, Debug)]
+struct MenuTouch {
+    finger_id: u64,
+    start_logical_y: f32,
+    last_logical_y: f32,
+    dragged: bool,
+}
+
+impl MenuTouch {
+    fn move_to(&mut self, logical_y: f32) -> f32 {
+        if !logical_y.is_finite() {
+            return 0.0;
+        }
+        if !self.dragged && (logical_y - self.start_logical_y).abs() < 6.0 {
+            self.last_logical_y = logical_y;
+            return 0.0;
+        }
+        self.dragged = true;
+        let delta = self.last_logical_y - logical_y;
+        self.last_logical_y = logical_y;
+        delta
+    }
+}
+
 #[derive(Default)]
 struct NativeApp {
     window: Option<Arc<Window>>,
@@ -39,7 +63,9 @@ struct NativeApp {
     pointer_position: Option<[f32; 2]>,
     skill_pressed: [bool; 15],
     skill_scroll_delta: f32,
+    menu_scroll_delta: f32,
     skill_touch: Option<SkillTouch>,
+    menu_touch: Option<MenuTouch>,
     touch_stick: TouchStick,
     last_frame: Option<Instant>,
     android_immersive_handles: Option<(usize, usize)>,
@@ -95,7 +121,8 @@ impl NativeApp {
         )
         .with_pointer_position(logical_pointer)
         .with_skill_pressed(std::mem::replace(&mut self.skill_pressed, [false; 15]))
-        .with_skill_scroll_delta(std::mem::replace(&mut self.skill_scroll_delta, 0.0));
+        .with_skill_scroll_delta(std::mem::replace(&mut self.skill_scroll_delta, 0.0))
+        .with_menu_scroll_delta(std::mem::replace(&mut self.menu_scroll_delta, 0.0));
 
         let logical_viewport = layout.logical_size();
         let game = self.game.get_or_insert_with(|| Game::new(logical_viewport));
@@ -173,7 +200,9 @@ impl ApplicationHandler for NativeApp {
         self.pressed_keys.clear();
         self.skill_pressed = [false; 15];
         self.skill_scroll_delta = 0.0;
+        self.menu_scroll_delta = 0.0;
         self.skill_touch = None;
+        self.menu_touch = None;
         self.touch_stick = TouchStick::default();
     }
 
@@ -201,6 +230,17 @@ impl ApplicationHandler for NativeApp {
             WindowEvent::RedrawRequested => self.redraw(event_loop),
             WindowEvent::CursorMoved { position, .. } => {
                 self.pointer_position = Some([position.x as f32, position.y as f32]);
+            }
+            WindowEvent::MouseWheel { delta, .. } => {
+                let vertical = match delta {
+                    MouseScrollDelta::LineDelta(_, y) => y * 40.0,
+                    MouseScrollDelta::PixelDelta(position) => position.y as f32,
+                };
+                if self.game.as_ref().is_some_and(Game::is_playing) {
+                    self.skill_scroll_delta -= vertical;
+                } else {
+                    self.menu_scroll_delta -= vertical;
+                }
             }
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(code) = event.physical_key {
@@ -259,6 +299,17 @@ impl ApplicationHandler for NativeApp {
                         let logical = layout.physical_to_logical(point);
                         let inside_game = logical.is_some();
                         self.pointer_position = inside_game.then_some(point);
+                        if !playing {
+                            if let Some(position) = logical {
+                                self.menu_touch = Some(MenuTouch {
+                                    finger_id: touch.id,
+                                    start_logical_y: position[1],
+                                    last_logical_y: position[1],
+                                    dragged: false,
+                                });
+                            }
+                            return;
+                        }
                         let is_left_movement_zone = inside_game
                             && playing
                             && point[0] <= physical_viewport[0] * 0.48
@@ -290,7 +341,16 @@ impl ApplicationHandler for NativeApp {
                         }
                     }
                     TouchPhase::Moved => {
-                        if let Some(mut skill_touch) = self
+                        if let Some(mut menu_touch) = self
+                            .menu_touch
+                            .filter(|menu_touch| menu_touch.finger_id == touch.id)
+                        {
+                            if let Some(position) = layout.physical_to_logical(point) {
+                                self.pointer_position = Some(point);
+                                self.menu_scroll_delta += menu_touch.move_to(position[1]);
+                                self.menu_touch = Some(menu_touch);
+                            }
+                        } else if let Some(mut skill_touch) = self
                             .skill_touch
                             .filter(|skill_touch| skill_touch.finger_id == touch.id)
                         {
@@ -314,7 +374,16 @@ impl ApplicationHandler for NativeApp {
                         }
                     }
                     TouchPhase::Ended => {
-                        if let Some(skill_touch) = self
+                        if let Some(menu_touch) = self
+                            .menu_touch
+                            .filter(|menu_touch| menu_touch.finger_id == touch.id)
+                        {
+                            if !menu_touch.dragged {
+                                self.pointer_pressed = true;
+                            }
+                            self.pointer_position = Some(point);
+                            self.menu_touch = None;
+                        } else if let Some(skill_touch) = self
                             .skill_touch
                             .filter(|skill_touch| skill_touch.finger_id == touch.id)
                         {
@@ -331,6 +400,9 @@ impl ApplicationHandler for NativeApp {
                         self.skill_touch = self
                             .skill_touch
                             .filter(|skill_touch| skill_touch.finger_id != touch.id);
+                        self.menu_touch = self
+                            .menu_touch
+                            .filter(|menu_touch| menu_touch.finger_id != touch.id);
                         self.touch_stick.end(touch.id);
                     }
                 }
@@ -339,7 +411,9 @@ impl ApplicationHandler for NativeApp {
                 self.pressed_keys.clear();
                 self.skill_pressed = [false; 15];
                 self.skill_scroll_delta = 0.0;
+                self.menu_scroll_delta = 0.0;
                 self.skill_touch = None;
+                self.menu_touch = None;
                 self.touch_stick = TouchStick::default();
                 self.pointer_pressed = false;
             }
@@ -389,4 +463,36 @@ pub fn android_main(app: winit::platform::android::activity::AndroidApp) {
 pub fn run_desktop() {
     let event_loop = EventLoop::new().expect("Failed to create native event loop");
     run_event_loop(event_loop, None);
+}
+
+
+#[cfg(test)]
+mod menu_touch_tests {
+    use super::MenuTouch;
+
+    #[test]
+    fn vertical_menu_drag_scrolls_content_opposite_to_finger_motion() {
+        let mut touch = MenuTouch {
+            finger_id: 1,
+            start_logical_y: 300.0,
+            last_logical_y: 300.0,
+            dragged: false,
+        };
+        assert_eq!(touch.move_to(297.0), 0.0);
+        assert_eq!(touch.move_to(280.0), 17.0);
+        assert!(touch.dragged);
+        assert_eq!(touch.move_to(250.0), 30.0);
+    }
+
+    #[test]
+    fn vertical_menu_tap_slop_does_not_create_scroll() {
+        let mut touch = MenuTouch {
+            finger_id: 1,
+            start_logical_y: 100.0,
+            last_logical_y: 100.0,
+            dragged: false,
+        };
+        assert_eq!(touch.move_to(96.0), 0.0);
+        assert!(!touch.dragged);
+    }
 }
