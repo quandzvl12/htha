@@ -606,10 +606,8 @@ impl GameSession {
                     enemy.model.position.y += dy / distance * pull_speed * dt;
 
                     if distance < 200.0 {
-                        pending_damage.push((
-                            index,
-                            (200.0 - distance) / 200.0 * base_damage * 0.3 * dt,
-                        ));
+                        pending_damage
+                            .push((index, (200.0 - distance) / 200.0 * base_damage * 0.3 * dt));
                     }
                     let contact = enemy.model.radius + 30.0;
                     if !enemy.model.is_boss && distance < contact {
@@ -1020,8 +1018,14 @@ impl GameSession {
         }
         if self.character.class == ClassId::Slime {
             let activation_cost = match (slot, self.level.level) {
-                (1, level) if level >= 50 && !self.slime_beelzebuth_active => self.combat.max_mana * 0.40,
-                (1, level) if level >= 10 && !self.slime_predator_active => self.combat.max_mana * 0.30,
+                (1, level) if level >= 50 && !self.slime_beelzebuth_active => {
+                    self.combat.max_mana * 0.40
+                }
+                (1, level)
+                    if (10..50).contains(&level) && !self.slime_predator_active =>
+                {
+                    self.combat.max_mana * 0.30
+                }
                 (2, level) if level >= 100 => self.combat.max_mana * 0.70,
                 (3, level) if level >= 300 => self.combat.max_mana,
                 _ => 0.0,
@@ -1919,12 +1923,18 @@ mod tests {
     fn slime_predator_unlocks_at_level_ten_drains_mana_and_absorbs_one_enemy() {
         let mut game = session(ClassId::Slime);
         game.level = LevelProgress::new(10, 0.0);
-        game.skill_cooldowns.resize(game.available_skills().len(), 0.0);
+        game.skill_cooldowns
+            .resize(game.available_skills().len(), 0.0);
         game.combat.mana = game.combat.max_mana;
 
         for (index, enemy) in game.enemies.iter_mut().enumerate() {
             enemy.model.position = Position {
-                x: game.position.x + if index == 0 { 90.0 } else { 250.0 + index as f64 * 30.0 },
+                x: game.position.x
+                    + if index == 0 {
+                        90.0
+                    } else {
+                        250.0 + index as f64 * 30.0
+                    },
                 y: game.position.y + 170.0,
             };
             enemy.model.speed = 0.0;
@@ -1946,7 +1956,8 @@ mod tests {
     fn slime_level_fifty_replaces_predator_with_beelzebuth_and_pulls_enemies() {
         let mut game = session(ClassId::Slime);
         game.level = LevelProgress::new(50, 0.0);
-        game.skill_cooldowns.resize(game.available_skills().len(), 0.0);
+        game.skill_cooldowns
+            .resize(game.available_skills().len(), 0.0);
         game.combat.mana = game.combat.max_mana;
 
         for (index, enemy) in game.enemies.iter_mut().enumerate() {

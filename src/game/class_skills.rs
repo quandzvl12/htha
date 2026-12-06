@@ -352,7 +352,10 @@ mod tests {
         assert_eq!(skills_for_level(ClassId::Slime, 49)[1].name, "Kẻ Săn Mồi");
         assert_eq!(skills_for_level(ClassId::Slime, 50)[1].name, "Beelzebuth");
         assert_eq!(skills_for_level(ClassId::Slime, 100)[2].name, "Uriel");
-        assert_eq!(skills_for_level(ClassId::Slime, 300)[3].name, "Shub-Niggurath");
+        assert_eq!(
+            skills_for_level(ClassId::Slime, 300)[3].name,
+            "Shub-Niggurath"
+        );
         assert_eq!(skills_for_level(ClassId::Warrior, 300).len(), 3);
     }
 

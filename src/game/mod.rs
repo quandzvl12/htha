@@ -33,7 +33,6 @@ use crate::{
 
 use self::{
     character::{definition, ClassId},
-    class_skills::skills_for_level,
     progression::{current_stage_name, dungeon_number, MAX_DUNGEONS, MAX_PLAYER_LEVEL},
     runtime::{GameSession, RunState},
     state::Screen,

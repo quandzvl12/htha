@@ -83,12 +83,7 @@ impl SkillVisualKind {
 /// Progress is normalized to 0..1 and controls fade/animation only.
 /// Draws the persistent TP-Aura ring while its runtime timer is active.
 /// Draws the live Slime sustain radius (120 for Predator, 200 for Beelzebuth).
-pub fn draw_slime_mode_status(
-    frame: &mut FrameBuilder,
-    center: [f32; 2],
-    elapsed: f32,
-    mode: u8,
-) {
+pub fn draw_slime_mode_status(frame: &mut FrameBuilder, center: [f32; 2], elapsed: f32, mode: u8) {
     if mode == 0 || !center.iter().all(|value| value.is_finite()) || !elapsed.is_finite() {
         return;
     }
@@ -112,7 +107,10 @@ pub fn draw_slime_mode_status(
     for index in 0..8 {
         let angle = elapsed * 0.8 + index as f32 * std::f32::consts::TAU / 8.0;
         frame.circle(
-            [center[0] + angle.cos() * radius, center[1] + angle.sin() * radius],
+            [
+                center[0] + angle.cos() * radius,
+                center[1] + angle.sin() * radius,
+            ],
             2.4,
             Rgba::new(tint.r, tint.g, tint.b, 0.48 + pulse * 0.42),
         );

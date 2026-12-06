@@ -21,7 +21,15 @@ pub fn draw_player_art(
     buff_active: bool,
 ) -> bool {
     draw_player_art_with_slime_mode(
-        frame, class, position, facing, game_time, invulnerable, damage_flash, buff_active, 0,
+        frame,
+        class,
+        position,
+        facing,
+        game_time,
+        invulnerable,
+        damage_flash,
+        buff_active,
+        0,
     )
 }
 
