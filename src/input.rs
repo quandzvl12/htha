@@ -7,8 +7,10 @@ pub struct FrameInput {
     pub pointer_position: Option<[f32; 2]>,
     /// Normalized movement direction, clamped to a unit vector.
     pub movement: [f32; 2],
-    /// One-frame activation requests for the three visible skill buttons.
-    pub skill_pressed: [bool; 3],
+    /// One-frame activation requests for up to 15 native skill slots.
+    pub skill_pressed: [bool; 15],
+    /// Horizontal drag distance in logical units; positive scrolls toward later skill slots.
+    pub skill_scroll_delta: f32,
 }
 
 impl FrameInput {
@@ -25,7 +27,8 @@ impl FrameInput {
             pointer_pressed,
             pointer_position: None,
             movement,
-            skill_pressed: [false; 3],
+            skill_pressed: [false; 15],
+            skill_scroll_delta: 0.0,
         }
     }
 
@@ -35,8 +38,16 @@ impl FrameInput {
         self
     }
 
-    pub fn with_skill_pressed(mut self, skill_pressed: [bool; 3]) -> Self {
-        self.skill_pressed = skill_pressed;
+    pub fn with_skill_pressed<const N: usize>(mut self, skill_pressed: [bool; N]) -> Self {
+        self.skill_pressed = [false; 15];
+        for (slot, pressed) in skill_pressed.into_iter().enumerate().take(15) {
+            self.skill_pressed[slot] = pressed;
+        }
+        self
+    }
+
+    pub fn with_skill_scroll_delta(mut self, delta: f32) -> Self {
+        self.skill_scroll_delta = if delta.is_finite() { delta } else { 0.0 };
         self
     }
 }
@@ -163,6 +174,22 @@ mod tests {
     fn skill_buttons_are_neutral_by_default_and_can_be_triggered_once() {
         let input = FrameInput::default().with_skill_pressed([true, false, true]);
         assert_eq!(input.skill_pressed, [true, false, true]);
+    }
+
+    #[test]
+    fn skill_input_supports_all_fifteen_slots_and_scroll_delta() {
+        let pressed = [false, false, false, false, false, false, false, false, false, true, false, false, false, false, true];
+        let input = FrameInput::default()
+            .with_skill_pressed(pressed)
+            .with_skill_scroll_delta(-62.0);
+        assert!(input.skill_pressed[9]);
+        assert!(input.skill_pressed[14]);
+        assert!(!input.skill_pressed[8]);
+        assert_eq!(input.skill_scroll_delta, -62.0);
+        assert_eq!(
+            FrameInput::default().with_skill_scroll_delta(f32::NAN).skill_scroll_delta,
+            0.0
+        );
     }
 
     #[test]
