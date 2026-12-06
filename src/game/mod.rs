@@ -331,28 +331,29 @@ impl Game {
         let ui = UiPainter::default();
         frame.text(
             "HÀNH TRÌNH",
-            [width * 0.5, 34.0],
+            [width * 0.5, 34.0 - scroll_offset],
             29.0,
             Rgba::rgb(255, 241, 178),
             TextAlign::Center,
         );
         frame.text(
             "ANH HÙNG",
-            [width * 0.5, 62.0],
+            [width * 0.5, 62.0 - scroll_offset],
             29.0,
             Rgba::rgb(255, 241, 178),
             TextAlign::Center,
         );
         frame.text(
             "Né đòn • Tự bắn • Chọn kỹ năng • Vượt ải",
-            [width * 0.5, 88.0],
+            [width * 0.5, 88.0 - scroll_offset],
             10.5,
             Rgba::rgb(200, 200, 230),
             TextAlign::Center,
         );
 
         for (index, class) in ClassId::ALL.into_iter().enumerate() {
-            let (position, size) = class_card_bounds(index, width, height);
+            let (position, size) =
+                class_card_bounds_scrolled(index, width, height, scroll_offset);
             let stats = definition(class);
             let (description, stat_a, value_a, stat_b, value_b, accent) = class_card_details(class);
             let bounds = UiRect::new(position, size);
@@ -364,13 +365,27 @@ impl Game {
                 accent,
             );
 
-            frame.text(
-                stats.emoji,
-                [position[0] + 26.0, position[1] + size[1] * 0.51],
-                25.0,
-                Rgba::rgb(255, 255, 255),
-                TextAlign::Center,
-            );
+            let avatar_center = [position[0] + size[0] * 0.5, position[1] + 32.0];
+            if class == ClassId::Hakaishin {
+                let _ = draw_player_art(
+                    frame,
+                    class,
+                    avatar_center,
+                    [0.0, 1.0],
+                    0.0,
+                    false,
+                    false,
+                    false,
+                );
+            } else {
+                frame.text(
+                    stats.emoji,
+                    avatar_center,
+                    34.0,
+                    Rgba::rgb(255, 255, 255),
+                    TextAlign::Center,
+                );
+            }
             let display_name = if class == ClassId::Hakaishin {
                 "Thần Huỷ Diệt (Hakaishin)"
             } else {
@@ -378,48 +393,48 @@ impl Game {
             };
             frame.text(
                 display_name,
-                [position[0] + 43.0, position[1] + 18.0],
+                [position[0] + size[0] * 0.5, position[1] + 68.0],
                 if class == ClassId::Hakaishin {
-                    9.5
-                } else {
                     11.0
+                } else {
+                    13.0
                 },
                 accent,
-                TextAlign::Left,
+                TextAlign::Center,
             );
-            let wrapped_description = wrap_class_description(description, 22);
+            let wrapped_description = wrap_class_description(description, 25);
             frame.text(
                 &wrapped_description,
-                [position[0] + 43.0, position[1] + 34.0],
-                6.2,
+                [position[0] + size[0] * 0.5, position[1] + 92.0],
+                8.0,
                 Rgba::rgb(207, 205, 228),
-                TextAlign::Left,
+                TextAlign::Center,
             );
             frame.text(
                 stat_a,
-                [position[0] + 43.0, position[1] + 64.0],
-                7.4,
+                [position[0] + 12.0, position[1] + 126.0],
+                8.7,
                 Rgba::rgb(255, 240, 183),
                 TextAlign::Left,
             );
             frame.text(
                 value_a,
-                [position[0] + size[0] - 7.0, position[1] + 64.0],
-                7.4,
+                [position[0] + size[0] - 12.0, position[1] + 126.0],
+                8.7,
                 accent,
                 TextAlign::Right,
             );
             frame.text(
                 stat_b,
-                [position[0] + 43.0, position[1] + 80.0],
-                7.4,
+                [position[0] + 12.0, position[1] + 142.0],
+                8.7,
                 Rgba::rgb(255, 240, 183),
                 TextAlign::Left,
             );
             frame.text(
                 value_b,
-                [position[0] + size[0] - 7.0, position[1] + 80.0],
-                7.4,
+                [position[0] + size[0] - 12.0, position[1] + 142.0],
+                8.7,
                 accent,
                 TextAlign::Right,
             );
@@ -427,7 +442,7 @@ impl Game {
 
         frame.text(
             "Chạm chọn nghề để bắt đầu • dữ liệu tự lưu trên thiết bị",
-            [width * 0.5, height - 7.0],
+            [width * 0.5, class_content_height() - 14.0 - scroll_offset],
             8.2,
             Rgba::rgb(170, 168, 193),
             TextAlign::Center,
@@ -951,7 +966,7 @@ fn class_card_details(
 ) {
     match class {
         ClassId::Warrior => (
-            "Chém thần tốc, cường hoá, bất tử.",
+            "Chém thần tốc, cường hoá, hoá bất tử thiêu rụi.",
             "HP",
             "★★★★★",
             "Sát thương",
@@ -959,7 +974,7 @@ fn class_card_details(
             Rgba::rgb(242, 155, 98),
         ),
         ClassId::Archer => (
-            "Bắn 360°, mưa tên, phát nổ.",
+            "Bắn 360°, mưa tên, phát nổ bất tử.",
             "HP",
             "★★★☆☆",
             "Tốc độ",
@@ -967,7 +982,7 @@ fn class_card_details(
             Rgba::rgb(117, 216, 130),
         ),
         ClassId::Mage => (
-            "Hố đen, câm lặng, tái tạo.",
+            "Hố đen, câm lặng, tái tạo vạn vật.",
             "HP",
             "★★☆☆☆",
             "Phép thuật",
@@ -975,7 +990,7 @@ fn class_card_details(
             Rgba::rgb(168, 135, 237),
         ),
         ClassId::Hero => (
-            "Chém liên hoàn, địa trận, bất tử.",
+            "Chém liên hoàn, địa trận đột tử, bất tử thiêu đốt.",
             "HP",
             "★★★★☆",
             "Sát thương",
@@ -983,7 +998,7 @@ fn class_card_details(
             Rgba::rgb(255, 212, 92),
         ),
         ClassId::Summoner => (
-            "Khế ước, hồi sinh quân đoàn, Anh Linh.",
+            "Khế ước quái, hồi sinh quân đoàn, triệu Anh Linh.",
             "HP",
             "★★★☆☆",
             "Triệu hồi",
@@ -991,7 +1006,7 @@ fn class_card_details(
             Rgba::rgb(138, 214, 255),
         ),
         ClassId::Goon => (
-            "Tia dài, cường hoá bản thân.",
+            "Tia dài, cường hóa bản thân cực mạnh.",
             "HP",
             "★★★☆☆",
             "Cường hoá",
@@ -999,7 +1014,7 @@ fn class_card_details(
             Rgba::rgb(218, 226, 245),
         ),
         ClassId::Slime => (
-            "Miễn nhiễm vật lý, hấp thụ, nuốt chửng.",
+            "Miễn nhiễm vật lý, hấp thụ, nuốt chửng vũ trụ. Khó nhất.",
             "Độ khó",
             "★★★★★",
             "XP nhận",
