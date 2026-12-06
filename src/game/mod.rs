@@ -296,7 +296,20 @@ impl Game {
         let height = logical_viewport[1].max(1.0);
         let mut frame = FrameBuilder::new(Rgba::rgb(13, 20, 30));
         frame.set_camera(layout.camera());
-        frame.rectangle([0.0, 0.0], [width, 72.0], Rgba::rgb(20, 31, 49));
+
+        match self.screen {
+            Screen::MainMenu => frame.linear_gradient_rect(
+                [0.0, 0.0],
+                [width, height],
+                [0.0, 0.0],
+                [0.0, height],
+                Rgba::new(0.18, 0.15, 0.29, 0.87),
+                Rgba::new(0.06, 0.08, 0.15, 0.93),
+            ),
+            Screen::Playing => {
+                frame.rectangle([0.0, 0.0], [width, 72.0], Rgba::rgb(20, 31, 49));
+            }
+        }
 
         match self.screen {
             Screen::MainMenu => {
@@ -350,6 +363,30 @@ impl Game {
             let (description, stat_a, value_a, stat_b, value_b, accent) = class_card_details(class);
             let bounds = UiRect::new(position, size);
             ui.panel(frame, bounds, true);
+            match class {
+                ClassId::Slime => frame.radial_gradient(
+                    [position[0] + size[0] * 0.5, position[1] + size[1] * 0.5],
+                    size[0] * 0.72,
+                    Rgba::new(0.12, 0.48, 0.20, 0.28),
+                    Rgba::new(0.04, 0.12, 0.07, 0.0),
+                ),
+                ClassId::Hakaishin | ClassId::God => frame.radial_gradient(
+                    [position[0] + size[0] * 0.5, position[1] + size[1] * 0.42],
+                    size[0] * 0.76,
+                    Rgba::new(0.42, 0.15, 0.60, 0.30),
+                    Rgba::new(0.10, 0.03, 0.18, 0.0),
+                ),
+                _ => {}
+            }
+            if class == ClassId::God {
+                frame.text(
+                    "🔒",
+                    [position[0] + size[0] - 14.0, position[1] + 16.0],
+                    12.0,
+                    Rgba::new(1.0, 0.84, 0.36, 0.86),
+                    TextAlign::Center,
+                );
+            }
             frame.rounded_rectangle(
                 [position[0] + 5.0, position[1] + 8.0],
                 [4.0, (size[1] - 16.0).max(1.0)],
@@ -1001,7 +1038,7 @@ fn class_card_details(
             "Tia dài, cường hóa bản thân cực mạnh.",
             "HP",
             "★★★☆☆",
-            "Cường hoá",
+            "Cường hóa",
             "★★★★★",
             Rgba::rgb(218, 226, 245),
         ),
@@ -1014,7 +1051,7 @@ fn class_card_details(
             Rgba::rgb(109, 255, 138),
         ),
         ClassId::Hakaishin => (
-            "Cận chiến, TP-Aura, cầu Hakai, hạt giống.",
+            "Cận chiến • TP-Aura • cầu Hakai • hạt giống huỷ diệt.",
             "HP",
             "★★★★★",
             "Hệ chiến đấu",
@@ -1022,11 +1059,11 @@ fn class_card_details(
             Rgba::rgb(227, 176, 255),
         ),
         ClassId::God => (
-            "Toàn năng vũ trụ • Hồi chiêu 0 • 15 kỹ năng.",
+            "Toàn năng vũ trụ. Hồi chiêu 0. 15 kỹ năng tuyệt diệt.",
             "Model",
             "✦ Chúa",
             "Quyền truy cập",
-            "ADMIN",
+            "👑 Admin",
             Rgba::rgb(208, 128, 255),
         ),
     }
@@ -1942,20 +1979,36 @@ mod tests {
             })
             .collect();
 
+        let expected_god_description =
+            wrap_class_description("Toàn năng vũ trụ. Hồi chiêu 0. 15 kỹ năng tuyệt diệt.", 25);
         for expected in [
             "🌌",
-            "Toàn năng vũ trụ •\nHồi chiêu 0 • 15\nkỹ năng.",
+            expected_god_description.as_str(),
             "Model",
             "✦ Chúa",
             "Quyền truy cập",
-            "ADMIN",
-        ] {
+            "👑 Admin",
+
             assert!(
                 labels.contains(&expected),
                 "missing God class-card detail: {expected}"
             );
         }
         assert!(!labels.iter().any(|label| label.contains("9999999")));
+    }
+
+    #[test]
+    fn class_select_uses_legacy_gradient_and_god_lock_marker() {
+        let game = Game::new([360.0, 640.0]);
+        let frame = game.build_frame([360.0, 640.0]);
+        assert!(frame.commands.iter().any(|command| matches!(
+            command,
+            crate::render::frame::DrawCommand::LinearGradientRect { .. }
+        )));
+        assert!(frame.commands.iter().any(|command| matches!(
+            command,
+            crate::render::frame::DrawCommand::Text { value, .. } if value == "🔒"
+        )));
     }
 
     #[test]

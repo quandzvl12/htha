@@ -465,9 +465,9 @@ This section supersedes any older row above that calls an existing painter “Mi
 | Legacy function / UI | Rust implementation | Source status | Remaining parity work |
 |---|---|---|---|
 | `updateHud` | `draw_legacy_hud` in `game/mod.rs` | Partial | HP/MP/EXP and boss/currency rows are represented; exact HTML/CSS layout, joystick, upgrade strip, challenge timer, toast, prompts and safe areas remain |
-| `renderSkillButtons` | `draw_skill_button`, God 15-slot strip | Partial port | Base 70×82 / 19 px-radius / three-button layout and God swipe paging exist; visual cooldown mask, cast pop animation, responsive touch layout and full skill-list parity remain |
+| `renderSkillButtons` | `draw_skill_button`, God 15-slot strip | Partial port | Regular button layout, God 52×68 paging, 0.45-second cast pop (scale + gold glow), cooldown countdown and touch paging exist; exact CSS rotation/cooldown mask and responsive mobile sizing remain |
 | `renderLevelChoices` | None | Not ported | Three-card layout, previews, refresh behavior and transitions |
-| Class-selection screen | `draw_class_select`, `class_card_bounds`, `class_card_details` in `game/mod.rs` | Partial port; two-column portrait cards with class icon, description and two stat lines are now rendered | Login/profile, class-save badges, lock state, challenge/leaderboard/settings controls and exact CSS styling remain |\n| `renderPlayerProfile`, `renderLeaderboard`, `renderAchv` | Data modules only; no equivalent native screens | Not ported | Full panel hierarchy, typography, rows and interactions |
+| Class-selection screen | `draw_class_select`, `class_card_bounds_scrolled`, `class_card_details` in `game/mod.rs` | Partial port; source-order two-column 154px cards, vertical drag/wheel scrolling, nine class icons/painters, descriptions and two stat rows are rendered | Login/profile, save badges/resume, admin gating behavior, challenge/leaderboard/settings controls, exact per-class CSS and screenshot parity remain |
 | `renderShop`, `renderBag`, `renderEquipPanel`, `renderPetEquipPanel`, bag/detail helpers | Domain/item modules, no native screen tree | Not ported | Tabs, grids, scroll, item detail, icons and touch states |
 | `renderRunePanel`, `renderRuneEquipBoard`, `renderRuneBonus`, `renderRuneBag` | Rune domain module only | Not ported | Board, inventory and panel graphics |
 | `renderRevivePicker`, `paintClearPanel` | Simple market/defeat/victory overlay only | Partial | Revive, clear countdown, original transitions and panel style |
@@ -507,3 +507,17 @@ The nine player painters, eight enemy profile painters, class active-skill visua
 - [x] Add right-aligned text layout to both the TrueType atlas and bitmap fallback render paths so value columns can align to the card edge.
 - [x] Wrap class descriptions at a bounded character count and test that text is neither lost nor left as overlong single-line strings.
 - [ ] Compare the rendered card text and avatar glyphs against actual legacy screenshots; character-count wrapping is a layout guard, not proof of pixel parity.
+
+
+### 9.9 Class-menu and animation update (2026-12-06)
+
+- [x] Restore a full-screen top-to-bottom menu gradient instead of the temporary 72px top strip.
+- [x] Render the God lock marker and Admin access stat label.
+- [x] Correct Goon, Hakaishin and God card copy to the source text.
+- [x] Use 154px two-column cards with bounded vertical scrolling and touch/wheel input.
+- [x] Port player hit flash (0.18s / 50% alpha) across contact, reflected, hostile-projectile and boss-hazard damage paths.
+- [x] Port a temporary gold player buff ring.
+- [x] Port skill button cast pop timing (0.45s) with scale and gold glow.
+- [ ] Port exact CSS skill rotation/cooldown mask and responsive 58×70 mobile button sizing.
+- [ ] Add original profile/resume/challenge/leaderboard/settings controls and native admin gating before claiming full menu parity.
+- [ ] Capture and compare matching native-vs-legacy screenshots on 360×640 and a tall phone viewport.
