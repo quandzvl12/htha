@@ -114,7 +114,6 @@ fn skill_visuals_for(class: ClassId, slot: usize) -> [Option<SkillVisualKind>; 2
                 [None, None]
             }
         }
-        _ => [None, None],
     }
 }
 
@@ -1196,7 +1195,7 @@ mod tests {
         let session = game.session.as_mut().unwrap();
         session.position = crate::game::enemy::Position { x: 500.0, y: 250.0 };
         session.enemies.clear();
-        let bounds = skill_button_bounds(0, viewport[0], viewport[1], 3);
+        let bounds = skill_button_bounds(0, viewport[0], viewport[1], 3, false);
         let point = bounds.center();
         let before = session.skill_cooldown_remaining(0).unwrap();
         game.update(
@@ -1241,7 +1240,7 @@ mod tests {
     fn three_skill_button_bounds_match_the_legacy_bottom_right_strip() {
         let viewport = [360.0, 640.0];
         let bounds: Vec<UiRect> = (0..3)
-            .map(|index| skill_button_bounds(index, viewport[0], viewport[1], 3))
+            .map(|index| skill_button_bounds(index, viewport[0], viewport[1], 3, false))
             .collect();
         for button in &bounds {
             assert!(button.x >= 0.0);
@@ -1350,8 +1349,8 @@ mod tests {
             viewport,
         );
 
-        let labels: Vec<&str> = game
-            .build_frame(viewport)
+        let frame = game.build_frame(viewport);
+        let labels: Vec<&str> = frame
             .commands
             .iter()
             .filter_map(|command| match command {
