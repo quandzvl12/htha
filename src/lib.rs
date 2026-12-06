@@ -465,7 +465,6 @@ pub fn run_desktop() {
     run_event_loop(event_loop, None);
 }
 
-
 #[cfg(test)]
 mod menu_touch_tests {
     use super::MenuTouch;
