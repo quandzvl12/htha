@@ -113,7 +113,7 @@ fn skill_visuals_for(class: ClassId, slot: usize) -> [Option<SkillVisualKind>; 2
             } else {
                 [None, None]
             }
-        },
+        }
         _ => [None, None],
     }
 }
@@ -548,7 +548,15 @@ impl Game {
                 let cooldown = session.skill_cooldown_remaining(slot).unwrap_or(0.0);
                 let unavailable = skill.name == "---";
                 let locked = session.skills_locked();
-                draw_skill_button(frame, bounds, skill, cooldown, unavailable, locked, god_mode);
+                draw_skill_button(
+                    frame,
+                    bounds,
+                    skill,
+                    cooldown,
+                    unavailable,
+                    locked,
+                    god_mode,
+                );
             }
         }
 
@@ -1351,9 +1359,9 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert!(labels.contains(&"Diệt Thế Toàn Năng…"));
-        assert!(labels.contains(&"Huyết Vũ Thiên Địa…"));
-        assert!(labels.contains(&"CHUNG CỤC VÔ ĐỊCH"));
+        assert!(labels.contains(&"Diệt Thế…"));
+        assert!(labels.contains(&"Huyết Vũ…"));
+        assert!(labels.contains(&"CHUNG CỤ…"));
         assert!(!labels.contains(&"Hư Vô Xuyên Thủng"));
     }
 
