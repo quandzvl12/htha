@@ -23,7 +23,10 @@ pub fn draw_player_art(
         .chain(facing.iter())
         .all(|value| value.is_finite())
         || !game_time.is_finite()
-        || !matches!(class, ClassId::Warrior | ClassId::Archer)
+        || !matches!(
+            class,
+            ClassId::Warrior | ClassId::Archer | ClassId::Mage | ClassId::Hero
+        )
     {
         return false;
     }
@@ -51,6 +54,8 @@ pub fn draw_player_art(
     match class {
         ClassId::Warrior => draw_warrior(&mut canvas, side, back, walk, bob, game_time),
         ClassId::Archer => draw_archer(&mut canvas, side, back, walk, bob, game_time),
+        ClassId::Mage => draw_mage(&mut canvas, side, back, walk, game_time),
+        ClassId::Hero => draw_hero(&mut canvas, side, back, walk, game_time),
         _ => {
             canvas.restore();
             return false;
@@ -182,6 +187,152 @@ fn draw_archer(
     canvas.restore();
 }
 
+fn draw_mage(
+    canvas: &mut Canvas2D<'_>,
+    side: bool,
+    back: bool,
+    walk: f32,
+    game_time: f32,
+) {
+    // Port of drawMage(): violet robe, pale chest triangle and pointed hat.
+    polygon(
+        canvas,
+        &[
+            [-17.0, -2.0],
+            [-24.0, 22.0],
+            [-8.0, 18.0],
+            [0.0, 9.0],
+            [9.0, 19.0],
+            [24.0, 22.0],
+            [17.0, -3.0],
+        ],
+        "#4e326d",
+        None,
+    );
+    canvas.fill_polygon(
+        &[[-8.0, -1.0], [0.0, 13.0], [8.0, -1.0]],
+        rgb("#f5eef6"),
+    );
+    canvas.fill_rect([-8.0, 13.0], [16.0, 8.0], rgb("#35244f"));
+    canvas.fill_rect([-11.0, 18.0], [7.0, 10.0 + walk], rgb("#f0c5d4"));
+    canvas.fill_rect([4.0, 18.0], [7.0, 10.0 - walk], rgb("#f0c5d4"));
+    canvas.fill_rect([-13.0, 27.0 + walk], [10.0, 4.0], rgb("#292238"));
+    canvas.fill_rect([3.0, 27.0 - walk], [10.0, 4.0], rgb("#292238"));
+
+    draw_face(canvas, "#7653b1", "#9f70e8", back, side, game_time);
+
+    // Angular violet hat and its small jewel.
+    polygon(
+        canvas,
+        &[[-15.0, -17.0], [15.0, -17.0], [2.0, -34.0], [-5.0, -30.0]],
+        "#41265e",
+        None,
+    );
+    canvas.fill_circle([-1.0, -18.0], 2.0, rgb("#b27ad5"));
+
+    // Wooden staff, violet orb and pale inner core.
+    let staff_x = if side { 14.0 } else { -14.0 };
+    canvas.stroke_line([staff_x, 5.0], [staff_x + 2.0, 29.0], 3.0, rgb("#6b4234"));
+    canvas.fill_radial_gradient(
+        [staff_x, 3.0],
+        10.0,
+        Rgba::new(0.73, 0.50, 0.96, 0.42),
+        Rgba::new(0.73, 0.50, 0.96, 0.0),
+    );
+    canvas.fill_circle([staff_x, 3.0], 5.0, rgb("#ba80f4"));
+    canvas.fill_circle([staff_x, 3.0], 2.0, rgb("#f1c8ff"));
+}
+
+fn draw_hero(
+    canvas: &mut Canvas2D<'_>,
+    side: bool,
+    back: bool,
+    walk: f32,
+    _game_time: f32,
+) {
+    // Port of drawHero(): royal-blue armor, gold trim, shield and bright sword.
+    polygon(
+        canvas,
+        &[
+            [-14.0, -2.0],
+            [-23.0, 22.0],
+            [-7.0, 19.0],
+            [0.0, 10.0],
+            [8.0, 20.0],
+            [23.0, 22.0],
+            [14.0, -3.0],
+        ],
+        "#2a5fc4",
+        None,
+    );
+    canvas.fill_rect([-10.0, 17.0], [8.0, 11.0 + walk], rgb("#1e3a78"));
+    canvas.fill_rect([2.0, 17.0], [8.0, 11.0 - walk], rgb("#1e3a78"));
+    canvas.fill_rect([-12.0, 26.0 + walk], [11.0, 5.0], rgb("#d9a62f"));
+    canvas.fill_rect([1.0, 26.0 - walk], [12.0, 5.0], rgb("#d9a62f"));
+
+    canvas.fill_rect([-11.0, -1.0], [22.0, 20.0], rgb("#e2b53f"));
+    canvas.fill_rect([-6.0, 1.0], [12.0, 10.0], rgb("#fff1b8"));
+    canvas.fill_rect([-1.0, 1.0], [2.0, 10.0], rgb("#b8862a"));
+    canvas.fill_rect([-11.0, 13.0], [22.0, 4.0], rgb("#2a5fc4"));
+    canvas.fill_rect([-3.0, 13.0], [6.0, 4.0], rgb("#ffe27a"));
+
+    canvas.fill_circle([-13.0, 2.0], 6.0, rgb("#f0c24a"));
+    canvas.fill_circle([13.0, 2.0], 6.0, rgb("#f0c24a"));
+    canvas.fill_circle([-13.0, 2.0], 2.0, rgb("#b8862a"));
+    canvas.fill_circle([13.0, 2.0], 2.0, rgb("#b8862a"));
+
+    draw_face(canvas, "#f2c744", "#2f7bff", back, side, _game_time);
+
+    // Gold circlet and blue central gem.
+    canvas.stroke_line([-11.0, -16.0], [11.0, -16.0], 2.0, rgb("#ffe27a"));
+    canvas.fill_circle([0.0, -16.0], 2.2, rgb("#58a6ff"));
+
+    // The legacy art shows a shield in front/back poses, but not the side pose.
+    if !side {
+        polygon(
+            canvas,
+            &[
+                [-23.0, 2.0],
+                [-13.0, 2.0],
+                [-13.0, 13.0],
+                [-18.0, 19.0],
+                [-23.0, 13.0],
+            ],
+            "#3b6fd8",
+            Some("#ffe27a"),
+        );
+        canvas.fill_rect([-19.0, 5.0], [2.0, 9.0], rgb("#ffe27a"));
+        canvas.fill_rect([-22.0, 8.0], [8.0, 2.0], rgb("#ffe27a"));
+    }
+
+    // Bright blade with a cool halo and gold crossguard.
+    let blade_x = if side { 16.0 } else { 15.0 };
+    canvas.fill_radial_gradient(
+        [blade_x + 3.0, -9.0],
+        17.0,
+        Rgba::new(0.62, 0.88, 1.0, 0.35),
+        Rgba::new(0.62, 0.88, 1.0, 0.0),
+    );
+    canvas.stroke_line(
+        [blade_x, 6.0],
+        [blade_x + 7.0, -24.0],
+        4.0,
+        rgb("#e8f8ff"),
+    );
+    canvas.stroke_line(
+        [blade_x - 4.0, 5.0],
+        [blade_x + 5.0, 7.0],
+        3.0,
+        rgb("#ffd45c"),
+    );
+    canvas.stroke_line(
+        [blade_x, 6.0],
+        [blade_x - 1.0, 12.0],
+        3.0,
+        rgb("#7a4a2e"),
+    );
+}
+
 fn draw_face(
     canvas: &mut Canvas2D<'_>,
     hair: &str,
@@ -267,7 +418,12 @@ mod tests {
 
     #[test]
     fn warrior_and_archer_use_original_procedural_geometry() {
-        for class in [ClassId::Warrior, ClassId::Archer] {
+        for class in [
+            ClassId::Warrior,
+            ClassId::Archer,
+            ClassId::Mage,
+            ClassId::Hero,
+        ] {
             let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
             assert!(draw_player_art(
                 &mut frame,
@@ -295,7 +451,7 @@ mod tests {
         let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
         assert!(!draw_player_art(
             &mut frame,
-            ClassId::Mage,
+            ClassId::Summoner,
             [180.0, 320.0],
             [0.0, -1.0],
             1.2,
