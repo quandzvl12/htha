@@ -25,7 +25,12 @@ pub fn draw_player_art(
         || !game_time.is_finite()
         || !matches!(
             class,
-            ClassId::Warrior | ClassId::Archer | ClassId::Mage | ClassId::Hero
+            ClassId::Warrior
+                | ClassId::Archer
+                | ClassId::Mage
+                | ClassId::Hero
+                | ClassId::Summoner
+                | ClassId::Goon
         )
     {
         return false;
@@ -56,6 +61,8 @@ pub fn draw_player_art(
         ClassId::Archer => draw_archer(&mut canvas, side, back, walk, bob, game_time),
         ClassId::Mage => draw_mage(&mut canvas, side, back, walk, game_time),
         ClassId::Hero => draw_hero(&mut canvas, side, back, walk, game_time),
+        ClassId::Summoner => draw_summoner(&mut canvas, side, back, walk, game_time),
+        ClassId::Goon => draw_goon(&mut canvas, side, back, walk, game_time),
         _ => {
             canvas.restore();
             return false;
@@ -308,6 +315,181 @@ fn draw_hero(canvas: &mut Canvas2D<'_>, side: bool, back: bool, walk: f32, _game
     canvas.stroke_line([blade_x, 6.0], [blade_x - 1.0, 12.0], 3.0, rgb("#7a4a2e"));
 }
 
+fn draw_summoner(
+    canvas: &mut Canvas2D<'_>,
+    side: bool,
+    back: bool,
+    walk: f32,
+    game_time: f32,
+) {
+    // Source-derived teal robe, wolf ears, fangs and animated cyan spirit relic.
+    polygon(
+        canvas,
+        &[
+            [-15.0, -3.0],
+            [-22.0, 24.0],
+            [-6.0, 20.0],
+            [0.0, 12.0],
+            [7.0, 21.0],
+            [22.0, 24.0],
+            [15.0, -3.0],
+        ],
+        "#1d6b66",
+        None,
+    );
+    polygon(
+        canvas,
+        &[[-11.0, -1.0], [11.0, -1.0], [14.0, 22.0], [-14.0, 22.0]],
+        "#2e9a8f",
+        None,
+    );
+    canvas.fill_rect([-4.0, 0.0], [8.0, 20.0], rgb("#e9f4ee"));
+    canvas.fill_rect([-11.0, 11.0], [22.0, 4.0], rgb("#8a5a36"));
+    canvas.fill_rect([-2.0, 10.0], [4.0, 6.0], rgb("#ffd45c"));
+    canvas.fill_rect([-9.0, 22.0], [7.0, 8.0 + walk], rgb("#5a3b25"));
+    canvas.fill_rect([2.0, 22.0], [7.0, 8.0 - walk], rgb("#5a3b25"));
+
+    draw_face(canvas, "#dfe9f2", "#37d1c0", back, side, game_time);
+
+    // Wolf ears, including their rose-colored inner triangles.
+    polygon(
+        canvas,
+        &[
+            [-12.0, -18.0],
+            [-8.0, -31.0],
+            [-3.0, -20.0],
+        ],
+        "#9aa7b5",
+        None,
+    );
+    polygon(
+        canvas,
+        &[
+            [12.0, -18.0],
+            [8.0, -31.0],
+            [3.0, -20.0],
+        ],
+        "#9aa7b5",
+        None,
+    );
+    polygon(
+        canvas,
+        &[[-9.0, -20.0], [-8.0, -27.0], [-5.0, -21.0]],
+        "#f3b4b4",
+        None,
+    );
+    polygon(
+        canvas,
+        &[[9.0, -20.0], [8.0, -27.0], [5.0, -21.0]],
+        "#f3b4b4",
+        None,
+    );
+
+    // Three small fangs are visible in the front pose.
+    if !back {
+        for index in -1..=1 {
+            let x = index as f32 * 4.0;
+            polygon(
+                canvas,
+                &[[x - 1.5, 0.0], [x + 1.5, 0.0], [x, 5.0 - index.abs() as f32]],
+                "#fff4d6",
+                None,
+            );
+        }
+    }
+
+    // Floating spirit relic on the flank. Its bob and orbiting sparks follow game time.
+    let bob = (game_time * 3.0).sin() * 3.0;
+    let relic_x = if side { 17.0 } else { -17.0 };
+    canvas.save();
+    canvas.set_global_alpha(1.0);
+    canvas.fill_rect([relic_x - 7.0, -9.0 + bob], [14.0, 17.0], rgb("#6a3f2a"));
+    canvas.fill_rect([relic_x - 5.0, -7.0 + bob], [10.0, 13.0], rgb("#2a7f78"));
+    canvas.fill_radial_gradient(
+        [relic_x, -1.0 + bob],
+        12.0,
+        Rgba::new(0.62, 1.0, 0.91, 0.64),
+        Rgba::new(0.36, 0.96, 0.86, 0.0),
+    );
+    canvas.fill_circle([relic_x, -1.0 + bob], 3.0, rgb("#9ff7ea"));
+    canvas.restore();
+    for index in 0..3 {
+        let angle = game_time * 2.0 + index as f32 * 2.1;
+        canvas.fill_circle(
+            [
+                relic_x + angle.cos() * 11.0,
+                -1.0 + bob + angle.sin() * 7.0,
+            ],
+            1.6,
+            rgb("#9ff7ea"),
+        );
+    }
+}
+
+fn draw_goon(
+    canvas: &mut Canvas2D<'_>,
+    side: bool,
+    back: bool,
+    walk: f32,
+    game_time: f32,
+) {
+    // The original character has a soft white halo around its clean white outfit.
+    canvas.save();
+    canvas.multiply_global_alpha(0.25);
+    canvas.fill_ellipse(
+        [0.0, 6.0],
+        [26.0, 28.0],
+        0.0,
+        Rgba::rgb(255, 255, 255),
+    );
+    canvas.restore();
+
+    canvas.fill_rect([-10.0, 17.0], [8.0, 11.0 + walk], rgb("#cfd3dc"));
+    canvas.fill_rect([2.0, 17.0], [8.0, 11.0 - walk], rgb("#cfd3dc"));
+    canvas.fill_rect([-12.0, 27.0 + walk], [11.0, 5.0], rgb("#15171f"));
+    canvas.fill_rect([1.0, 27.0 - walk], [12.0, 5.0], rgb("#15171f"));
+    canvas.fill_rect([-11.0, -2.0], [22.0, 22.0], rgb("#f6f7fb"));
+    canvas.fill_rect([-11.0, 14.0], [22.0, 3.0], rgb("#15171f"));
+
+    if !back {
+        let mut star = Vec::with_capacity(10);
+        for index in 0..10 {
+            let angle = -std::f32::consts::FRAC_PI_2
+                + index as f32 * std::f32::consts::PI / 5.0;
+            let radius = if index % 2 == 0 { 5.0 } else { 2.2 };
+            star.push([angle.cos() * radius, 6.0 + angle.sin() * radius]);
+        }
+        canvas.fill_polygon(&star, rgb("#ffd45c"));
+    }
+
+    let sway = (game_time * 13.0).sin() * 1.5;
+    canvas.fill_rect([-18.0, 0.0], [7.0, 13.0], rgb("#f6f7fb"));
+    canvas.fill_rect([11.0, 0.0], [7.0, 13.0], rgb("#f6f7fb"));
+
+    // Bright white hands and gold wrist bands.
+    canvas.fill_radial_gradient(
+        [-14.5, 16.0 + sway],
+        9.0,
+        Rgba::new(1.0, 1.0, 1.0, 0.5),
+        Rgba::new(1.0, 1.0, 1.0, 0.0),
+    );
+    canvas.fill_radial_gradient(
+        [14.5, 16.0 - sway],
+        9.0,
+        Rgba::new(1.0, 1.0, 1.0, 0.5),
+        Rgba::new(1.0, 1.0, 1.0, 0.0),
+    );
+    canvas.fill_circle([-14.5, 16.0 + sway], 5.0, rgb("#ffd2b8"));
+    canvas.fill_circle([14.5, 16.0 - sway], 5.0, rgb("#ffd2b8"));
+    canvas.fill_rect([-19.0, 12.0 + sway], [9.0, 3.0], rgb("#ffd45c"));
+    canvas.fill_rect([10.0, 12.0 - sway], [9.0, 3.0], rgb("#ffd45c"));
+
+    draw_face(canvas, "#f7f7f7", "#ffcf3a", back, side, game_time);
+    if !back {
+        canvas.fill_rect([-10.0, -18.0], [20.0, 3.0], rgb("#15171f"));
+    }
+}
+
 fn draw_face(
     canvas: &mut Canvas2D<'_>,
     hair: &str,
@@ -398,6 +580,8 @@ mod tests {
             ClassId::Archer,
             ClassId::Mage,
             ClassId::Hero,
+            ClassId::Summoner,
+            ClassId::Goon,
         ] {
             let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
             assert!(draw_player_art(
@@ -426,7 +610,7 @@ mod tests {
         let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
         assert!(!draw_player_art(
             &mut frame,
-            ClassId::Summoner,
+            ClassId::Slime,
             [180.0, 320.0],
             [0.0, -1.0],
             1.2,
