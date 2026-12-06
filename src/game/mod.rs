@@ -1988,7 +1988,7 @@ mod tests {
             "✦ Chúa",
             "Quyền truy cập",
             "👑 Admin",
-
+        ] {
             assert!(
                 labels.contains(&expected),
                 "missing God class-card detail: {expected}"
