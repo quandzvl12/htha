@@ -178,7 +178,10 @@ mod tests {
 
     #[test]
     fn skill_input_supports_all_fifteen_slots_and_scroll_delta() {
-        let pressed = [false, false, false, false, false, false, false, false, false, true, false, false, false, false, true];
+        let pressed = [
+            false, false, false, false, false, false, false, false, false, true, false, false,
+            false, false, true,
+        ];
         let input = FrameInput::default()
             .with_skill_pressed(pressed)
             .with_skill_scroll_delta(-62.0);
@@ -187,7 +190,9 @@ mod tests {
         assert!(!input.skill_pressed[8]);
         assert_eq!(input.skill_scroll_delta, -62.0);
         assert_eq!(
-            FrameInput::default().with_skill_scroll_delta(f32::NAN).skill_scroll_delta,
+            FrameInput::default()
+                .with_skill_scroll_delta(f32::NAN)
+                .skill_scroll_delta,
             0.0
         );
     }
