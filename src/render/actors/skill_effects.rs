@@ -26,6 +26,11 @@ pub enum SkillVisualKind {
     GoonStarVolley,
     GoonGoldenAura,
     GoonPlatinumBurst,
+    SlimePureAura,
+    SlimePredatorPulse,
+    HakaiAura,
+    HakaiOrb,
+    HakaiSeedPulse,
 }
 
 impl SkillVisualKind {
@@ -49,6 +54,11 @@ impl SkillVisualKind {
             Self::GoonStarVolley => 0.7,
             Self::GoonGoldenAura => 7.0,
             Self::GoonPlatinumBurst => 0.85,
+            Self::SlimePureAura => 10.0,
+            Self::SlimePredatorPulse => 0.8,
+            Self::HakaiAura => 8.0,
+            Self::HakaiOrb => 0.8,
+            Self::HakaiSeedPulse => 0.85,
         }
     }
 }
@@ -97,6 +107,11 @@ pub fn draw_skill_effect(
         SkillVisualKind::GoonStarVolley => draw_goon_star_volley(&mut canvas, elapsed, fade),
         SkillVisualKind::GoonGoldenAura => draw_goon_golden_aura(&mut canvas, elapsed, fade),
         SkillVisualKind::GoonPlatinumBurst => draw_goon_platinum_burst(&mut canvas, elapsed, fade),
+        SkillVisualKind::SlimePureAura => draw_slime_pure_aura(&mut canvas, elapsed, fade),
+        SkillVisualKind::SlimePredatorPulse => draw_slime_predator_pulse(&mut canvas, elapsed, fade),
+        SkillVisualKind::HakaiAura => draw_hakai_aura(&mut canvas, elapsed, fade),
+        SkillVisualKind::HakaiOrb => draw_hakai_orb(&mut canvas, elapsed, fade),
+        SkillVisualKind::HakaiSeedPulse => draw_hakai_seed_pulse(&mut canvas, elapsed, fade),
     }
     canvas.restore();
 }
@@ -660,6 +675,163 @@ fn draw_goon_platinum_burst(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) 
     }
 }
 
+fn draw_slime_pure_aura(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
+    let pulse = 0.5 + 0.5 * (elapsed * 4.0).sin();
+    let radius_x = 32.0 + pulse * 5.0;
+    let radius_y = 27.0 + pulse * 3.0;
+    canvas.fill_radial_gradient(
+        [0.0, 0.0],
+        54.0,
+        color(0.30, 1.0, 0.48, fade * 0.22),
+        color(0.12, 0.58, 0.32, 0.0),
+    );
+    canvas.stroke_ellipse(
+        [0.0, 0.0],
+        [radius_x, radius_y],
+        0.0,
+        2.4,
+        color(0.58, 1.0, 0.60, fade * 0.9),
+    );
+    canvas.stroke_ellipse(
+        [0.0, 0.0],
+        [radius_x + 10.0, radius_y + 8.0],
+        0.0,
+        1.0,
+        color(0.28, 0.85, 0.48, fade * 0.62),
+    );
+    for index in 0..8 {
+        let angle = elapsed * 0.8 + index as f32 * std::f32::consts::TAU / 8.0;
+        let center = [angle.cos() * 42.0, angle.sin() * 34.0];
+        canvas.fill_circle(center, 2.0 + pulse, color(0.72, 1.0, 0.68, fade * 0.92));
+    }
+}
+
+fn draw_slime_predator_pulse(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
+    let progress = (elapsed / 0.8).clamp(0.0, 1.0);
+    let radius = 24.0 + progress * 150.0;
+    let alpha = fade * (1.0 - progress);
+    canvas.fill_radial_gradient(
+        [0.0, 0.0],
+        radius,
+        color(0.16, 0.92, 0.56, alpha * 0.18),
+        color(0.08, 0.44, 0.40, 0.0),
+    );
+    canvas.stroke_circle([0.0, 0.0], radius, 2.8, color(0.48, 1.0, 0.72, alpha * 0.9));
+    canvas.stroke_circle(
+        [0.0, 0.0],
+        radius * 0.68,
+        1.3,
+        color(0.26, 0.82, 0.74, alpha * 0.72),
+    );
+    for index in 0..10 {
+        let angle = index as f32 * std::f32::consts::TAU / 10.0 + elapsed * 2.2;
+        let outer = radius * 0.92;
+        let inner = radius * 0.44;
+        canvas.stroke_line(
+            [angle.cos() * outer, angle.sin() * outer],
+            [angle.cos() * inner, angle.sin() * inner],
+            1.8,
+            color(0.60, 1.0, 0.76, alpha * 0.82),
+        );
+    }
+}
+
+fn draw_hakai_aura(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
+    let pulse = (elapsed * 8.0).sin();
+    canvas.fill_radial_gradient(
+        [0.0, 0.0],
+        68.0,
+        color(0.72, 0.28, 1.0, fade * 0.20),
+        color(0.28, 0.04, 0.52, 0.0),
+    );
+    canvas.stroke_ellipse(
+        [0.0, 0.0],
+        [43.0 + pulse * 3.0, 29.0 + pulse * 2.0],
+        0.0,
+        2.5,
+        color(0.82, 0.43, 1.0, fade * 0.82),
+    );
+    for segment in 0..12 {
+        let start = segment as f32 * std::f32::consts::TAU / 12.0 + elapsed * 1.5;
+        canvas.stroke_arc(
+            [0.0, 0.0],
+            50.0,
+            start,
+            start + 0.26,
+            1.8,
+            color(0.72, 0.25, 1.0, fade * 0.72),
+        );
+    }
+    for index in 0..6 {
+        let angle = elapsed * 1.2 + index as f32 * std::f32::consts::TAU / 6.0;
+        canvas.fill_circle(
+            [angle.cos() * 53.0, angle.sin() * 35.0],
+            2.2,
+            color(0.90, 0.66, 1.0, fade * 0.92),
+        );
+    }
+}
+
+fn draw_hakai_orb(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
+    let pulse = (elapsed * 11.0).sin() * 0.8;
+    let radius = 14.0 + pulse;
+    canvas.fill_radial_gradient(
+        [0.0, 0.0],
+        42.0,
+        color(0.82, 0.26, 1.0, fade * 0.36),
+        color(0.40, 0.05, 0.64, 0.0),
+    );
+    canvas.fill_circle([0.0, 0.0], radius, color(0.23, 0.04, 0.35, fade));
+    canvas.fill_circle(
+        [-radius * 0.28, -radius * 0.32],
+        radius * 0.42,
+        color(0.91, 0.68, 1.0, fade * 0.92),
+    );
+    canvas.stroke_circle(
+        [0.0, 0.0],
+        radius + 3.0,
+        1.6,
+        color(0.92, 0.62, 1.0, fade * 0.9),
+    );
+    canvas.stroke_ellipse(
+        [0.0, 0.0],
+        [radius * 1.9, radius * 0.56],
+        elapsed * 2.0,
+        1.1,
+        color(0.78, 0.38, 1.0, fade * 0.74),
+    );
+}
+
+fn draw_hakai_seed_pulse(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
+    let progress = (elapsed / 0.85).clamp(0.0, 1.0);
+    let radius = 28.0 + progress * 170.0;
+    let alpha = fade * (1.0 - progress);
+    canvas.fill_radial_gradient(
+        [0.0, 0.0],
+        radius,
+        color(0.58, 0.16, 0.95, alpha * 0.2),
+        color(0.12, 0.02, 0.22, 0.0),
+    );
+    canvas.stroke_circle(
+        [0.0, 0.0],
+        radius,
+        2.6,
+        color(0.75, 0.38, 1.0, alpha * 0.86),
+    );
+    for index in 0..7 {
+        let x = (index as f32 - 3.0) * 24.0;
+        let start_y = -radius * (0.65 + (index as f32 * 0.13).rem_euclid(0.25));
+        let end_y = start_y + 30.0 + progress * 30.0;
+        canvas.stroke_line(
+            [x, start_y],
+            [x, end_y],
+            1.6,
+            color(0.85, 0.49, 1.0, alpha * 0.78),
+        );
+        canvas.fill_circle([x, end_y], 3.0, color(0.93, 0.75, 1.0, alpha));
+    }
+}
+
 fn draw_warrior_domain(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
     // This reproduces drawFx()'s FX.dom and FX.inv: the orange domain
     // occupies two-thirds of the original 2600×2600 map, with a small gold ring.
@@ -782,6 +954,26 @@ mod tests {
             assert!(
                 frame.finish().commands.len() >= 8,
                 "expected multi-part geometry for {kind:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn slime_and_hakaishin_skills_emit_thematic_native_effects() {
+        let kinds = [
+            SkillVisualKind::SlimePureAura,
+            SkillVisualKind::SlimePredatorPulse,
+            SkillVisualKind::HakaiAura,
+            SkillVisualKind::HakaiOrb,
+            SkillVisualKind::HakaiSeedPulse,
+        ];
+        for kind in kinds {
+            let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
+            draw_skill_effect(&mut frame, [180.0, 320.0], kind, 0.35);
+            let commands = frame.finish().commands;
+            assert!(
+                commands.len() >= 5,
+                "expected layered geometry for {kind:?}"
             );
         }
     }
