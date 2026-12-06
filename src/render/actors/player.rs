@@ -187,13 +187,7 @@ fn draw_archer(
     canvas.restore();
 }
 
-fn draw_mage(
-    canvas: &mut Canvas2D<'_>,
-    side: bool,
-    back: bool,
-    walk: f32,
-    game_time: f32,
-) {
+fn draw_mage(canvas: &mut Canvas2D<'_>, side: bool, back: bool, walk: f32, game_time: f32) {
     // Port of drawMage(): violet robe, pale chest triangle and pointed hat.
     polygon(
         canvas,
@@ -209,10 +203,7 @@ fn draw_mage(
         "#4e326d",
         None,
     );
-    canvas.fill_polygon(
-        &[[-8.0, -1.0], [0.0, 13.0], [8.0, -1.0]],
-        rgb("#f5eef6"),
-    );
+    canvas.fill_polygon(&[[-8.0, -1.0], [0.0, 13.0], [8.0, -1.0]], rgb("#f5eef6"));
     canvas.fill_rect([-8.0, 13.0], [16.0, 8.0], rgb("#35244f"));
     canvas.fill_rect([-11.0, 18.0], [7.0, 10.0 + walk], rgb("#f0c5d4"));
     canvas.fill_rect([4.0, 18.0], [7.0, 10.0 - walk], rgb("#f0c5d4"));
@@ -243,13 +234,7 @@ fn draw_mage(
     canvas.fill_circle([staff_x, 3.0], 2.0, rgb("#f1c8ff"));
 }
 
-fn draw_hero(
-    canvas: &mut Canvas2D<'_>,
-    side: bool,
-    back: bool,
-    walk: f32,
-    _game_time: f32,
-) {
+fn draw_hero(canvas: &mut Canvas2D<'_>, side: bool, back: bool, walk: f32, _game_time: f32) {
     // Port of drawHero(): royal-blue armor, gold trim, shield and bright sword.
     polygon(
         canvas,
@@ -313,24 +298,14 @@ fn draw_hero(
         Rgba::new(0.62, 0.88, 1.0, 0.35),
         Rgba::new(0.62, 0.88, 1.0, 0.0),
     );
-    canvas.stroke_line(
-        [blade_x, 6.0],
-        [blade_x + 7.0, -24.0],
-        4.0,
-        rgb("#e8f8ff"),
-    );
+    canvas.stroke_line([blade_x, 6.0], [blade_x + 7.0, -24.0], 4.0, rgb("#e8f8ff"));
     canvas.stroke_line(
         [blade_x - 4.0, 5.0],
         [blade_x + 5.0, 7.0],
         3.0,
         rgb("#ffd45c"),
     );
-    canvas.stroke_line(
-        [blade_x, 6.0],
-        [blade_x - 1.0, 12.0],
-        3.0,
-        rgb("#7a4a2e"),
-    );
+    canvas.stroke_line([blade_x, 6.0], [blade_x - 1.0, 12.0], 3.0, rgb("#7a4a2e"));
 }
 
 fn draw_face(
