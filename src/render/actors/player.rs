@@ -33,6 +33,7 @@ pub fn draw_player_art(
                 | ClassId::Goon
                 | ClassId::Slime
                 | ClassId::Hakaishin
+                | ClassId::God
         )
     {
         return false;
@@ -69,6 +70,7 @@ pub fn draw_player_art(
         ClassId::Goon => draw_goon(&mut canvas, side, back, walk, game_time),
         ClassId::Slime => draw_slime(&mut canvas, game_time),
         ClassId::Hakaishin => draw_hakaishin(&mut canvas, back, game_time),
+        ClassId::God => draw_god(&mut canvas, walk, game_time),
         _ => {
             canvas.restore();
             return false;
@@ -675,6 +677,190 @@ fn draw_hakaishin(canvas: &mut Canvas2D<'_>, back: bool, game_time: f32) {
     canvas.fill_rect([10.0, 7.0 + bob], [5.0, 2.0], rgb("#e7c754"));
 }
 
+fn draw_god(canvas: &mut Canvas2D<'_>, walk: f32, game_time: f32) {
+    let pulse = 0.5 + 0.5 * (game_time * 3.0).sin();
+    let spin = game_time * 0.65;
+    let reverse_spin = -game_time * 0.52;
+    let bob = (game_time * 2.1).sin() * 2.0;
+
+    // Three additive-style cosmic halos, each with its own falloff and opacity.
+    for index in 0..3 {
+        let radius = 38.0 + index as f32 * 14.0;
+        let alpha = (0.18 - index as f32 * 0.04) * pulse;
+        canvas.fill_radial_gradient(
+            [0.0, bob],
+            radius,
+            Rgba::new(0.53, 0.13, 1.0, alpha),
+            Rgba::new(0.53, 0.13, 1.0, 0.0),
+        );
+    }
+
+    // Two broad cosmic wings with four feather strokes apiece.
+    for side in [-1.0_f32, 1.0] {
+        let wing_wave = (game_time * 2.0).sin() * 6.0;
+        let wing_color = if side > 0.0 { "#5510b0" } else { "#4418a0" };
+        canvas.fill_polygon(
+            &[
+                [0.0, -4.0 + bob],
+                [side * 24.0, -22.0 + bob],
+                [side * 42.0, -30.0 + bob + wing_wave * 0.6],
+                [side * 62.0, -48.0 + bob + wing_wave],
+                [side * 53.0, -20.0 + bob],
+                [side * 24.0, 10.0 + bob],
+            ],
+            rgb(wing_color),
+        );
+        for feather in 0..4 {
+            let index = feather as f32;
+            let alpha = (1.0 - index * 0.2) * (0.4 + 0.2 * pulse);
+            let x = side * (18.0 + index * 10.0);
+            let y = -10.0 - index * 8.0 + bob + (game_time * 2.0 + index).sin() * 0.3 * side;
+            let points = [
+                [x, y],
+                [x + side * 14.0, y - 14.0],
+                [x + side * 22.0, y - 8.0],
+            ];
+            canvas.stroke_polyline(
+                &points,
+                1.5,
+                if side > 0.0 {
+                    Rgba::new(0.56, 0.19, 1.0, alpha)
+                } else {
+                    Rgba::new(0.44, 0.19, 0.80, alpha)
+                },
+            );
+        }
+    }
+
+    // Dark robe, with a translucent violet inner panel and moving stardust.
+    polygon(
+        canvas,
+        &[
+            [-14.0, -2.0 + bob],
+            [-20.0, 22.0 + walk * 0.4],
+            [-8.0, 19.0 + walk * 0.3],
+            [0.0, 10.0 + bob],
+            [9.0, 20.0 + walk * 0.3],
+            [20.0, 22.0 - walk * 0.4],
+            [14.0, -2.0 + bob],
+        ],
+        "#0d0025",
+        None,
+    );
+    canvas.fill_polygon(
+        &[
+            [-8.0, -2.0 + bob],
+            [8.0, -2.0 + bob],
+            [11.0, 22.0 + walk * 0.3],
+            [-11.0, 22.0 - walk * 0.3],
+        ],
+        Rgba::new(0.80, 0.53, 1.0, 0.15),
+    );
+    for index in 0..9 {
+        let j = index as f32;
+        let x = (j * 1.4 + game_time * 0.7).sin() * 5.5;
+        let y = (j * 1.1 + game_time * 0.5).cos() * 4.5 + 8.0 + bob;
+        let alpha = (0.55 + 0.35 * (game_time * 2.0 + j).sin()).clamp(0.0, 1.0);
+        let radius = 0.9 + (index % 2) as f32 * 0.5;
+        let star_color = match index % 3 {
+            0 => Rgba::new(0.80, 0.53, 1.0, alpha),
+            1 => Rgba::new(0.53, 0.27, 0.93, alpha),
+            _ => Rgba::new(1.0, 1.0, 1.0, alpha * 0.72),
+        };
+        canvas.fill_circle([x, y], radius, star_color);
+    }
+
+    // Three rotating orbital rings around the torso.
+    canvas.save();
+    canvas.translate(0.0, -6.0 + bob);
+    canvas.save();
+    canvas.rotate(spin);
+    canvas.stroke_ellipse(
+        [0.0, 0.0],
+        [24.0, 6.0],
+        0.0,
+        2.2,
+        Rgba::new(0.44, 0.25, 0.88, 0.75),
+    );
+    canvas.restore();
+    canvas.save();
+    canvas.rotate(reverse_spin);
+    canvas.stroke_ellipse(
+        [0.0, 0.0],
+        [20.0, 5.0],
+        0.4,
+        1.6,
+        Rgba::new(0.63, 0.38, 1.0, 0.55),
+    );
+    canvas.restore();
+    canvas.save();
+    canvas.rotate(spin * 0.6);
+    for segment in 0..10 {
+        let start = segment as f32 * std::f32::consts::TAU / 10.0 + 0.08;
+        canvas.stroke_arc(
+            [0.0, 0.0],
+            27.0,
+            start,
+            start + 0.22,
+            1.0,
+            Rgba::new(1.0, 1.0, 1.0, 0.3 + 0.2 * pulse),
+        );
+    }
+    canvas.restore();
+    canvas.restore();
+
+    // Dark divine head, bright eyes and white-hot centers.
+    canvas.fill_ellipse([0.0, -14.0 + bob], [11.5, 11.5], 0.0, rgb("#08001a"));
+    for eye_x in [-4.0_f32, 4.0] {
+        canvas.fill_radial_gradient(
+            [eye_x, -14.0 + bob],
+            8.0,
+            Rgba::new(0.80, 0.27, 1.0, 0.52),
+            Rgba::new(0.80, 0.27, 1.0, 0.0),
+        );
+        canvas.fill_circle([eye_x, -14.0 + bob], 2.6, rgb("#cc44ff"));
+        canvas.fill_circle([eye_x + 0.4, -14.3 + bob], 1.0, rgb("#ffffff"));
+    }
+
+    // Five floating crown gems, pulsing in gold and rose.
+    for index in 0..5 {
+        let k = index as f32;
+        let angle = -std::f32::consts::FRAC_PI_2 + k * std::f32::consts::TAU / 5.0;
+        let radius = 3.0 + ((game_time * 3.0 + k).sin()).abs() * 2.0;
+        let gem_x = angle.cos() * 9.0;
+        let gem_y = -24.0 + bob + angle.sin() * 3.5;
+        let gem_color = if index % 2 == 0 {
+            rgb("#ffd45c")
+        } else {
+            rgb("#ff88cc")
+        };
+        canvas.fill_radial_gradient(
+            [gem_x, gem_y],
+            radius * 2.4,
+            Rgba::new(gem_color.r, gem_color.g, gem_color.b, 0.3),
+            Rgba::new(gem_color.r, gem_color.g, gem_color.b, 0.0),
+        );
+        canvas.fill_circle([gem_x, gem_y], radius * 0.7, gem_color);
+    }
+
+    // Rear rotating halo, broken into dashes like the original setLineDash ring.
+    canvas.save();
+    canvas.translate(0.0, -6.0 + bob);
+    canvas.rotate(spin * 0.5);
+    for segment in 0..12 {
+        let start = segment as f32 * std::f32::consts::TAU / 12.0;
+        canvas.stroke_arc(
+            [0.0, 0.0],
+            33.0,
+            start,
+            start + 0.28,
+            2.5,
+            Rgba::new(0.33, 0.13, 0.80, 0.28 + 0.18 * pulse),
+        );
+    }
+    canvas.restore();
+}
+
 fn draw_face(
     canvas: &mut Canvas2D<'_>,
     hair: &str,
@@ -769,6 +955,7 @@ mod tests {
             ClassId::Goon,
             ClassId::Slime,
             ClassId::Hakaishin,
+            ClassId::God,
         ] {
             let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
             assert!(draw_player_art(
@@ -799,12 +986,12 @@ mod tests {
     }
 
     #[test]
-    fn unported_classes_remain_available_for_later_art_migration() {
+    fn god_player_art_rejects_non_finite_pose_without_emitting_geometry() {
         let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
         assert!(!draw_player_art(
             &mut frame,
             ClassId::God,
-            [180.0, 320.0],
+            [f32::NAN, 320.0],
             [0.0, -1.0],
             1.2,
             false
