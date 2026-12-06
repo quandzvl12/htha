@@ -436,18 +436,24 @@ impl GameSession {
 
     fn apply_reflected_damage(&mut self, damage: f64) -> bool {
         let rolls = [self.next_random(), self.next_random(), self.next_random()];
-        matches!(
-            hurt_player(
-                &mut self.combat,
-                damage,
-                0.0,
-                0.0,
-                rolls[0],
-                rolls[1],
-                rolls[2],
-            ),
-            DamageTaken::Defeated { .. }
-        )
+        let result = hurt_player(
+            &mut self.combat,
+            damage,
+            0.0,
+            0.0,
+            rolls[0],
+            rolls[1],
+            rolls[2],
+        );
+        if matches!(
+            result,
+            DamageTaken::Survived { .. }
+                | DamageTaken::Revived { .. }
+                | DamageTaken::Defeated { .. }
+        ) {
+            self.damage_flash_remaining = 0.18;
+        }
+        matches!(result, DamageTaken::Defeated { .. })
     }
 
     fn launch_projectile(&mut self, target_index: usize, critical_roll: f64) {
@@ -968,6 +974,14 @@ impl GameSession {
                 rolls[1],
                 rolls[2],
             );
+            if matches!(
+                result,
+                DamageTaken::Survived { .. }
+                    | DamageTaken::Revived { .. }
+                    | DamageTaken::Defeated { .. }
+            ) {
+                self.damage_flash_remaining = 0.18;
+            }
             if matches!(result, DamageTaken::Defeated { .. }) {
                 self.state = RunState::Defeated;
             }
@@ -1016,6 +1030,14 @@ impl GameSession {
                     rolls[1],
                     rolls[2],
                 );
+                if matches!(
+                    result,
+                    DamageTaken::Survived { .. }
+                        | DamageTaken::Revived { .. }
+                        | DamageTaken::Defeated { .. }
+                ) {
+                    self.damage_flash_remaining = 0.18;
+                }
                 if matches!(result, DamageTaken::Defeated { .. }) {
                     self.hostile_projectiles = in_flight;
                     return true;
@@ -1057,6 +1079,14 @@ impl GameSession {
                     rolls[2],
                 );
                 hazard.tick_seconds = 0.4;
+                if matches!(
+                    result,
+                    DamageTaken::Survived { .. }
+                        | DamageTaken::Revived { .. }
+                        | DamageTaken::Defeated { .. }
+                ) {
+                    self.damage_flash_remaining = 0.18;
+                }
                 if matches!(result, DamageTaken::Defeated { .. }) {
                     self.boss_hazards = active;
                     return true;
@@ -1357,6 +1387,25 @@ mod tests {
     }
 
     #[test]
+    fn player_damage_flash_matches_legacy_duration_and_expires() {
+        let mut game = session(ClassId::Archer);
+        let enemy = &mut game.enemies[0];
+        enemy.model.position = Position {
+            x: game.position.x + enemy.model.radius + 5.0,
+            y: game.position.y,
+        };
+        enemy.attack_cooldown = 0.0;
+        let hp_before = game.combat.hp;
+
+        game.update(0.01, FrameInput::default());
+        assert!(game.combat.hp < hp_before);
+        assert!(game.damage_flash_active());
+
+        game.update(0.19, FrameInput::default());
+        assert!(!game.damage_flash_active());
+    }
+
+    #[test]
     fn movement_uses_character_speed_and_respects_world_bounds() {
         let mut game = session(ClassId::Archer);
         let initial_x = game.position.x;
@@ -1578,6 +1627,7 @@ mod tests {
         });
         game.update(0.1, FrameInput::default());
         assert_eq!(game.state, RunState::Defeated);
+        assert!(game.damage_flash_active());
     }
 
     #[test]
