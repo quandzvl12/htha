@@ -209,11 +209,9 @@ impl Game {
             Screen::MainMenu => {
                 if input.pointer_pressed {
                     let selected = match input.pointer_position {
-                        Some(position) => class_at_position_scrolled(
-                            position,
-                            viewport,
-                            self.class_scroll_offset,
-                        ),
+                        Some(position) => {
+                            class_at_position_scrolled(position, viewport, self.class_scroll_offset)
+                        },
                         None => Some(ClassId::Warrior),
                     };
                     if let Some(class) = selected {
@@ -322,12 +320,7 @@ impl Game {
         frame.finish()
     }
 
-    fn draw_class_select(
-        frame: &mut FrameBuilder,
-        width: f32,
-        height: f32,
-        scroll_offset: f32,
-    ) {
+    fn draw_class_select(frame: &mut FrameBuilder, width: f32, height: f32, scroll_offset: f32) {
         let ui = UiPainter::default();
         frame.text(
             "HÀNH TRÌNH",
@@ -352,8 +345,7 @@ impl Game {
         );
 
         for (index, class) in ClassId::ALL.into_iter().enumerate() {
-            let (position, size) =
-                class_card_bounds_scrolled(index, width, height, scroll_offset);
+            let (position, size) = class_card_bounds_scrolled(index, width, height, scroll_offset);
             let stats = definition(class);
             let (description, stat_a, value_a, stat_b, value_b, accent) = class_card_details(class);
             let bounds = UiRect::new(position, size);
@@ -1068,14 +1060,21 @@ fn class_card_bounds_scrolled(
     let start_y = 130.0;
     let row = index / 2;
     let column = index % 2;
-    let width = if index == 8 { content_width } else { card_width };
+    let width = if index == 8 {
+        content_width
+    } else {
+        card_width
+    };
     let x = if index == 8 {
         margin
     } else {
         margin + column as f32 * (card_width + gap_x)
     };
     (
-        [x, start_y + row as f32 * (card_height + gap_y) - scroll_offset],
+        [
+            x,
+            start_y + row as f32 * (card_height + gap_y) - scroll_offset,
+        ],
         [width, card_height],
     )
 }
@@ -1379,8 +1378,7 @@ mod tests {
             FrameInput::default().with_menu_scroll_delta(scroll),
             viewport,
         );
-        let (origin, size) =
-            class_card_bounds_scrolled(index, viewport[0], viewport[1], scroll);
+        let (origin, size) = class_card_bounds_scrolled(index, viewport[0], viewport[1], scroll);
         let point = [origin[0] + size[0] * 0.5, origin[1] + size[1] * 0.5];
         game.update(
             0.016,
@@ -1422,10 +1420,9 @@ mod tests {
             assert!(base.0[0] + base.1[0] <= width + 1.0);
             assert_eq!(base.1[1], 154.0);
 
-            let scroll = (base.0[1] + base.1[1] * 0.5 - height * 0.5)
-                .clamp(0.0, class_scroll_max(height));
-            let (origin, size) =
-                class_card_bounds_scrolled(index, width, height, scroll);
+            let scroll =
+                (base.0[1] + base.1[1] * 0.5 - height * 0.5).clamp(0.0, class_scroll_max(height));
+            let (origin, size) = class_card_bounds_scrolled(index, width, height, scroll);
             let center = [origin[0] + size[0] * 0.5, origin[1] + size[1] * 0.5];
             assert!(center[1] >= 0.0 && center[1] <= height);
             assert_eq!(
