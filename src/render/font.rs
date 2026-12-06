@@ -266,6 +266,7 @@ impl FontAtlas {
             let mut pen_x = match alignment {
                 TextAlign::Left => position[0],
                 TextAlign::Center => position[0] - line_width * 0.5,
+                TextAlign::Right => position[0] - line_width,
             };
             let baseline = position[1] + line_index as f32 * self.line_height * scale;
 
@@ -487,6 +488,16 @@ mod tests {
         let decomposed = atlas.layout_text("i\u{0301}", [0.0, 30.0], 40.0, TextAlign::Left);
         assert_eq!(decomposed.len(), 2);
         assert_eq!(decomposed[0].destination[0], decomposed[1].destination[0]);
+    }
+
+    #[test]
+    fn right_aligned_text_ends_at_its_requested_x_coordinate() {
+        let atlas = test_atlas();
+        let quads = atlas.layout_text("Ti", [100.0, 30.0], 40.0, TextAlign::Right);
+        assert_eq!(quads.len(), 2);
+        let expected_start = 100.0 - (12.0 + 5.0) * (40.0 / 48.0);
+        assert!((quads[0].destination[0] - expected_start).abs() < 0.01);
+        assert!((quads[1].destination[0] - (expected_start + 12.0 * (40.0 / 48.0))).abs() < 0.01);
     }
 
     #[test]

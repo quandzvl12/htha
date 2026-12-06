@@ -29,6 +29,7 @@ impl Rgba {
 pub enum TextAlign {
     Left,
     Center,
+    Right,
 }
 
 /// Pixel-space rectangle used for sprite destinations and atlas regions.

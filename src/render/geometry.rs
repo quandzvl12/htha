@@ -1061,6 +1061,7 @@ fn push_text(
     let start_x = match alignment {
         TextAlign::Left => position[0],
         TextAlign::Center => position[0] - total_width * 0.5,
+        TextAlign::Right => position[0] - total_width,
     };
     let top = position[1] - font_size;
 
