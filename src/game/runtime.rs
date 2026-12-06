@@ -1945,9 +1945,16 @@ mod tests {
         assert_eq!(game.available_skills()[1].name, "Kẻ Săn Mồi");
         assert_eq!(game.use_skill(1), SkillUseResult::Used);
         assert!(game.slime_predator_active());
-        game.update(0.016, FrameInput::default());
+        assert!((game.combat.mana - game.combat.max_mana * 0.70).abs() < 1e-9);
+        game.update(0.6, FrameInput::default());
         assert_eq!(game.slime_absorbed_form_count(), 1);
-        assert!(game.combat.mana < game.combat.max_mana * 0.70);
+        // Base regeneration is 6 Mana/s while Predator drains 4% max Mana/s.
+        assert!((game.combat.mana - 84.72).abs() < 1e-6);
+
+        let mana_before_disable = game.combat.mana;
+        assert_eq!(game.use_skill(1), SkillUseResult::Used);
+        assert!(!game.slime_predator_active());
+        assert!((game.combat.mana - mana_before_disable).abs() < 1e-9);
     }
 
     #[test]
@@ -2169,10 +2176,11 @@ mod tests {
     }
 
     #[test]
-    fn placeholder_and_missing_skill_slots_are_not_castable() {
+    fn locked_slime_ability_slots_are_not_exposed_before_level_ten() {
         let mut game = session(ClassId::Slime);
-        assert_eq!(game.use_skill(2), SkillUseResult::Unavailable);
-        assert_eq!(game.use_skill(3), SkillUseResult::InvalidSlot);
+        assert_eq!(game.available_skills().len(), 1);
+        assert_eq!(game.use_skill(1), SkillUseResult::InvalidSlot);
+        assert_eq!(game.use_skill(2), SkillUseResult::InvalidSlot);
     }
 
     #[test]
