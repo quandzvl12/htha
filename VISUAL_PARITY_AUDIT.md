@@ -464,10 +464,10 @@ This section supersedes any older row above that calls an existing painter “Mi
 
 | Legacy function / UI | Rust implementation | Source status | Remaining parity work |
 |---|---|---|---|
-| `updateHud` | `draw_legacy_hud` in `game/mod.rs` | Partial | Exact HTML/CSS layout, joystick, upgrade strip, challenge timer, toast, prompts and safe areas |
-| `renderSkillButtons` | `draw_skill_button`, God 15-slot strip | Partial port | Iconography, CSS sizing, cooldown rings/overlay, cast feedback and full skill-list parity |
+| `updateHud` | `draw_legacy_hud` in `game/mod.rs` | Partial | HP/MP/EXP and boss/currency rows are represented; exact HTML/CSS layout, joystick, upgrade strip, challenge timer, toast, prompts and safe areas remain |
+| `renderSkillButtons` | `draw_skill_button`, God 15-slot strip | Partial port | Base 70×82 / 19 px-radius / three-button layout and God swipe paging exist; visual cooldown mask, cast pop animation, responsive touch layout and full skill-list parity remain |
 | `renderLevelChoices` | None | Not ported | Three-card layout, previews, refresh behavior and transitions |
-| `renderPlayerProfile`, `renderLeaderboard`, `renderAchv` | Data modules only; no equivalent native screens | Not ported | Full panel hierarchy, typography, rows and interactions |
+| Class-selection screen | `draw_class_select`, `class_card_bounds`, `class_card_details` in `game/mod.rs` | Partial port; two-column portrait cards with class icon, description and two stat lines are now rendered | Login/profile, class-save badges, lock state, challenge/leaderboard/settings controls and exact CSS styling remain |\n| `renderPlayerProfile`, `renderLeaderboard`, `renderAchv` | Data modules only; no equivalent native screens | Not ported | Full panel hierarchy, typography, rows and interactions |
 | `renderShop`, `renderBag`, `renderEquipPanel`, `renderPetEquipPanel`, bag/detail helpers | Domain/item modules, no native screen tree | Not ported | Tabs, grids, scroll, item detail, icons and touch states |
 | `renderRunePanel`, `renderRuneEquipBoard`, `renderRuneBonus`, `renderRuneBag` | Rune domain module only | Not ported | Board, inventory and panel graphics |
 | `renderRevivePicker`, `paintClearPanel` | Simple market/defeat/victory overlay only | Partial | Revive, clear countdown, original transitions and panel style |
@@ -490,3 +490,13 @@ This section supersedes any older row above that calls an existing painter “Mi
 ### 9.6 Gating decision
 
 The nine player painters, eight enemy profile painters, class active-skill visual family and God 15-skill visual variants exist in source, but **visual parity is not achieved**. The original procedural world, full UI hierarchy, animation-state mapping, live asset/actor integration, screenshot comparisons and device typography/orientation tests remain open. Do not build or upload a user-facing test APK until the agreed UI, player, skill and animation acceptance images pass the legacy-vs-native comparison.
+
+
+### 9.7 Class-selection visual micro-stage
+
+- [x] Restore the original Vietnamese title/tagline and two-column portrait card composition.
+- [x] Use the nine source class icons, class descriptions, source-specific stat labels/star ratings, and class accent colors.
+- [x] Make the God class card span both columns as in the legacy screen.
+- [x] Add a portrait layout test proving all nine cards fit inside 360×640 and remain within the screen bounds.
+- [ ] Recreate the profile/login flow, saved-class badges and lock gating, challenge/leaderboard/settings controls.
+- [ ] Compare native screenshots against the original class screen at 360×640 and tall-device aspect ratios.

@@ -294,64 +294,102 @@ impl Game {
     fn draw_class_select(frame: &mut FrameBuilder, width: f32, height: f32) {
         let ui = UiPainter::default();
         frame.text(
-            "HTAH ADVENTURE",
-            [width * 0.5, 58.0],
-            30.0,
-            Rgba::rgb(255, 215, 0),
+            "HÀNH TRÌNH",
+            [width * 0.5, 34.0],
+            29.0,
+            Rgba::rgb(255, 241, 178),
             TextAlign::Center,
         );
         frame.text(
-            "CHOOSE YOUR CLASS",
-            [width * 0.5, 112.0],
-            20.0,
-            Rgba::rgb(225, 235, 245),
+            "ANH HÙNG",
+            [width * 0.5, 62.0],
+            29.0,
+            Rgba::rgb(255, 241, 178),
+            TextAlign::Center,
+        );
+        frame.text(
+            "Né đòn • Tự bắn • Chọn kỹ năng • Vượt ải",
+            [width * 0.5, 88.0],
+            10.5,
+            Rgba::rgb(200, 200, 230),
             TextAlign::Center,
         );
 
         for (index, class) in ClassId::ALL.into_iter().enumerate() {
             let (position, size) = class_card_bounds(index, width, height);
             let stats = definition(class);
-            ui.panel(frame, UiRect::new(position, size), true);
+            let (description, stat_a, value_a, stat_b, value_b, accent) =
+                class_card_details(class);
+            let bounds = UiRect::new(position, size);
+            ui.panel(frame, bounds, true);
+            frame.rounded_rectangle(
+                [position[0] + 5.0, position[1] + 8.0],
+                [4.0, (size[1] - 16.0).max(1.0)],
+                2.0,
+                accent,
+            );
+
+            frame.text(
+                stats.emoji,
+                [position[0] + 26.0, position[1] + size[1] * 0.51],
+                25.0,
+                Rgba::rgb(255, 255, 255),
+                TextAlign::Center,
+            );
             let display_name = if class == ClassId::Hakaishin {
-                "Thần Huỷ Diệt"
+                "Thần Huỷ Diệt (Hakaishin)"
             } else {
                 stats.name
             };
             frame.text(
                 display_name,
-                [position[0] + size[0] * 0.5, position[1] + 36.0],
-                13.0,
-                Rgba::rgb(255, 220, 125),
-                TextAlign::Center,
-            );
-            let stats_text = format!(
-                "HP {}  DMG {}",
-                compact_class_value(stats.base_hp),
-                compact_class_value(stats.damage)
-            );
-            let stats_font = if class == ClassId::God { 8.5 } else { 12.0 };
-            let range_font = if class == ClassId::God { 9.0 } else { 11.0 };
-            frame.text(
-                &stats_text,
-                [position[0] + size[0] * 0.5, position[1] + 70.0],
-                stats_font,
-                Rgba::rgb(205, 218, 230),
-                TextAlign::Center,
+                [position[0] + 43.0, position[1] + 18.0],
+                if class == ClassId::Hakaishin { 9.5 } else { 11.0 },
+                accent,
+                TextAlign::Left,
             );
             frame.text(
-                &format!("RANGE {}", compact_class_value(stats.range)),
-                [position[0] + size[0] * 0.5, position[1] + 91.0],
-                range_font,
-                Rgba::rgb(165, 185, 205),
-                TextAlign::Center,
+                description,
+                [position[0] + 43.0, position[1] + 36.0],
+                7.1,
+                Rgba::rgb(207, 205, 228),
+                TextAlign::Left,
+            );
+            frame.text(
+                stat_a,
+                [position[0] + 43.0, position[1] + 56.0],
+                7.4,
+                Rgba::rgb(255, 240, 183),
+                TextAlign::Left,
+            );
+            frame.text(
+                value_a,
+                [position[0] + size[0] - 7.0, position[1] + 56.0],
+                7.4,
+                accent,
+                TextAlign::Right,
+            );
+            frame.text(
+                stat_b,
+                [position[0] + 43.0, position[1] + 72.0],
+                7.4,
+                Rgba::rgb(255, 240, 183),
+                TextAlign::Left,
+            );
+            frame.text(
+                value_b,
+                [position[0] + size[0] - 7.0, position[1] + 72.0],
+                7.4,
+                accent,
+                TextAlign::Right,
             );
         }
 
         frame.text(
-            "Chạm để chọn lớp",
-            [width * 0.5, height - 18.0],
-            13.0,
-            Rgba::rgb(180, 198, 212),
+            "Chạm chọn nghề để bắt đầu • dữ liệu tự lưu trên thiết bị",
+            [width * 0.5, height - 7.0],
+            8.2,
+            Rgba::rgb(170, 168, 193),
             TextAlign::Center,
         );
     }
@@ -835,22 +873,79 @@ fn compact_class_value(value: f64) -> String {
     }
 }
 
+fn class_card_details(
+    class: ClassId,
+) -> (&'static str, &'static str, &'static str, &'static str, &'static str, Rgba) {
+    match class {
+        ClassId::Warrior => (
+            "Chém thần tốc, cường hoá, bất tử.",
+            "HP", "★★★★★", "Sát thương", "★★★☆☆",
+            Rgba::rgb(242, 155, 98),
+        ),
+        ClassId::Archer => (
+            "Bắn 360°, mưa tên, phát nổ.",
+            "HP", "★★★☆☆", "Tốc độ", "★★★★★",
+            Rgba::rgb(117, 216, 130),
+        ),
+        ClassId::Mage => (
+            "Hố đen, câm lặng, tái tạo.",
+            "HP", "★★☆☆☆", "Phép thuật", "★★★★★",
+            Rgba::rgb(168, 135, 237),
+        ),
+        ClassId::Hero => (
+            "Chém liên hoàn, địa trận, bất tử.",
+            "HP", "★★★★☆", "Sát thương", "★★★★☆",
+            Rgba::rgb(255, 212, 92),
+        ),
+        ClassId::Summoner => (
+            "Khế ước, hồi sinh quân đoàn, Anh Linh.",
+            "HP", "★★★☆☆", "Triệu hồi", "★★★★★",
+            Rgba::rgb(138, 214, 255),
+        ),
+        ClassId::Goon => (
+            "Tia dài, cường hoá bản thân.",
+            "HP", "★★★☆☆", "Cường hoá", "★★★★★",
+            Rgba::rgb(218, 226, 245),
+        ),
+        ClassId::Slime => (
+            "Miễn nhiễm vật lý, hấp thụ, nuốt chửng.",
+            "Độ khó", "★★★★★", "XP nhận", "-50%",
+            Rgba::rgb(109, 255, 138),
+        ),
+        ClassId::Hakaishin => (
+            "Cận chiến, TP-Aura, cầu Hakai, hạt giống.",
+            "HP", "★★★★★", "Hệ chiến đấu", "CẬN CHIẾN",
+            Rgba::rgb(227, 176, 255),
+        ),
+        ClassId::God => (
+            "Toàn năng vũ trụ • Hồi chiêu 0 • 15 kỹ năng.",
+            "Model", "✦ Chúa", "Quyền truy cập", "ADMIN",
+            Rgba::rgb(208, 128, 255),
+        ),
+    }
+}
+
 fn class_card_bounds(index: usize, width: f32, height: f32) -> ([f32; 2], [f32; 2]) {
-    let margin = 16.0_f32.min(width * 0.05);
-    let gap = 10.0_f32.min(width * 0.025);
-    let card_width = ((width - margin * 2.0 - gap * 2.0) / 3.0).max(72.0);
-    let card_height = ((height - 190.0 - gap * 2.0) / 3.0).clamp(68.0, 140.0);
-    let grid_height = card_height * 3.0 + gap * 2.0;
-    let start_y = ((height - grid_height) * 0.5 + 42.0).max(128.0);
-    let column = index % 3;
-    let row = index / 3;
-    (
-        [
-            margin + column as f32 * (card_width + gap),
-            start_y + row as f32 * (card_height + gap),
-        ],
-        [card_width, card_height],
-    )
+    // Match the legacy portrait class grid: two columns; God spans the final row.
+    let margin = 12.0_f32.min(width * 0.04);
+    let gap_x = 8.0_f32.min(width * 0.025);
+    let gap_y = 6.0_f32.min(height * 0.012);
+    let card_width = ((width - margin * 2.0 - gap_x) * 0.5).max(0.0);
+    let start_y = 120.0_f32.min(height * 0.22);
+    let card_height = ((height - start_y - 16.0 - gap_y * 4.0) / 5.0).clamp(72.0, 108.0);
+    let row = index / 2;
+    let column = index % 2;
+    let card_width = if index == 8 {
+        width - margin * 2.0
+    } else {
+        card_width
+    };
+    let x = if index == 8 {
+        margin
+    } else {
+        margin + column as f32 * (card_width + gap_x)
+    };
+    ([x, start_y + row as f32 * (card_height + gap_y)], [card_width, card_height])
 }
 
 fn class_at_position(position: [f32; 2], viewport: [f32; 2]) -> Option<ClassId> {
@@ -1252,6 +1347,32 @@ mod tests {
         }
         assert!((bounds[1].x - bounds[0].x - 61.0).abs() < 0.001);
         assert!((bounds[2].x - bounds[1].x - 61.0).abs() < 0.001);
+    }
+
+    #[test]
+    fn portrait_class_cards_use_two_columns_and_fit_all_nine_classes() {
+        let viewport = [360.0, 640.0];
+        let cards: Vec<UiRect> = (0..ClassId::ALL.len())
+            .map(|index| {
+                let (origin, size) = class_card_bounds(index, viewport[0], viewport[1]);
+                UiRect::new(origin, size)
+            })
+            .collect();
+
+        assert_eq!(cards.len(), 9);
+        for card in &cards {
+            assert!(card.x >= 0.0 && card.y >= 0.0);
+            assert!(card.x + card.width <= viewport[0]);
+            assert!(card.y + card.height <= viewport[1] - 12.0);
+        }
+        assert!(cards[0].x < cards[1].x);
+        assert_eq!(cards[8].width, viewport[0] - 24.0);
+        for row in 0..4 {
+            let left = cards[row * 2];
+            let right = cards[row * 2 + 1];
+            assert!(left.x + left.width < right.x);
+        }
+        assert!(cards[0].y < cards[2].y);
     }
 
     #[test]
