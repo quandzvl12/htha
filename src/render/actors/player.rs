@@ -17,6 +17,8 @@ pub fn draw_player_art(
     facing: [f32; 2],
     game_time: f32,
     invulnerable: bool,
+    damage_flash: bool,
+    buff_active: bool,
 ) -> bool {
     if !position
         .iter()
@@ -46,6 +48,9 @@ pub fn draw_player_art(
 
     let mut canvas = Canvas2D::new(frame);
     canvas.save();
+    if damage_flash {
+        canvas.set_global_alpha(0.5);
+    }
     canvas.translate(position[0], position[1]);
     if facing[0] < -0.01 {
         canvas.scale(-1.0, 1.0);
@@ -82,6 +87,16 @@ pub fn draw_player_art(
         );
     }
     canvas.restore();
+
+    // Legacy drawPlayer keeps the temporary buff timer visible as a pulsing gold ring.
+    if buff_active {
+        canvas.stroke_circle(
+            position,
+            33.0 + (game_time * 14.0).sin() * 2.0,
+            3.0,
+            rgb("#ffe16a"),
+        );
+    }
     true
 }
 
@@ -961,6 +976,8 @@ mod tests {
                 [1.0, 0.0],
                 1.2,
                 false,
+                false,
+                false,
             ));
             let commands = frame.finish().commands;
             if class == ClassId::Slime {
@@ -990,6 +1007,8 @@ mod tests {
             [f32::NAN, 320.0],
             [0.0, -1.0],
             1.2,
+            false,
+            false,
             false
         ));
         assert!(frame.finish().commands.is_empty());

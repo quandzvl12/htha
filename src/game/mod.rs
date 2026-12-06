@@ -510,6 +510,8 @@ impl Game {
             facing,
             session.game_time_seconds(),
             session.combat.invulnerable,
+            session.damage_flash_active(),
+            session.buff_visual_active(),
         ) {
             // Classes without an audited painter keep the explicitly marked migration fallback.
             frame.circle(player, 17.0, Rgba::rgb(255, 205, 70));

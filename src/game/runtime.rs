@@ -174,6 +174,8 @@ pub struct GameSession {
     damage_reduction_remaining: f64,
     damage_reduction: f64,
     invulnerability_remaining: f64,
+    /// Legacy drawPlayer flash: rendered at 50% alpha for 0.18 seconds after a hit.
+    damage_flash_remaining: f64,
     stage_clear_delay: f64,
     spawn_index: usize,
     rng_state: u64,
@@ -217,6 +219,7 @@ impl GameSession {
             damage_reduction_remaining: 0.0,
             damage_reduction: 0.0,
             invulnerability_remaining: 0.0,
+            damage_flash_remaining: 0.0,
             stage_clear_delay: 0.0,
             spawn_index: 0,
             rng_state: if seed == 0 {
@@ -240,6 +243,7 @@ impl GameSession {
         }
 
         self.game_time += dt;
+        self.damage_flash_remaining = (self.damage_flash_remaining - dt).max(0.0);
         self.time_stop_remaining = (self.time_stop_remaining - dt).max(0.0);
         self.skill_disabled_remaining = (self.skill_disabled_remaining - dt).max(0.0);
         self.shared_time_stop_cooldown = (self.shared_time_stop_cooldown - dt).max(0.0);
@@ -309,6 +313,14 @@ impl GameSession {
                         rolls[1],
                         rolls[2],
                     );
+                    if matches!(
+                        result,
+                        DamageTaken::Survived { .. }
+                            | DamageTaken::Revived { .. }
+                            | DamageTaken::Defeated { .. }
+                    ) {
+                        self.damage_flash_remaining = 0.18;
+                    }
                     enemy.attack_cooldown = (enemy.model.attack_rate_ms / 1000.0).max(0.2);
                     defeated_player |= matches!(result, DamageTaken::Defeated { .. });
                 }
@@ -556,6 +568,14 @@ impl GameSession {
     /// Elapsed simulation time for deterministic renderer-side animation.
     pub fn game_time_seconds(&self) -> f32 {
         self.game_time as f32
+    }
+
+    pub fn damage_flash_active(&self) -> bool {
+        self.damage_flash_remaining > 0.0
+    }
+
+    pub fn buff_visual_active(&self) -> bool {
+        self.damage_boost_remaining > 0.0 || self.damage_reduction_remaining > 0.0
     }
 
     pub fn skills_locked(&self) -> bool {
