@@ -1372,6 +1372,23 @@ fn color_from_hex(value: &str) -> Rgba {
 mod tests {
     use super::*;
 
+    fn start_test_class(game: &mut Game, index: usize, viewport: [f32; 2]) {
+        let scroll = if index >= 8 { 300.0 } else { 0.0 };
+        game.update(
+            0.016,
+            FrameInput::default().with_menu_scroll_delta(scroll),
+            viewport,
+        );
+        let (origin, size) =
+            class_card_bounds_scrolled(index, viewport[0], viewport[1], scroll);
+        let point = [origin[0] + size[0] * 0.5, origin[1] + size[1] * 0.5];
+        game.update(
+            0.016,
+            FrameInput::new(true, [0.0, 0.0]).with_pointer_position(Some(point)),
+            viewport,
+        );
+    }
+
     #[test]
     fn game_starts_at_menu_and_creates_live_session_on_primary_action() {
         let mut game = Game::new([360.0, 640.0]);
@@ -1396,20 +1413,23 @@ mod tests {
     }
 
     #[test]
-    fn all_nine_class_cards_are_in_the_visible_menu_area() {
+    fn all_nine_class_cards_are_reachable_by_vertical_scrolling() {
         let width = 360.0;
         let height = 800.0;
         for (index, class) in ClassId::ALL.into_iter().enumerate() {
-            let (origin, size) = class_card_bounds(index, width, height);
-            assert!(origin[0] >= 0.0);
-            assert!(origin[1] >= 0.0);
-            assert!(origin[0] + size[0] <= width + 1.0);
-            assert!(origin[1] + size[1] <= height);
+            let base = class_card_bounds(index, width, height);
+            assert!(base.0[0] >= 0.0);
+            assert!(base.0[0] + base.1[0] <= width + 1.0);
+            assert_eq!(base.1[1], 154.0);
+
+            let scroll = (base.0[1] + base.1[1] * 0.5 - height * 0.5)
+                .clamp(0.0, class_scroll_max(height));
+            let (origin, size) =
+                class_card_bounds_scrolled(index, width, height, scroll);
+            let center = [origin[0] + size[0] * 0.5, origin[1] + size[1] * 0.5];
+            assert!(center[1] >= 0.0 && center[1] <= height);
             assert_eq!(
-                class_at_position(
-                    [origin[0] + size[0] * 0.5, origin[1] + size[1] * 0.5],
-                    [width, height]
-                ),
+                class_at_position_scrolled(center, [width, height], scroll),
                 Some(class)
             );
         }
@@ -1537,7 +1557,7 @@ mod tests {
     }
 
     #[test]
-    fn portrait_class_cards_use_two_columns_and_fit_all_nine_classes() {
+    fn portrait_class_cards_use_two_columns_and_legacy_card_height() {
         let viewport = [360.0, 640.0];
         let cards: Vec<UiRect> = (0..ClassId::ALL.len())
             .map(|index| {
@@ -1550,29 +1570,24 @@ mod tests {
         for card in &cards {
             assert!(card.x >= 0.0 && card.y >= 0.0);
             assert!(card.x + card.width <= viewport[0]);
-            assert!(card.y + card.height <= viewport[1] - 12.0);
+            assert_eq!(card.height, 154.0);
         }
         assert!(cards[0].x < cards[1].x);
-        assert_eq!(cards[8].width, viewport[0] - 24.0);
+        assert_eq!(cards[8].width, viewport[0] - 28.0);
         for row in 0..4 {
             let left = cards[row * 2];
             let right = cards[row * 2 + 1];
             assert!(left.x + left.width < right.x);
         }
         assert!(cards[0].y < cards[2].y);
+        assert!(class_scroll_max(viewport[1]) > 0.0);
     }
 
     #[test]
     fn god_skill_scroll_advances_by_one_slot_and_clamps_to_last_page() {
         let viewport = [360.0, 640.0];
         let mut game = Game::new(viewport);
-        let god_card = class_card_bounds(8, viewport[0], viewport[1]);
-        game.update(
-            0.016,
-            FrameInput::new(true, [0.0, 0.0])
-                .with_pointer_position(Some(UiRect::new(god_card.0, god_card.1).center())),
-            viewport,
-        );
+        start_test_class(&mut game, 8, viewport);
         assert_eq!(game.session().unwrap().character.class, ClassId::God);
 
         game.update(
@@ -1601,13 +1616,7 @@ mod tests {
     fn god_scroll_page_pointer_hit_targets_visible_slot_not_absolute_first_slot() {
         let viewport = [360.0, 640.0];
         let mut game = Game::new(viewport);
-        let god_card = class_card_bounds(8, viewport[0], viewport[1]);
-        game.update(
-            0.016,
-            FrameInput::new(true, [0.0, 0.0])
-                .with_pointer_position(Some(UiRect::new(god_card.0, god_card.1).center())),
-            viewport,
-        );
+        start_test_class(&mut game, 8, viewport);
         game.update(
             0.016,
             FrameInput::default().with_skill_scroll_delta(61.0 * 12.0),
@@ -1629,13 +1638,7 @@ mod tests {
     fn god_skill_bar_renders_last_three_of_fifteen_after_scrolling() {
         let viewport = [360.0, 640.0];
         let mut game = Game::new(viewport);
-        let god_card = class_card_bounds(8, viewport[0], viewport[1]);
-        game.update(
-            0.016,
-            FrameInput::new(true, [0.0, 0.0])
-                .with_pointer_position(Some(UiRect::new(god_card.0, god_card.1).center())),
-            viewport,
-        );
+        start_test_class(&mut game, 8, viewport);
         game.update(
             0.016,
             FrameInput::default().with_skill_scroll_delta(61.0 * 12.0),
