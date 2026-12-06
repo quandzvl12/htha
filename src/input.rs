@@ -11,6 +11,8 @@ pub struct FrameInput {
     pub skill_pressed: [bool; 15],
     /// Horizontal drag distance in logical units; positive scrolls toward later skill slots.
     pub skill_scroll_delta: f32,
+    /// Vertical drag/wheel distance in logical units; positive scrolls the class menu down.
+    pub menu_scroll_delta: f32,
 }
 
 impl FrameInput {
@@ -29,6 +31,7 @@ impl FrameInput {
             movement,
             skill_pressed: [false; 15],
             skill_scroll_delta: 0.0,
+            menu_scroll_delta: 0.0,
         }
     }
 
@@ -48,6 +51,11 @@ impl FrameInput {
 
     pub fn with_skill_scroll_delta(mut self, delta: f32) -> Self {
         self.skill_scroll_delta = if delta.is_finite() { delta } else { 0.0 };
+        self
+    }
+
+    pub fn with_menu_scroll_delta(mut self, delta: f32) -> Self {
+        self.menu_scroll_delta = if delta.is_finite() { delta } else { 0.0 };
         self
     }
 }
@@ -189,6 +197,14 @@ mod tests {
         assert!(input.skill_pressed[14]);
         assert!(!input.skill_pressed[8]);
         assert_eq!(input.skill_scroll_delta, -62.0);
+        let menu_input = FrameInput::default().with_menu_scroll_delta(125.0);
+        assert_eq!(menu_input.menu_scroll_delta, 125.0);
+        assert_eq!(
+            FrameInput::default()
+                .with_menu_scroll_delta(f32::NAN)
+                .menu_scroll_delta,
+            0.0
+        );
         assert_eq!(
             FrameInput::default()
                 .with_skill_scroll_delta(f32::NAN)
