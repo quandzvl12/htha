@@ -256,11 +256,9 @@ impl GameSession {
                     y: movement_y,
                 };
             }
-            self.position.x = (self.position.x
-                + movement_x * self.character.move_speed * dt)
+            self.position.x = (self.position.x + movement_x * self.character.move_speed * dt)
                 .clamp(24.0, (self.world.width - 24.0).max(24.0));
-            self.position.y = (self.position.y
-                + movement_y * self.character.move_speed * dt)
+            self.position.y = (self.position.y + movement_y * self.character.move_speed * dt)
                 .clamp(
                     90.0_f64.min(self.world.height - 24.0),
                     (self.world.height - 24.0).max(24.0),
