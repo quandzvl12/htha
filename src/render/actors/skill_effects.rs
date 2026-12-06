@@ -31,6 +31,7 @@ pub enum SkillVisualKind {
     HakaiAura,
     HakaiOrb,
     HakaiSeedPulse,
+    GodSkill(u8),
 }
 
 impl SkillVisualKind {
@@ -59,6 +60,21 @@ impl SkillVisualKind {
             Self::HakaiAura => 8.0,
             Self::HakaiOrb => 0.8,
             Self::HakaiSeedPulse => 0.85,
+            Self::GodSkill(0) => 0.9,
+            Self::GodSkill(1) => 6.0,
+            Self::GodSkill(2) => 5.0,
+            Self::GodSkill(3) => 0.8,
+            Self::GodSkill(4) => 1.8,
+            Self::GodSkill(5) => 1.2,
+            Self::GodSkill(6) => 2.0,
+            Self::GodSkill(7) => 3.0,
+            Self::GodSkill(8) => 5.5,
+            Self::GodSkill(9) => 2.0,
+            Self::GodSkill(10) => 6.0,
+            Self::GodSkill(11) => 6.0,
+            Self::GodSkill(12) => 5.0,
+            Self::GodSkill(13) => 4.0,
+            Self::GodSkill(_) => 6.0,
         }
     }
 }
@@ -114,6 +130,7 @@ pub fn draw_skill_effect(
         SkillVisualKind::HakaiAura => draw_hakai_aura(&mut canvas, elapsed, fade),
         SkillVisualKind::HakaiOrb => draw_hakai_orb(&mut canvas, elapsed, fade),
         SkillVisualKind::HakaiSeedPulse => draw_hakai_seed_pulse(&mut canvas, elapsed, fade),
+        SkillVisualKind::GodSkill(slot) => draw_god_skill(&mut canvas, elapsed, fade, slot),
     }
     canvas.restore();
 }
@@ -834,6 +851,194 @@ fn draw_hakai_seed_pulse(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
     }
 }
 
+fn draw_god_skill(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32, slot: u8) {
+    let pulse = 0.5 + 0.5 * (elapsed * 3.5).sin();
+    let angle = elapsed * 1.4;
+    let violet = color(0.72, 0.25, 1.0, fade);
+    let pale = color(0.88, 0.72, 1.0, fade);
+    match slot {
+        0 => {
+            // Hư Vô Xuyên Thủng: 32 void bolts radiating from the player.
+            for index in 0..32 {
+                let a = angle + index as f32 * std::f32::consts::TAU / 32.0;
+                let start = [a.cos() * 10.0, a.sin() * 10.0];
+                let end = [a.cos() * 64.0, a.sin() * 64.0];
+                canvas.stroke_line(start, end, 2.0, violet);
+                canvas.fill_circle(end, 3.0, pale);
+            }
+        }
+        1 => {
+            // Hố Đen Hút Vũ Trụ: long-lived gravitational well.
+            let radius = 72.0 + pulse * 8.0;
+            canvas.fill_radial_gradient(
+                [0.0, 0.0],
+                radius + 24.0,
+                color(0.46, 0.12, 0.88, fade * 0.32),
+                color(0.10, 0.01, 0.18, 0.0),
+            );
+            canvas.fill_circle([0.0, 0.0], radius * 0.58, color(0.015, 0.005, 0.04, fade * 0.96));
+            canvas.stroke_circle([0.0, 0.0], radius, 3.0, violet);
+            for index in 0..12 {
+                let a = angle + index as f32 * std::f32::consts::TAU / 12.0;
+                canvas.stroke_arc([0.0, 0.0], radius * 0.78, a, a + 0.45, 1.4, pale);
+            }
+        }
+        2 | 11 => {
+            // Xoáy Tử Thần / Vòng Hủy Diệt Tam Trùng: three concentric spiral volleys.
+            for ring in 0..3 {
+                let radius = 30.0 + ring as f32 * 34.0;
+                for index in 0..(8 + ring * 4) {
+                    let a = angle * (1.0 + ring as f32 * 0.22)
+                        + index as f32 * std::f32::consts::TAU / (8 + ring * 4) as f32;
+                    let start = [a.cos() * radius, a.sin() * radius];
+                    let end = [a.cos() * (radius + 14.0), a.sin() * (radius + 14.0)];
+                    canvas.stroke_line(start, end, 1.7, if ring == 1 { pale } else { violet });
+                    canvas.fill_circle(end, 2.2, pale);
+                }
+            }
+        }
+        3 | 9 => {
+            // Tứ Phương Tuyệt Diệt / Thiên La Địa Võng: radial beam lattice.
+            let count = if slot == 3 { 8 } else { 12 };
+            for index in 0..count {
+                let a = angle * 0.18 + index as f32 * std::f32::consts::TAU / count as f32;
+                canvas.stroke_line(
+                    [a.cos() * 12.0, a.sin() * 12.0],
+                    [a.cos() * 120.0, a.sin() * 120.0],
+                    if slot == 3 { 4.0 } else { 2.0 },
+                    if index % 2 == 0 { pale } else { violet },
+                );
+            }
+            canvas.stroke_circle([0.0, 0.0], 34.0 + pulse * 5.0, 2.0, pale);
+        }
+        4 | 13 => {
+            // Meteor and blood-rain: falling streaks with impact halos.
+            for index in 0..24 {
+                let x = (index as f32 * 31.7).rem_euclid(190.0) - 95.0;
+                let progress = (elapsed * 0.9 + index as f32 * 0.071).rem_euclid(1.0);
+                let y = -116.0 + progress * 220.0;
+                let tint = if slot == 13 {
+                    color(1.0, 0.12, 0.25, fade)
+                } else {
+                    color(1.0, 0.48, 0.16, fade)
+                };
+                canvas.stroke_line([x - 8.0, y - 24.0], [x, y], 3.0, tint);
+                canvas.fill_circle([x, y], 3.0 + (1.0 - progress) * 2.0, pale);
+            }
+        }
+        5 | 9 => {
+            // Earthquake / grid pattern: crossing horizontal and vertical shock fronts.
+            for index in 0..6 {
+                let offset = index as f32 * 26.0 + (elapsed * 90.0).rem_euclid(26.0);
+                canvas.stroke_line(
+                    [-150.0, -90.0 + offset],
+                    [150.0, -90.0 + offset],
+                    1.8,
+                    violet,
+                );
+                canvas.stroke_line(
+                    [-90.0 + offset, -150.0],
+                    [-90.0 + offset, 150.0],
+                    1.8,
+                    pale,
+                );
+            }
+        }
+        6 | 14 => {
+            // Judgment / ultimate finale: a radiant crown with multiple expanding rings.
+            let radius = 46.0 + pulse * 22.0 + elapsed * 24.0;
+            canvas.fill_radial_gradient(
+                [0.0, 0.0],
+                radius + 25.0,
+                color(1.0, 0.86, 0.45, fade * 0.24),
+                color(0.62, 0.20, 1.0, 0.0),
+            );
+            for ring in 0..4 {
+                canvas.stroke_circle(
+                    [0.0, 0.0],
+                    radius - ring as f32 * 13.0,
+                    if ring == 0 { 3.0 } else { 1.4 },
+                    if ring % 2 == 0 { pale } else { violet },
+                );
+            }
+            for index in 0..16 {
+                let a = angle + index as f32 * std::f32::consts::TAU / 16.0;
+                canvas.stroke_line(
+                    [a.cos() * 36.0, a.sin() * 36.0],
+                    [a.cos() * (radius + 18.0), a.sin() * (radius + 18.0)],
+                    2.0,
+                    pale,
+                );
+            }
+        }
+        7 | 8 => {
+            // Divine silence and dark freeze: a dim field with runic orbit marks.
+            let radius = 88.0 + pulse * 5.0;
+            canvas.fill_radial_gradient(
+                [0.0, 0.0],
+                radius,
+                color(0.22, 0.05, 0.52, fade * 0.30),
+                color(0.04, 0.01, 0.12, 0.0),
+            );
+            canvas.stroke_circle([0.0, 0.0], radius, 2.2, violet);
+            for index in 0..12 {
+                let a = angle + index as f32 * std::f32::consts::TAU / 12.0;
+                canvas.fill_circle([a.cos() * 72.0, a.sin() * 72.0], 3.0, pale);
+            }
+        }
+        10 => {
+            // Cosmic plague: toxic green orbiting spore fields.
+            canvas.fill_radial_gradient(
+                [0.0, 0.0],
+                118.0,
+                color(0.28, 1.0, 0.30, fade * 0.20),
+                color(0.05, 0.35, 0.08, 0.0),
+            );
+            for index in 0..28 {
+                let a = angle * 0.45 + index as f32 * 2.399_963_1;
+                let radius = 24.0 + (index as f32 * 23.0).rem_euclid(84.0);
+                canvas.fill_circle(
+                    [a.cos() * radius, a.sin() * radius],
+                    2.0 + pulse,
+                    color(0.55, 1.0, 0.44, fade * 0.9),
+                );
+            }
+        }
+        12 => {
+            // Total destruction: black hole, radial orbs, beams and meteor marks.
+            canvas.fill_radial_gradient(
+                [0.0, 0.0],
+                110.0,
+                color(0.74, 0.24, 1.0, fade * 0.28),
+                color(0.12, 0.01, 0.26, 0.0),
+            );
+            canvas.fill_circle([0.0, 0.0], 28.0, color(0.025, 0.01, 0.06, fade));
+            for index in 0..24 {
+                let a = angle + index as f32 * std::f32::consts::TAU / 24.0;
+                canvas.fill_circle([a.cos() * 88.0, a.sin() * 88.0], 3.2, pale);
+                if index % 3 == 0 {
+                    canvas.stroke_line(
+                        [a.cos() * 30.0, a.sin() * 30.0],
+                        [a.cos() * 130.0, a.sin() * 130.0],
+                        1.4,
+                        violet,
+                    );
+                }
+            }
+        }
+        _ => {
+            // Shared cosmic finale for any future God slot additions.
+            canvas.stroke_circle([0.0, 0.0], 52.0 + pulse * 18.0, 2.5, pale);
+            canvas.fill_radial_gradient(
+                [0.0, 0.0],
+                96.0,
+                color(0.64, 0.18, 1.0, fade * 0.24),
+                color(0.10, 0.01, 0.22, 0.0),
+            );
+        }
+    }
+}
+
 fn draw_warrior_domain(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
     // This reproduces drawFx()'s FX.dom and FX.inv: the orange domain
     // occupies two-thirds of the original 2600×2600 map, with a small gold ring.
@@ -976,6 +1181,23 @@ mod tests {
             assert!(
                 commands.len() >= 5,
                 "expected layered geometry for {kind:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn god_skill_slots_emit_fifteen_cosmic_effect_variants() {
+        for slot in 0..15 {
+            let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
+            draw_skill_effect(
+                &mut frame,
+                [180.0, 320.0],
+                SkillVisualKind::GodSkill(slot),
+                0.35,
+            );
+            assert!(
+                frame.finish().commands.len() >= 4,
+                "God slot {slot} should create a layered cosmic visual"
             );
         }
     }
