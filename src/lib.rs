@@ -251,8 +251,7 @@ impl ApplicationHandler for NativeApp {
                     .as_ref()
                     .map(|window| window.inner_size())
                     .unwrap_or_default();
-                let physical_viewport =
-                    [physical_size.width as f32, physical_size.height as f32];
+                let physical_viewport = [physical_size.width as f32, physical_size.height as f32];
                 let layout = ViewportLayout::new(physical_viewport);
                 match touch.phase {
                     TouchPhase::Started => {
