@@ -14,6 +14,12 @@ pub enum SkillVisualKind {
     ArcherRain,
     ArcherBurst,
     ArcherInvulnerability,
+    MageBlackHole,
+    MageSilence,
+    MageRestore,
+    HeroSlash,
+    HeroDomain,
+    HeroFortify,
 }
 
 impl SkillVisualKind {
@@ -25,6 +31,12 @@ impl SkillVisualKind {
             Self::ArcherRain => 15.0,
             Self::ArcherBurst => 0.8,
             Self::ArcherInvulnerability => 20.0,
+            Self::MageBlackHole => 1.8,
+            Self::MageSilence => 2.5,
+            Self::MageRestore => 0.9,
+            Self::HeroSlash => 0.8,
+            Self::HeroDomain => 8.0,
+            Self::HeroFortify => 5.0,
         }
     }
 }
@@ -61,6 +73,12 @@ pub fn draw_skill_effect(
         SkillVisualKind::ArcherInvulnerability => {
             draw_archer_invulnerability(&mut canvas, elapsed, fade)
         }
+        SkillVisualKind::MageBlackHole => draw_mage_black_hole(&mut canvas, elapsed, fade),
+        SkillVisualKind::MageSilence => draw_mage_silence(&mut canvas, elapsed, fade),
+        SkillVisualKind::MageRestore => draw_mage_restore(&mut canvas, elapsed, fade),
+        SkillVisualKind::HeroSlash => draw_hero_slash(&mut canvas, elapsed, fade),
+        SkillVisualKind::HeroDomain => draw_hero_domain(&mut canvas, elapsed, fade),
+        SkillVisualKind::HeroFortify => draw_hero_fortify(&mut canvas, elapsed, fade),
     }
     canvas.restore();
 }
@@ -242,6 +260,207 @@ fn draw_archer_invulnerability(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f3
     );
 }
 
+fn draw_mage_black_hole(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
+    let pulse = 0.5 + 0.5 * (elapsed * 7.0).sin();
+    let radius = 46.0 + pulse * 5.0;
+    canvas.fill_radial_gradient(
+        [0.0, 0.0],
+        78.0,
+        color(0.43, 0.18, 0.78, fade * 0.24),
+        color(0.24, 0.07, 0.48, 0.0),
+    );
+    canvas.fill_circle([0.0, 0.0], radius, color(0.025, 0.012, 0.06, fade * 0.94));
+    canvas.stroke_circle(
+        [0.0, 0.0],
+        radius + 4.0,
+        2.5,
+        color(0.70, 0.38, 1.0, fade * 0.88),
+    );
+    for index in 0..8 {
+        let angle = elapsed * 2.3 + index as f32 * std::f32::consts::TAU / 8.0;
+        let inner = radius * 0.82;
+        let outer = radius + 20.0 + (index as f32 * 2.3).sin() * 7.0;
+        canvas.stroke_line(
+            [angle.cos() * outer, angle.sin() * outer],
+            [angle.cos() * inner, angle.sin() * inner],
+            1.6,
+            color(0.78, 0.54, 1.0, fade * 0.82),
+        );
+    }
+    for ring in 0..3 {
+        let r = radius * (0.35 + ring as f32 * 0.18);
+        canvas.stroke_arc(
+            [0.0, 0.0],
+            r,
+            elapsed * (1.5 + ring as f32 * 0.3),
+            elapsed * (1.5 + ring as f32 * 0.3) + 1.4,
+            1.2,
+            color(0.48, 0.22, 0.82, fade * 0.7),
+        );
+    }
+}
+
+fn draw_mage_silence(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
+    let pulse = 0.5 + 0.5 * (elapsed * 5.0).sin();
+    let radius = 64.0 + pulse * 8.0;
+    canvas.fill_radial_gradient(
+        [0.0, 0.0],
+        radius + 18.0,
+        color(0.62, 0.42, 0.90, fade * 0.18),
+        color(0.32, 0.15, 0.62, 0.0),
+    );
+    for ring in 0..3 {
+        let r = radius - ring as f32 * 13.0;
+        canvas.stroke_circle(
+            [0.0, 0.0],
+            r,
+            if ring == 0 { 2.4 } else { 1.2 },
+            color(0.76, 0.62, 1.0, fade * (0.88 - ring as f32 * 0.18)),
+        );
+    }
+    for index in 0..12 {
+        let angle = index as f32 * std::f32::consts::TAU / 12.0 - elapsed * 0.35;
+        let inner = radius - 20.0;
+        let outer = radius + 6.0;
+        canvas.stroke_line(
+            [angle.cos() * inner, angle.sin() * inner],
+            [angle.cos() * outer, angle.sin() * outer],
+            1.5,
+            color(0.84, 0.74, 1.0, fade * 0.84),
+        );
+        let rune = [angle.cos() * (radius - 31.0), angle.sin() * (radius - 31.0)];
+        canvas.fill_circle(rune, 2.0, color(0.92, 0.82, 1.0, fade * 0.9));
+    }
+}
+
+fn draw_mage_restore(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
+    let pulse = 0.5 + 0.5 * (elapsed * 8.0).sin();
+    let radius = 25.0 + elapsed * 58.0;
+    canvas.fill_radial_gradient(
+        [0.0, 0.0],
+        72.0,
+        color(0.38, 1.0, 0.78, fade * 0.24),
+        color(0.18, 0.62, 0.92, 0.0),
+    );
+    canvas.stroke_circle(
+        [0.0, 0.0],
+        radius,
+        2.2,
+        color(0.60, 1.0, 0.86, fade * 0.82),
+    );
+    canvas.stroke_circle(
+        [0.0, 0.0],
+        27.0 + pulse * 3.0,
+        1.6,
+        color(0.88, 1.0, 0.94, fade * 0.84),
+    );
+    // A luminous plus sign identifies the full-resource restoration cast.
+    canvas.fill_rect([-3.0, -17.0], [6.0, 34.0], color(0.82, 1.0, 0.92, fade * 0.92));
+    canvas.fill_rect([-17.0, -3.0], [34.0, 6.0], color(0.82, 1.0, 0.92, fade * 0.92));
+    for index in 0..8 {
+        let angle = index as f32 * std::f32::consts::TAU / 8.0 + elapsed * 1.3;
+        canvas.fill_circle(
+            [angle.cos() * radius, angle.sin() * radius],
+            2.0 + pulse,
+            color(0.90, 1.0, 0.94, fade * 0.88),
+        );
+    }
+}
+
+fn draw_hero_slash(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
+    let phase = elapsed * 5.0;
+    for index in 0..3 {
+        let angle = phase + index as f32 * 0.62 - 1.1;
+        let radius = 34.0 + index as f32 * 11.0;
+        canvas.stroke_arc(
+            [0.0, 0.0],
+            radius,
+            angle,
+            angle + 1.0,
+            3.0 - index as f32 * 0.5,
+            color(1.0, 0.80, 0.28, fade * (0.9 - index as f32 * 0.16)),
+        );
+    }
+    canvas.stroke_line(
+        [-30.0, 24.0],
+        [34.0, -35.0],
+        2.2,
+        color(0.82, 0.94, 1.0, fade * 0.92),
+    );
+    canvas.stroke_line(
+        [-23.0, -30.0],
+        [30.0, 27.0],
+        1.5,
+        color(1.0, 0.90, 0.54, fade * 0.78),
+    );
+}
+
+fn draw_hero_domain(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
+    let pulse = 0.5 + 0.5 * (elapsed * 3.2).sin();
+    let radius = 88.0 + pulse * 5.0;
+    canvas.fill_radial_gradient(
+        [0.0, 0.0],
+        radius,
+        color(0.96, 0.74, 0.22, fade * 0.12),
+        color(0.22, 0.48, 1.0, 0.0),
+    );
+    canvas.stroke_ellipse(
+        [0.0, 0.0],
+        [radius, radius * 0.82],
+        0.0,
+        2.5,
+        color(1.0, 0.84, 0.34, fade * 0.9),
+    );
+    canvas.stroke_ellipse(
+        [0.0, 0.0],
+        [radius - 12.0, (radius - 12.0) * 0.82],
+        0.0,
+        1.1,
+        color(0.45, 0.77, 1.0, fade * 0.72),
+    );
+    for index in 0..12 {
+        let angle = index as f32 * std::f32::consts::TAU / 12.0 + elapsed * 0.28;
+        canvas.stroke_line(
+            [angle.cos() * (radius - 7.0), angle.sin() * (radius - 7.0) * 0.82],
+            [angle.cos() * (radius + 5.0), angle.sin() * (radius + 5.0) * 0.82],
+            1.5,
+            color(1.0, 0.91, 0.55, fade * 0.88),
+        );
+    }
+}
+
+fn draw_hero_fortify(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
+    let pulse = 0.5 + 0.5 * (elapsed * 6.0).sin();
+    canvas.fill_radial_gradient(
+        [0.0, 0.0],
+        58.0,
+        color(1.0, 0.82, 0.30, fade * 0.18),
+        color(0.20, 0.46, 0.95, 0.0),
+    );
+    let shield = [
+        [0.0, -37.0],
+        [27.0, -25.0],
+        [23.0, 12.0],
+        [0.0, 34.0],
+        [-23.0, 12.0],
+        [-27.0, -25.0],
+    ];
+    canvas.fill_polygon(&shield, color(0.16, 0.34, 0.72, fade * 0.26));
+    canvas.stroke_polygon(
+        &shield,
+        2.8,
+        color(1.0, 0.84, 0.38, fade * (0.78 + pulse * 0.18)),
+    );
+    canvas.stroke_line([0.0, -23.0], [0.0, 22.0], 2.0, color(1.0, 0.94, 0.66, fade));
+    canvas.stroke_line([-14.0, -3.0], [14.0, -3.0], 2.0, color(1.0, 0.94, 0.66, fade));
+    canvas.stroke_circle(
+        [0.0, 0.0],
+        47.0 + pulse * 2.0,
+        1.6,
+        color(0.52, 0.80, 1.0, fade * 0.76),
+    );
+}
+
 fn draw_warrior_domain(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
     // This reproduces drawFx()'s FX.dom and FX.inv: the orange domain
     // occupies two-thirds of the original 2600×2600 map, with a small gold ring.
@@ -311,6 +530,41 @@ mod tests {
                 .count(),
             3
         );
+    }
+
+    #[test]
+    fn mage_and_hero_skills_emit_distinct_native_effect_geometry() {
+        let kinds = [
+            SkillVisualKind::MageBlackHole,
+            SkillVisualKind::MageSilence,
+            SkillVisualKind::MageRestore,
+            SkillVisualKind::HeroSlash,
+            SkillVisualKind::HeroDomain,
+            SkillVisualKind::HeroFortify,
+        ];
+        let mut signatures = Vec::new();
+        for kind in kinds {
+            let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
+            draw_skill_effect(&mut frame, [180.0, 320.0], kind, 0.35);
+            let commands = frame.finish().commands;
+            assert!(
+                commands.len() >= 5,
+                "expected a layered visual for {kind:?}"
+            );
+            assert!(commands.iter().any(|command| matches!(
+                command,
+                DrawCommand::Ellipse { .. }
+                    | DrawCommand::EllipseOutline { .. }
+                    | DrawCommand::Polygon { .. }
+                    | DrawCommand::Arc { .. }
+            )));
+            signatures.push(commands.len());
+        }
+        for i in 0..signatures.len() {
+            for j in (i + 1)..signatures.len() {
+                assert_ne!(signatures[i], signatures[j], "visuals should differ");
+            }
+        }
     }
 
     #[test]
