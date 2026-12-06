@@ -147,6 +147,14 @@ impl Game {
         self.screen == Screen::Playing
     }
 
+    /// True when the selected class uses the original horizontally-scrollable skill strip.
+    pub fn has_scrollable_skill_bar(&self) -> bool {
+        self.session.as_ref().is_some_and(|session| {
+            let class = session.character.class;
+            starting_skills(class).len() > 3
+        })
+    }
+
     pub fn update(&mut self, dt: f32, input: FrameInput, viewport: [f32; 2]) {
         let visual_dt = if dt.is_finite() { dt.max(0.0) } else { 0.0 };
         for visual in &mut self.skill_visuals {
@@ -1306,15 +1314,67 @@ mod tests {
             viewport,
         );
         let last_visible = skill_button_bounds(2, viewport[0], viewport[1], 3, true).center();
-        let before = game.session().unwrap().skill_cooldown_remaining(14).unwrap();
         game.update(
             0.016,
             FrameInput::new(true, [0.0, 0.0]).with_pointer_position(Some(last_visible)),
             viewport,
         );
-        assert!(
-            game.session().unwrap().skill_cooldown_remaining(14).unwrap() > before
+        assert!(game
+            .skill_visuals
+            .iter()
+            .any(|visual| visual.kind == SkillVisualKind::GodSkill(14)));
+    }
+
+    #[test]
+    fn god_skill_bar_renders_last_three_of_fifteen_after_scrolling() {
+        let viewport = [360.0, 640.0];
+        let mut game = Game::new(viewport);
+        let god_card = class_card_bounds(8, viewport[0], viewport[1]);
+        game.update(
+            0.016,
+            FrameInput::new(true, [0.0, 0.0])
+                .with_pointer_position(Some(UiRect::new(god_card.0, god_card.1).center())),
+            viewport,
         );
+        game.update(
+            0.016,
+            FrameInput::default().with_skill_scroll_delta(61.0 * 12.0),
+            viewport,
+        );
+
+        let labels: Vec<&str> = game
+            .build_frame(viewport)
+            .commands
+            .iter()
+            .filter_map(|command| match command {
+                crate::render::frame::DrawCommand::Text { value, .. } => Some(value.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert!(labels.contains(&"Diệt Thế Toàn Năng…"));
+        assert!(labels.contains(&"Huyết Vũ Thiên Địa…"));
+        assert!(labels.contains(&"CHUNG CỤC VÔ ĐỊCH"));
+        assert!(!labels.contains(&"Hư Vô Xuyên Thủng"));
+    }
+
+    #[test]
+    fn non_god_skill_bars_do_not_scroll() {
+        let viewport = [360.0, 640.0];
+        let mut game = Game::new(viewport);
+        let warrior_card = class_card_bounds(0, viewport[0], viewport[1]);
+        game.update(
+            0.016,
+            FrameInput::new(true, [0.0, 0.0])
+                .with_pointer_position(Some(UiRect::new(warrior_card.0, warrior_card.1).center())),
+            viewport,
+        );
+        game.update(
+            0.016,
+            FrameInput::default().with_skill_scroll_delta(610.0),
+            viewport,
+        );
+        assert_eq!(game.skill_scroll_offset, 0);
+        assert!(!game.has_scrollable_skill_bar());
     }
 
     #[test]
