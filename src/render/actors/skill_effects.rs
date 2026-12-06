@@ -108,7 +108,9 @@ pub fn draw_skill_effect(
         SkillVisualKind::GoonGoldenAura => draw_goon_golden_aura(&mut canvas, elapsed, fade),
         SkillVisualKind::GoonPlatinumBurst => draw_goon_platinum_burst(&mut canvas, elapsed, fade),
         SkillVisualKind::SlimePureAura => draw_slime_pure_aura(&mut canvas, elapsed, fade),
-        SkillVisualKind::SlimePredatorPulse => draw_slime_predator_pulse(&mut canvas, elapsed, fade),
+        SkillVisualKind::SlimePredatorPulse => {
+            draw_slime_predator_pulse(&mut canvas, elapsed, fade)
+        },
         SkillVisualKind::HakaiAura => draw_hakai_aura(&mut canvas, elapsed, fade),
         SkillVisualKind::HakaiOrb => draw_hakai_orb(&mut canvas, elapsed, fade),
         SkillVisualKind::HakaiSeedPulse => draw_hakai_seed_pulse(&mut canvas, elapsed, fade),
@@ -516,12 +518,7 @@ fn draw_summoner_pact(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
         2.0,
         color(0.35, 0.96, 0.84, fade * 0.88),
     );
-    canvas.stroke_circle(
-        [0.0, 0.0],
-        36.0,
-        1.2,
-        color(0.25, 0.72, 0.68, fade * 0.64),
-    );
+    canvas.stroke_circle([0.0, 0.0], 36.0, 1.2, color(0.25, 0.72, 0.68, fade * 0.64));
     for index in 0..6 {
         let angle = elapsed * 1.8 + index as f32 * std::f32::consts::TAU / 6.0;
         let start = [angle.cos() * 14.0, angle.sin() * 14.0];
@@ -617,7 +614,12 @@ fn draw_goon_star_volley(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
             );
         }
     }
-    canvas.stroke_circle([0.0, 0.0], 15.0 + phase.sin() * 2.0, 1.4, color(1.0, 0.84, 0.34, fade * 0.7));
+    canvas.stroke_circle(
+        [0.0, 0.0],
+        15.0 + phase.sin() * 2.0,
+        1.4,
+        color(1.0, 0.84, 0.34, fade * 0.7),
+    );
 }
 
 fn draw_goon_golden_aura(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
