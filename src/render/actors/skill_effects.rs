@@ -342,12 +342,7 @@ fn draw_mage_restore(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
         color(0.38, 1.0, 0.78, fade * 0.24),
         color(0.18, 0.62, 0.92, 0.0),
     );
-    canvas.stroke_circle(
-        [0.0, 0.0],
-        radius,
-        2.2,
-        color(0.60, 1.0, 0.86, fade * 0.82),
-    );
+    canvas.stroke_circle([0.0, 0.0], radius, 2.2, color(0.60, 1.0, 0.86, fade * 0.82));
     canvas.stroke_circle(
         [0.0, 0.0],
         27.0 + pulse * 3.0,
@@ -355,8 +350,16 @@ fn draw_mage_restore(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
         color(0.88, 1.0, 0.94, fade * 0.84),
     );
     // A luminous plus sign identifies the full-resource restoration cast.
-    canvas.fill_rect([-3.0, -17.0], [6.0, 34.0], color(0.82, 1.0, 0.92, fade * 0.92));
-    canvas.fill_rect([-17.0, -3.0], [34.0, 6.0], color(0.82, 1.0, 0.92, fade * 0.92));
+    canvas.fill_rect(
+        [-3.0, -17.0],
+        [6.0, 34.0],
+        color(0.82, 1.0, 0.92, fade * 0.92),
+    );
+    canvas.fill_rect(
+        [-17.0, -3.0],
+        [34.0, 6.0],
+        color(0.82, 1.0, 0.92, fade * 0.92),
+    );
     for index in 0..8 {
         let angle = index as f32 * std::f32::consts::TAU / 8.0 + elapsed * 1.3;
         canvas.fill_circle(
@@ -421,8 +424,14 @@ fn draw_hero_domain(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
     for index in 0..12 {
         let angle = index as f32 * std::f32::consts::TAU / 12.0 + elapsed * 0.28;
         canvas.stroke_line(
-            [angle.cos() * (radius - 7.0), angle.sin() * (radius - 7.0) * 0.82],
-            [angle.cos() * (radius + 5.0), angle.sin() * (radius + 5.0) * 0.82],
+            [
+                angle.cos() * (radius - 7.0),
+                angle.sin() * (radius - 7.0) * 0.82,
+            ],
+            [
+                angle.cos() * (radius + 5.0),
+                angle.sin() * (radius + 5.0) * 0.82,
+            ],
             1.5,
             color(1.0, 0.91, 0.55, fade * 0.88),
         );
@@ -452,7 +461,12 @@ fn draw_hero_fortify(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
         color(1.0, 0.84, 0.38, fade * (0.78 + pulse * 0.18)),
     );
     canvas.stroke_line([0.0, -23.0], [0.0, 22.0], 2.0, color(1.0, 0.94, 0.66, fade));
-    canvas.stroke_line([-14.0, -3.0], [14.0, -3.0], 2.0, color(1.0, 0.94, 0.66, fade));
+    canvas.stroke_line(
+        [-14.0, -3.0],
+        [14.0, -3.0],
+        2.0,
+        color(1.0, 0.94, 0.66, fade),
+    );
     canvas.stroke_circle(
         [0.0, 0.0],
         47.0 + pulse * 2.0,
