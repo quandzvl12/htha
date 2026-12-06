@@ -84,6 +84,18 @@ fn skill_visuals_for(class: ClassId, slot: usize) -> [Option<SkillVisualKind>; 2
             2 => [Some(SkillVisualKind::HeroFortify), None],
             _ => [None, None],
         },
+        ClassId::Summoner => match slot {
+            0 => [Some(SkillVisualKind::SummonerPact), None],
+            1 => [Some(SkillVisualKind::SummonerRevive), None],
+            2 => [Some(SkillVisualKind::SummonerServants), None],
+            _ => [None, None],
+        },
+        ClassId::Goon => match slot {
+            0 => [Some(SkillVisualKind::GoonStarVolley), None],
+            1 => [Some(SkillVisualKind::GoonGoldenAura), None],
+            2 => [Some(SkillVisualKind::GoonPlatinumBurst), None],
+            _ => [None, None],
+        },
         _ => [None, None],
     }
 }
@@ -1164,6 +1176,34 @@ mod tests {
         assert_eq!(
             skill_visuals_for(ClassId::Hero, 2),
             [Some(SkillVisualKind::HeroFortify), None]
+        );
+    }
+
+    #[test]
+    fn summoner_and_goon_skill_slots_map_to_their_visuals() {
+        assert_eq!(
+            skill_visuals_for(ClassId::Summoner, 0),
+            [Some(SkillVisualKind::SummonerPact), None]
+        );
+        assert_eq!(
+            skill_visuals_for(ClassId::Summoner, 1),
+            [Some(SkillVisualKind::SummonerRevive), None]
+        );
+        assert_eq!(
+            skill_visuals_for(ClassId::Summoner, 2),
+            [Some(SkillVisualKind::SummonerServants), None]
+        );
+        assert_eq!(
+            skill_visuals_for(ClassId::Goon, 0),
+            [Some(SkillVisualKind::GoonStarVolley), None]
+        );
+        assert_eq!(
+            skill_visuals_for(ClassId::Goon, 1),
+            [Some(SkillVisualKind::GoonGoldenAura), None]
+        );
+        assert_eq!(
+            skill_visuals_for(ClassId::Goon, 2),
+            [Some(SkillVisualKind::GoonPlatinumBurst), None]
         );
     }
 
