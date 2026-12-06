@@ -9,7 +9,7 @@
 - The legacy `index.html` contains 8,935 lines and 1,802,905 characters. Its main game view is a single `<canvas id="game">` using Canvas 2D.
 - The original game renders most world art procedurally. There is no complete exported world/character sprite pack in the Rust branch: the recursive `assets/` tree contains only `shaders/basic.wgsl`. The root `icon.png` is an application icon, not a game atlas.
 - The legacy application code contains 85 named game-level draw/render/UI functions in the audited range, plus lower-level Canvas path helpers, procedural scene generators, and optimization/cache wrappers. A whole-file regex also detects bundled/minified functions; that larger count must not be mistaken for 519 game-specific rendering features.
-- Legacy class and enemy gameplay definitions are already represented in Rust (9 classes and 8 enemy profiles), but their artwork is not: the current Rust scene still uses circles and rectangles for the player, enemies, shots, and hazards.
+- Legacy class and enemy gameplay definitions are represented in Rust (9 classes and 8 enemy profiles). All 9 playable class IDs now have source-derived procedural player painters and all 8 enemy profiles have native painter dispatch; full screenshot parity and many world, hazard, projectile, and effect branches remain unfinished.
 - Rust has a WGPU textured 2D pipeline, sprite/atlas/animation data structures, and camera support, but the game does not yet connect original artwork or animation clips to those systems.
 - The Rust text path now supports runtime TrueType rasterization, a Unicode/Vietnamese glyph atlas, multiline layout, text measurement, and WGPU glyph batching. It falls back to the small 5×7 bitmap renderer if no font can be loaded; Android checks the system Roboto path, while iOS still needs an app-bundled licensed TTF.
 - The original design is portrait-first (logical 360×640). At the audit baseline, Rust declared a 960×540 landscape reference and passed physical coordinates into game layout; the first G1 micro-stage has since introduced a portrait `ViewportLayout`, physical-to-logical pointer conversion, and a 360×640 initial reference.
@@ -24,17 +24,17 @@ The legacy `classes` definition and Rust `ClassId::ALL` / `CLASS_DEFINITIONS` co
 
 | Key | Display name | Rust gameplay definition | Native artwork |
 |---|---|---|---|
-| `warrior` | Chiến Binh | Present | Missing |
-| `archer` | Cung Thủ | Present | Missing |
-| `mage` | Pháp Sư | Present | Missing |
-| `hero` | Anh Hùng | Present | Missing |
-| `summoner` | Triệu Hồi Sư | Present | Missing |
-| `goon` | Tâm Goon | Present | Missing |
-| `slime` | Slime | Present | Missing |
-| `hakaishin` | Thần Huỷ Diệt (Hakaishin) | Present | Missing |
-| `god` | Đấng Tối Cao | Present | Missing |
+| `warrior` | Chiến Binh | Present | Source-derived painter |
+| `archer` | Cung Thủ | Present | Source-derived painter |
+| `mage` | Pháp Sư | Present | Source-derived painter |
+| `hero` | Anh Hùng | Present | Source-derived painter |
+| `summoner` | Triệu Hồi Sư | Present | Source-derived painter |
+| `goon` | Tâm Goon | Present | Source-derived painter |
+| `slime` | Slime | Present | Base-form painter; special modes pending |
+| `hakaishin` | Thần Huỷ Diệt (Hakaishin) | Present | Source-derived painter; Hakai orbs/aura pending |
+| `god` | Đấng Tối Cao | Present | Source-derived painter |
 
-Legacy source: class definitions around lines 1206–1222. Rust source: `src/game/character.rs`. Rust has class stats and identity; it does not yet reproduce the class-specific Canvas compositions from `drawPlayer` and its child draw functions.
+Legacy source: class definitions around lines 1206–1222. Rust source: `src/game/character.rs` and `src/render/actors/player.rs`. All nine `ClassId` values now dispatch to a separate procedural painter derived from the corresponding Canvas function. Slime's special transformation states and Hakaishin's separate Hakai aura/orbs are still pending; source-level painter presence does not yet mean pixel-perfect visual parity.
 
 ### 2.2 Enemy profiles
 
@@ -106,9 +106,9 @@ The line numbers below refer to `main/index.html` at the audit baseline.
 | Legacy function | Line | Purpose | Proposed native destination |
 |---|---:|---|---|
 | `drawPlayer` | 3672 | Player actor entry point | `render/actors/player.rs` |
-| `drawHakaiEffects` | 3699 | Hakai class-specific aura/orbs | `render/actors/hakaishin.rs` |
-| `drawHakaishin` | 3720 | Hakaishin character body | `render/actors/hakaishin.rs` |
-| `drawFace` | 3739 | Shared face features | `render/actors/parts.rs` |
+| `drawHakaiEffects` | 3699 | Hakai class-specific aura/orbs (pending) | `render/actors/skill_effects.rs` |
+| `drawHakaishin` | 3720 | Hakaishin character body | `render/actors/player.rs` |
+| `drawFace` | 3739 | Shared face features | `render/actors/player.rs` |
 | `drawWarrior` | 3747 | Warrior artwork | `render/actors/player.rs` |
 | `drawArcher` | 3754 | Archer artwork | `render/actors/player.rs` |
 | `drawMage` | 3762 | Mage artwork | `render/actors/player.rs` |
@@ -278,16 +278,16 @@ A source scan found **252 distinct literal DOM IDs** in the legacy HTML. The gro
 
 | Feature | Existing Rust source | Current state vs legacy |
 |---|---|---|
-| Nine class IDs and base stats | `src/game/character.rs` | Data present (9/9); class art missing |
+| Nine class IDs and base stats | `src/game/character.rs`, `src/render/actors/player.rs` | Data and source-derived base painter present (9/9); runtime modes/pose fidelity still need visual comparison |
 | Eight enemy profile models | `src/game/enemy.rs` | Data present (8/8); enemy art missing |
 | Combat/session models | `src/game/runtime.rs` | Partial gameplay model; visual dispatch is separate |
 | Main menu and battle frame | `src/game/mod.rs` | Minimal native class cards and a simple arena only |
-| Main player | `src/game/mod.rs::draw_session` | Yellow circle + outline placeholder |
-| Enemies | `src/game/mod.rs::draw_session` | Colored circles + health bars, not their unique art |
-| Player/hostile shots | `src/game/mod.rs::draw_session` | Circles; projectile variants are not visually distinguished |
+| Main player | `src/game/mod.rs::draw_session`, `src/render/actors/player.rs` | Nine class-specific procedural painters are dispatched; screenshot parity and real-device appearance are not yet confirmed |
+| Enemies | `src/game/mod.rs::draw_session`, `src/render/actors/enemies.rs` | Eight enemy profile painters are dispatched; boss variants, effects, and screenshot parity still need further work |
+| Player/hostile shots | `src/game/mod.rs::draw_session`, `src/render/actors/projectiles.rs` | Archer auto-attack uses a source-derived arrow; non-Archer and hostile projectile variants remain simplified |
 | Boss hazard | `src/game/mod.rs::draw_session` | Translucent circle/ring, not the original warning/attack design |
 | World/map | `src/game/mod.rs` | Missing; the temporary grid has been removed, but world art/terrain/props are not ported |
-| HUD | `src/game/mod.rs::draw_session` | Stage/level/currency/HP/MP/kills and 3 skill boxes only |
+| HUD | `src/game/mod.rs::draw_session` | Dungeon/level/currency, HP/Mana/EXP, boss bar, and skill buttons are present; joystick, minimap, additional status overlays, and full legacy layout remain pending |
 | Shop/inventory/profile/runes/multiplayer UI | `src/game/*`, `src/items/*` | Some gameplay/data modules exist; legacy UI is not ported |
 | Sprite command | `src/render/frame.rs` | Primitive exists |
 | Atlas mapping | `src/render/atlas.rs` | Region/UV utility exists; no legacy atlas is registered |
@@ -304,7 +304,7 @@ A source scan found **252 distinct literal DOM IDs** in the legacy HTML. The gro
 ### 5.1 Exact current draw path
 
 - At the audit baseline, `Game::build_frame` used the supplied dimensions directly and did not install a camera. G1 now builds the `ViewportLayout` camera for portrait logical coordinates.
-- `draw_session` paints a top bar, text HUD, HP/MP bars, enemies, hazards, projectiles, player, three skill boxes, and simple market/defeat/victory panels. The temporary debug grid has been removed; actor/projectile circles remain explicitly marked smoke-test placeholders.
+- `draw_session` paints the expanded combat HUD, source-derived player and enemy painters, Archer arrow projectiles, skill effects, hazards, and simple market/defeat/victory panels. Several non-Archer/hostile projectile, boss-hazard, world, summon, pet, and screen-effect branches are still simplified or unported.
 - `frame_batches` and `frame_vertices` in `src/render/geometry.rs` produce the geometry. When a platform TrueType font is available, text uses the Unicode glyph atlas; the 5×7 bitmap remains a fallback. `src/ui/layout.rs` provides shared logical rectangles/safe-area calculations, and `src/ui/widgets.rs` provides reusable panels, buttons, progress bars, and labels. These widgets are an initial foundation, not a full port of the legacy UI theme or screen hierarchy.
 - `WgpuRenderer::render` in `src/render/wgpu_renderer.rs` submits the batches to a WGPU surface.
 - `src/lib.rs::NativeApp::redraw` now converts physical pointer positions to logical game coordinates before hit-testing; the touch stick radius tracks the viewport scale.
@@ -343,7 +343,7 @@ The conversion is intentionally split into systems instead of mechanically trans
 - Use one `ViewportLayout` for rendering and inverse pointer conversion. Camera transform and hit-tests must use the same logical coordinate space.
 - Scale the virtual joystick radius with the physical/logical scale.
 - Add tests for 360×640, tall portrait (for example 412×915), landscape, invalid dimensions, and physical↔logical round-trips.
-- Remove the temporary battle grid. Until world art is ported, keep the remaining circle actors clearly identified in code as smoke-test placeholders; do not add gameplay content to that scene.
+- The temporary battle grid is removed. All nine player classes and eight enemy profiles have dedicated painter dispatch; remaining simplified world/effect/projectile paths must still be clearly tracked.
 
 ### G1.2 Typography
 
@@ -398,7 +398,7 @@ The source-level inventory is complete for the named app rendering routines. Pix
 - [x] Basic UI rectangle/hit-test and safe-area geometry tests added in `src/ui/layout.rs`.
 - [x] Reusable UI panel/button/progress-bar/label widgets added and initially integrated (`src/ui/widgets.rs`); widget geometry and overlay hit-target tests pass.
 - [x] Viewport transform tests cover reference portrait, tall portrait, wider portrait, landscape letterboxing, round-trip mapping, and invalid sizes.
-- [ ] Rendered layout test scene passes portrait, tall portrait, and landscape tests.
+- [ ] Rendered layout test scene passes portrait, tall portrait, and landscape tests, including measured text/card overflow checks for all nine class cards.
 - [ ] Android CI build succeeds; on-device Vulkan render is separately verified.
 - [ ] iOS CI/build and real Metal device verification scheduled before platform parity claims.
 
