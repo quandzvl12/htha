@@ -884,7 +884,8 @@ fn wrap_class_description(description: &str, max_chars: usize) -> String {
 
     for word in description.split_whitespace() {
         let extra = if current.is_empty() { 0 } else { 1 };
-        if !current.is_empty() && current.chars().count() + extra + word.chars().count() > max_chars {
+        if !current.is_empty() && current.chars().count() + extra + word.chars().count() > max_chars
+        {
             lines.push(std::mem::take(&mut current));
         }
         if !current.is_empty() {
@@ -1421,7 +1422,11 @@ mod tests {
         for description in descriptions {
             let wrapped = wrap_class_description(description, 22);
             assert_eq!(
-                wrapped.replace('\n', " ").split_whitespace().collect::<Vec<_>>().join(" "),
+                wrapped
+                    .replace('\n', " ")
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" "),
                 description
             );
             assert!(wrapped.lines().all(|line| line.chars().count() <= 22));
