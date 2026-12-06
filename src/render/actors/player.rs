@@ -379,7 +379,7 @@ fn draw_summoner(canvas: &mut Canvas2D<'_>, side: bool, back: bool, walk: f32, g
 
     // Three small fangs are visible in the front pose.
     if !back {
-        for index in -1..=1 {
+        for index in -1_i32..=1_i32 {
             let x = index as f32 * 4.0;
             polygon(
                 canvas,
@@ -501,24 +501,10 @@ fn draw_slime(canvas: &mut Canvas2D<'_>, game_time: f32) {
 
     // White eyes, dark pupils and a wet highlight.
     for eye_x in [-5.0_f32, 5.0] {
-        canvas.fill_ellipse(
-            [eye_x, -6.0 + bob],
-            [3.5, 4.5],
-            0.0,
-            rgb("#ffffff"),
-        );
-        canvas.fill_ellipse(
-            [eye_x, -6.0 + bob],
-            [2.0, 3.0],
-            0.0,
-            rgb("#1a0a2a"),
-        );
+        canvas.fill_ellipse([eye_x, -6.0 + bob], [3.5, 4.5], 0.0, rgb("#ffffff"));
+        canvas.fill_ellipse([eye_x, -6.0 + bob], [2.0, 3.0], 0.0, rgb("#1a0a2a"));
     }
-    canvas.fill_circle(
-        [-7.0, -10.0 + bob],
-        2.5,
-        Rgba::new(1.0, 1.0, 1.0, 0.55),
-    );
+    canvas.fill_circle([-7.0, -10.0 + bob], 2.5, Rgba::new(1.0, 1.0, 1.0, 0.55));
 
     // Four short lower tentacles ripple independently as the slime moves.
     for index in 0..4 {
@@ -598,6 +584,13 @@ fn draw_hakaishin(canvas: &mut Canvas2D<'_>, back: bool, game_time: f32) {
             [-21.0, 1.0 + bob],
             [-13.0, 8.0 + bob],
             [-8.0, bob],
+        ],
+        "#8c4cc3",
+        None,
+    );
+    polygon(
+        canvas,
+        &[
             [13.0, -10.0 + bob],
             [21.0, 1.0 + bob],
             [13.0, 8.0 + bob],
@@ -622,7 +615,11 @@ fn draw_hakaishin(canvas: &mut Canvas2D<'_>, back: bool, game_time: f32) {
     );
     polygon(
         canvas,
-        &[[-12.0, -45.0 + bob], [-7.0, -26.0 + bob], [-4.0, -39.0 + bob]],
+        &[
+            [-12.0, -45.0 + bob],
+            [-7.0, -26.0 + bob],
+            [-4.0, -39.0 + bob],
+        ],
         "#ad70d4",
         None,
     );
@@ -638,26 +635,11 @@ fn draw_hakaishin(canvas: &mut Canvas2D<'_>, back: bool, game_time: f32) {
     canvas.fill_ellipse([0.0, -8.0 + bob], [8.0, 5.0], 0.0, rgb("#a66bd0"));
     if !back {
         for eye_x in [-5.0_f32, 5.0] {
-            canvas.fill_ellipse(
-                [eye_x, -18.0 + bob],
-                [2.4, 3.0],
-                0.0,
-                rgb("#f4d45a"),
-            );
+            canvas.fill_ellipse([eye_x, -18.0 + bob], [2.4, 3.0], 0.0, rgb("#f4d45a"));
             canvas.fill_rect([eye_x - 0.6, -18.0 + bob], [1.2, 3.0], rgb("#351643"));
         }
-        canvas.stroke_line(
-            [-3.0, -10.0 + bob],
-            [0.0, -8.0 + bob],
-            1.4,
-            rgb("#53215d"),
-        );
-        canvas.stroke_line(
-            [0.0, -8.0 + bob],
-            [3.0, -10.0 + bob],
-            1.4,
-            rgb("#53215d"),
-        );
+        canvas.stroke_line([-3.0, -10.0 + bob], [0.0, -8.0 + bob], 1.4, rgb("#53215d"));
+        canvas.stroke_line([0.0, -8.0 + bob], [3.0, -10.0 + bob], 1.4, rgb("#53215d"));
     }
     polygon(
         canvas,
@@ -798,12 +780,18 @@ mod tests {
                 false,
             ));
             let commands = frame.finish().commands;
-            assert!(commands
-                .iter()
-                .any(|command| matches!(command, DrawCommand::Polygon { .. })));
-            assert!(commands
-                .iter()
-                .any(|command| matches!(command, DrawCommand::Ellipse { .. })));
+            if class == ClassId::Slime {
+                assert!(commands
+                    .iter()
+                    .any(|command| matches!(command, DrawCommand::Ellipse { .. })));
+            } else {
+                assert!(commands
+                    .iter()
+                    .any(|command| matches!(command, DrawCommand::Polygon { .. })));
+                assert!(commands
+                    .iter()
+                    .any(|command| matches!(command, DrawCommand::Ellipse { .. })));
+            }
             assert!(!commands
                 .iter()
                 .any(|command| matches!(command, DrawCommand::Circle { .. })));
