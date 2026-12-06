@@ -125,6 +125,7 @@ pub struct Game {
     skill_visuals: Vec<ActiveSkillVisual>,
     skill_scroll_offset: usize,
     skill_scroll_accumulator: f32,
+    skill_cast_remaining: Vec<f32>,
 }
 
 impl Game {
@@ -135,6 +136,7 @@ impl Game {
             skill_visuals: Vec::new(),
             skill_scroll_offset: 0,
             skill_scroll_accumulator: 0.0,
+            skill_cast_remaining: Vec::new(),
         }
     }
 
@@ -161,6 +163,9 @@ impl Game {
         }
         self.skill_visuals
             .retain(|visual| visual.elapsed < visual.duration());
+        for remaining in &mut self.skill_cast_remaining {
+            *remaining = (*remaining - visual_dt).max(0.0);
+        }
 
         if let Some(session) = self.session.as_ref() {
             if session.character.class == ClassId::God && session.state == RunState::Active {
@@ -199,6 +204,7 @@ impl Game {
                         .and_then(|position| class_at_position(position, viewport))
                         .unwrap_or(ClassId::Warrior);
                     self.session = Some(GameSession::new(class, viewport, 0x4854_4148));
+                    self.skill_cast_remaining = vec![0.0; starting_skills(class).len()];
                     self.skill_scroll_offset = 0;
                     self.skill_scroll_accumulator = 0.0;
                     self.screen = Screen::Playing;
@@ -215,6 +221,7 @@ impl Game {
                         {
                             session.restart(viewport, 0x4854_4148);
                             self.skill_visuals.clear();
+                            self.skill_cast_remaining.fill(0.0);
                             self.skill_scroll_offset = 0;
                             self.skill_scroll_accumulator = 0.0;
                         }
@@ -244,6 +251,11 @@ impl Game {
                                     if session.use_skill(slot)
                                         == crate::game::runtime::SkillUseResult::Used
                                     {
+                                        if let Some(remaining) =
+                                            self.skill_cast_remaining.get_mut(slot)
+                                        {
+                                            *remaining = 0.45;
+                                        }
                                         for kind in skill_visuals_for(session.character.class, slot)
                                             .into_iter()
                                             .flatten()
@@ -283,6 +295,7 @@ impl Game {
                         height,
                         &self.skill_visuals,
                         self.skill_scroll_offset,
+                        &self.skill_cast_remaining,
                     );
                 }
             }
@@ -405,6 +418,7 @@ impl Game {
         height: f32,
         skill_visuals: &[ActiveSkillVisual],
         skill_scroll_offset: usize,
+        skill_cast_remaining: &[f32],
     ) {
         let ui = UiPainter::default();
 
@@ -581,6 +595,7 @@ impl Game {
                     bounds,
                     skill,
                     cooldown,
+                    skill_cast_remaining.get(slot).copied().unwrap_or(0.0),
                     unavailable,
                     locked,
                     god_mode,
@@ -1151,14 +1166,38 @@ fn draw_skill_button(
     bounds: UiRect,
     skill: &crate::game::class_skills::StartingSkill,
     cooldown: f64,
+    cast_remaining: f32,
     unavailable: bool,
     locked: bool,
     god_mode: bool,
 ) {
-    let x = bounds.x;
-    let y = bounds.y;
-    let width = bounds.width;
-    let height = bounds.height;
+    let (x, y, width, height) = if cast_remaining > 0.0 && cast_remaining.is_finite() {
+        let progress = ((0.45 - cast_remaining) / 0.45).clamp(0.0, 1.0);
+        let scale = if progress < 0.35 {
+            1.0 + 0.22 * (progress / 0.35)
+        } else if progress < 0.70 {
+            1.22 - 0.30 * ((progress - 0.35) / 0.35)
+        } else {
+            0.92 + 0.08 * ((progress - 0.70) / 0.30)
+        };
+        let size = [bounds.width * scale, bounds.height * scale];
+        let origin = [
+            bounds.x + (bounds.width - size[0]) * 0.5,
+            bounds.y + (bounds.height - size[1]) * 0.5,
+        ];
+        let glow = (progress * std::f32::consts::PI).sin().clamp(0.0, 1.0);
+        if glow > 0.0 {
+            frame.rounded_rectangle(
+                [origin[0] - 4.0, origin[1] - 4.0],
+                [size[0] + 8.0, size[1] + 8.0],
+                if god_mode { 12.0 } else { 23.0 },
+                Rgba::new(1.0, 0.82, 0.36, 0.58 * glow),
+            );
+        }
+        (origin[0], origin[1], size[0], size[1])
+    } else {
+        (bounds.x, bounds.y, bounds.width, bounds.height)
+    };
     let center_x = x + width * 0.5;
 
     if god_mode {
@@ -1590,6 +1629,9 @@ mod tests {
 
         assert_eq!(game.skill_visuals.len(), 1);
         assert_eq!(game.skill_visuals[0].kind, SkillVisualKind::WarriorHaste);
+        assert!((game.skill_cast_remaining[0] - 0.45).abs() < 0.001);
+        game.update(0.10, FrameInput::default(), viewport);
+        assert!((game.skill_cast_remaining[0] - 0.35).abs() < 0.001);
         let frame = game.build_frame(viewport);
         assert!(frame.commands.iter().any(|command| matches!(
             command,
@@ -1599,6 +1641,7 @@ mod tests {
 
         game.update(1.0, FrameInput::default(), viewport);
         assert!(game.skill_visuals.is_empty());
+        assert_eq!(game.skill_cast_remaining[0], 0.0);
     }
 
     #[test]
