@@ -101,7 +101,10 @@ pub fn draw_hakai_seed_fall(
     progress: f32,
     elapsed: f32,
 ) {
-    if !start.iter().chain(target.iter()).all(|value| value.is_finite())
+    if !start
+        .iter()
+        .chain(target.iter())
+        .all(|value| value.is_finite())
         || !progress.is_finite()
         || !elapsed.is_finite()
     {
@@ -113,7 +116,12 @@ pub fn draw_hakai_seed_fall(
     let current = [start[0] + dx * progress, start[1] + dy * progress];
     let mut canvas = Canvas2D::new(frame);
     canvas.save();
-    canvas.stroke_line(start, current, 2.8, color(0.67, 0.25, 1.0, 0.20 + progress * 0.55));
+    canvas.stroke_line(
+        start,
+        current,
+        2.8,
+        color(0.67, 0.25, 1.0, 0.20 + progress * 0.55),
+    );
     canvas.fill_radial_gradient(
         current,
         12.0,

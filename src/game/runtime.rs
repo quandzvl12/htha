@@ -109,9 +109,8 @@ impl RuntimeEnemy {
     }
 
     pub fn hakai_seed_fall_progress(&self) -> Option<f32> {
-        (self.hakai_seed_fall_remaining > 0.0).then(|| {
-            (1.0 - self.hakai_seed_fall_remaining / 0.36).clamp(0.0, 1.0) as f32
-        })
+        (self.hakai_seed_fall_remaining > 0.0)
+            .then(|| (1.0 - self.hakai_seed_fall_remaining / 0.36).clamp(0.0, 1.0) as f32)
     }
 }
 
@@ -302,7 +301,11 @@ impl GameSession {
 
         self.combat.mana =
             (self.combat.mana + self.character.mana_regen * dt).min(self.combat.max_mana);
-        let attack_rate_multiplier = if self.combat.hakaishin_aura_active { 100.0 } else { 1.0 };
+        let attack_rate_multiplier = if self.combat.hakaishin_aura_active {
+            100.0
+        } else {
+            1.0
+        };
         self.player_attack_cooldown =
             (self.player_attack_cooldown - dt * attack_rate_multiplier).max(0.0);
         let incoming_damage_reduction = self.active_damage_reduction();
@@ -433,7 +436,11 @@ impl GameSession {
                 } else {
                     self.launch_projectile(target_index, critical_roll);
                 }
-                let aura_rate = if self.combat.hakaishin_aura_active { 100.0 } else { 1.0 };
+                let aura_rate = if self.combat.hakaishin_aura_active {
+                    100.0
+                } else {
+                    1.0
+                };
                 self.player_attack_cooldown =
                     (self.character.attack_rate_ms / 1000.0 / aura_rate).max(0.005);
             }
@@ -498,13 +505,11 @@ impl GameSession {
             let index = self.hakai_orbs.len();
             self.hakai_orbs.push(HakaiOrb {
                 position: self.position,
-                angle: -std::f64::consts::FRAC_PI_2
-                    + index as f64 * std::f64::consts::TAU / 15.0,
+                angle: -std::f64::consts::FRAC_PI_2 + index as f64 * std::f64::consts::TAU / 15.0,
                 radius: 68.0 + (index % 2) as f64 * 8.0,
             });
         }
-        self.combat.mana =
-            (self.combat.mana - per_orb_mana * count as f64).max(0.0);
+        self.combat.mana = (self.combat.mana - per_orb_mana * count as f64).max(0.0);
     }
 
     /// Advances long-lived Hakaishin skills: orbit spheres, then resolving seed strikes.
@@ -541,8 +546,7 @@ impl GameSession {
             if enemy.hakai_seed_fall_remaining <= 0.0 {
                 continue;
             }
-            enemy.hakai_seed_fall_remaining =
-                (enemy.hakai_seed_fall_remaining - dt).max(0.0);
+            enemy.hakai_seed_fall_remaining = (enemy.hakai_seed_fall_remaining - dt).max(0.0);
             if enemy.hakai_seed_fall_remaining <= 0.0
                 && !enemy.combat.dead
                 && enemy.hakai_seed_damage > 0.0
@@ -557,8 +561,7 @@ impl GameSession {
             }
             let critical_roll = self.next_random();
             let result = self.apply_enemy_damage(index, damage, critical_roll);
-            if result.reflected_damage > 0.0
-                && self.apply_reflected_damage(result.reflected_damage)
+            if result.reflected_damage > 0.0 && self.apply_reflected_damage(result.reflected_damage)
             {
                 return true;
             }
@@ -568,10 +571,7 @@ impl GameSession {
         if self.hakai_seed_remaining > 0.0 {
             self.hakai_seed_next -= dt;
             let mut pulses = 0;
-            while self.hakai_seed_next <= 0.0
-                && self.hakai_seed_remaining > 0.0
-                && pulses < 3
-            {
+            while self.hakai_seed_next <= 0.0 && self.hakai_seed_remaining > 0.0 && pulses < 3 {
                 self.hakai_seed_next += 1.0;
                 pulses += 1;
                 for enemy in &mut self.enemies {
@@ -1585,7 +1585,9 @@ mod tests {
         let dodge = hurt_player(&mut game.combat, 100.0, 0.0, 0.0, 0.49, 0.9, 0.9);
         assert_eq!(dodge, DamageTaken::Dodged);
         let reduced = hurt_player(&mut game.combat, 100.0, 0.0, 0.0, 0.51, 0.9, 0.9);
-        assert!(matches!(reduced, DamageTaken::Survived { damage } if (damage - 10.0).abs() < 1e-9));
+        assert!(
+            matches!(reduced, DamageTaken::Survived { damage } if (damage - 10.0).abs() < 1e-9)
+        );
         assert!((game.combat.hp - (hp_before - 10.0)).abs() < 1e-9);
 
         game.update(19.9, FrameInput::default());
