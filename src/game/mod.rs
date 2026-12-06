@@ -96,6 +96,17 @@ fn skill_visuals_for(class: ClassId, slot: usize) -> [Option<SkillVisualKind>; 2
             2 => [Some(SkillVisualKind::GoonPlatinumBurst), None],
             _ => [None, None],
         },
+        ClassId::Slime => match slot {
+            0 => [Some(SkillVisualKind::SlimePureAura), None],
+            1 => [Some(SkillVisualKind::SlimePredatorPulse), None],
+            _ => [None, None],
+        },
+        ClassId::Hakaishin => match slot {
+            0 => [Some(SkillVisualKind::HakaiAura), None],
+            1 => [Some(SkillVisualKind::HakaiOrb), None],
+            2 => [Some(SkillVisualKind::HakaiSeedPulse), None],
+            _ => [None, None],
+        },
         _ => [None, None],
     }
 }
@@ -1204,6 +1215,31 @@ mod tests {
         assert_eq!(
             skill_visuals_for(ClassId::Goon, 2),
             [Some(SkillVisualKind::GoonPlatinumBurst), None]
+        );
+    }
+
+    #[test]
+    fn slime_and_hakaishin_skill_slots_map_to_native_visuals() {
+        assert_eq!(
+            skill_visuals_for(ClassId::Slime, 0),
+            [Some(SkillVisualKind::SlimePureAura), None]
+        );
+        assert_eq!(
+            skill_visuals_for(ClassId::Slime, 1),
+            [Some(SkillVisualKind::SlimePredatorPulse), None]
+        );
+        assert_eq!(skill_visuals_for(ClassId::Slime, 2), [None, None]);
+        assert_eq!(
+            skill_visuals_for(ClassId::Hakaishin, 0),
+            [Some(SkillVisualKind::HakaiAura), None]
+        );
+        assert_eq!(
+            skill_visuals_for(ClassId::Hakaishin, 1),
+            [Some(SkillVisualKind::HakaiOrb), None]
+        );
+        assert_eq!(
+            skill_visuals_for(ClassId::Hakaishin, 2),
+            [Some(SkillVisualKind::HakaiSeedPulse), None]
         );
     }
 
