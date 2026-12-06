@@ -71,10 +71,6 @@ pub fn draw_player_art(
         ClassId::Slime => draw_slime(&mut canvas, game_time),
         ClassId::Hakaishin => draw_hakaishin(&mut canvas, back, game_time),
         ClassId::God => draw_god(&mut canvas, walk, game_time),
-        _ => {
-            canvas.restore();
-            return false;
-        }
     }
 
     if invulnerable {
