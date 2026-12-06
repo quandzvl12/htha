@@ -263,8 +263,13 @@ impl ApplicationHandler for NativeApp {
                             && playing
                             && point[0] <= physical_viewport[0] * 0.48
                             && point[1] >= physical_viewport[1] * 0.42;
+                        let has_scrollable_skill_bar = self
+                            .game
+                            .as_ref()
+                            .is_some_and(Game::has_scrollable_skill_bar);
                         let is_skill_strip_zone = inside_game
                             && playing
+                            && has_scrollable_skill_bar
                             && point[0] >= physical_viewport[0] * 0.42
                             && point[1] >= physical_viewport[1] * 0.76;
 
