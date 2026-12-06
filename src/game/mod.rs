@@ -367,7 +367,7 @@ impl Game {
                 [position[0] + size[0] - 7.0, position[1] + 56.0],
                 7.4,
                 accent,
-                TextAlign::Right,
+                TextAlign::Center,
             );
             frame.text(
                 stat_b,
@@ -381,7 +381,7 @@ impl Game {
                 [position[0] + size[0] - 7.0, position[1] + 72.0],
                 7.4,
                 accent,
-                TextAlign::Right,
+                TextAlign::Center,
             );
         }
 
