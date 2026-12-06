@@ -430,8 +430,7 @@ fn draw_goon(canvas: &mut Canvas2D<'_>, side: bool, back: bool, walk: f32, game_
     if !back {
         let mut star = Vec::with_capacity(10);
         for index in 0..10 {
-            let angle =
-                -std::f32::consts::FRAC_PI_2 + index as f32 * std::f32::consts::PI / 5.0;
+            let angle = -std::f32::consts::FRAC_PI_2 + index as f32 * std::f32::consts::PI / 5.0;
             let radius = if index % 2 == 0 { 5.0 } else { 2.2 };
             star.push([angle.cos() * radius, 6.0 + angle.sin() * radius]);
         }
