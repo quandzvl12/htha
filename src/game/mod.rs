@@ -1799,7 +1799,10 @@ mod tests {
             "Quyền truy cập",
             "ADMIN",
         ] {
-            assert!(labels.contains(&expected), "missing God class-card detail: {expected}");
+            assert!(
+                labels.contains(&expected),
+                "missing God class-card detail: {expected}"
+            );
         }
         assert!(!labels.iter().any(|label| label.contains("9999999")));
     }
