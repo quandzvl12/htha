@@ -901,7 +901,7 @@ fn draw_god_skill(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32, slot: u8) 
                 }
             }
         }
-        3 | 9 => {
+        3 => {
             // Tứ Phương Tuyệt Diệt / Thiên La Địa Võng: radial beam lattice.
             let count = if slot == 3 { 8 } else { 12 };
             for index in 0..count {
