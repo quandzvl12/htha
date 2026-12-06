@@ -500,3 +500,10 @@ The nine player painters, eight enemy profile painters, class active-skill visua
 - [x] Add a portrait layout test proving all nine cards fit inside 360×640 and remain within the screen bounds.
 - [ ] Recreate the profile/login flow, saved-class badges and lock gating, challenge/leaderboard/settings controls.
 - [ ] Compare native screenshots against the original class screen at 360×640 and tall-device aspect ratios.
+
+
+### 9.8 Portrait class-card text layout
+
+- [x] Add right-aligned text layout to both the TrueType atlas and bitmap fallback render paths so value columns can align to the card edge.
+- [x] Wrap class descriptions at a bounded character count and test that text is neither lost nor left as overlong single-line strings.
+- [ ] Compare the rendered card text and avatar glyphs against actual legacy screenshots; character-count wrapping is a layout guard, not proof of pixel parity.

@@ -351,37 +351,38 @@ impl Game {
                 accent,
                 TextAlign::Left,
             );
+            let wrapped_description = wrap_class_description(description, 22);
             frame.text(
-                description,
-                [position[0] + 43.0, position[1] + 36.0],
-                7.1,
+                &wrapped_description,
+                [position[0] + 43.0, position[1] + 34.0],
+                6.2,
                 Rgba::rgb(207, 205, 228),
                 TextAlign::Left,
             );
             frame.text(
                 stat_a,
-                [position[0] + 43.0, position[1] + 56.0],
+                [position[0] + 43.0, position[1] + 64.0],
                 7.4,
                 Rgba::rgb(255, 240, 183),
                 TextAlign::Left,
             );
             frame.text(
                 value_a,
-                [position[0] + size[0] - 7.0, position[1] + 56.0],
+                [position[0] + size[0] - 7.0, position[1] + 64.0],
                 7.4,
                 accent,
                 TextAlign::Right,
             );
             frame.text(
                 stat_b,
-                [position[0] + 43.0, position[1] + 72.0],
+                [position[0] + 43.0, position[1] + 80.0],
                 7.4,
                 Rgba::rgb(255, 240, 183),
                 TextAlign::Left,
             );
             frame.text(
                 value_b,
-                [position[0] + size[0] - 7.0, position[1] + 72.0],
+                [position[0] + size[0] - 7.0, position[1] + 80.0],
                 7.4,
                 accent,
                 TextAlign::Right,
@@ -874,6 +875,27 @@ fn compact_class_value(value: f64) -> String {
     } else {
         format!("{value:.0}")
     }
+}
+
+fn wrap_class_description(description: &str, max_chars: usize) -> String {
+    let max_chars = max_chars.max(1);
+    let mut lines = Vec::new();
+    let mut current = String::new();
+
+    for word in description.split_whitespace() {
+        let extra = if current.is_empty() { 0 } else { 1 };
+        if !current.is_empty() && current.chars().count() + extra + word.chars().count() > max_chars {
+            lines.push(std::mem::take(&mut current));
+        }
+        if !current.is_empty() {
+            current.push(' ');
+        }
+        current.push_str(word);
+    }
+    if !current.is_empty() {
+        lines.push(current);
+    }
+    lines.join("\n")
 }
 
 fn class_card_details(
@@ -1390,6 +1412,24 @@ mod tests {
     }
 
     #[test]
+    fn class_card_descriptions_wrap_without_losing_words_or_overlong_lines() {
+        let descriptions = [
+            "Chém thần tốc, cường hoá, bất tử.",
+            "Khế ước, hồi sinh quân đoàn, Anh Linh.",
+            "Toàn năng vũ trụ • Hồi chiêu 0 • 15 kỹ năng.",
+        ];
+        for description in descriptions {
+            let wrapped = wrap_class_description(description, 22);
+            assert_eq!(
+                wrapped.replace('\n', " ").split_whitespace().collect::<Vec<_>>().join(" "),
+                description
+            );
+            assert!(wrapped.lines().all(|line| line.chars().count() <= 22));
+            assert!(wrapped.lines().count() <= 3);
+        }
+    }
+
+    #[test]
     fn portrait_class_cards_use_two_columns_and_fit_all_nine_classes() {
         let viewport = [360.0, 640.0];
         let cards: Vec<UiRect> = (0..ClassId::ALL.len())
@@ -1793,7 +1833,8 @@ mod tests {
 
         for expected in [
             "🌌",
-            "Toàn năng vũ trụ • Hồi chiêu 0 • 15 kỹ năng.",
+            "Toàn năng vũ trụ •",
+            "Hồi chiêu 0 • 15 kỹ năng.",
             "Model",
             "✦ Chúa",
             "Quyền truy cập",
