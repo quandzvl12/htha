@@ -1738,7 +1738,7 @@ mod tests {
     }
 
     #[test]
-    fn god_class_select_stats_are_compact_and_do_not_print_seven_digit_values() {
+    fn god_class_select_card_contains_legacy_copy_and_admin_access_label() {
         let viewport = [360.0, 640.0];
         let game = Game::new(viewport);
         let frame = game.build_frame(viewport);
@@ -1751,8 +1751,16 @@ mod tests {
             })
             .collect();
 
-        assert!(labels.contains(&"HP 9.99M  DMG 9.99M"));
-        assert!(labels.contains(&"RANGE 9.9K"));
+        for expected in [
+            "🌌",
+            "Toàn năng vũ trụ • Hồi chiêu 0 • 15 kỹ năng.",
+            "Model",
+            "✦ Chúa",
+            "Quyền truy cập",
+            "ADMIN",
+        ] {
+            assert!(labels.contains(&expected), "missing God class-card detail: {expected}");
+        }
         assert!(!labels.iter().any(|label| label.contains("9999999")));
     }
 
@@ -1776,9 +1784,9 @@ mod tests {
             "Triệu Hồi Sư",
             "Tâm Goon",
             "Slime",
-            "Thần Huỷ Diệt",
+            "Thần Huỷ Diệt (Hakaishin)",
             "Đấng Tối Cao",
-            "Chạm để chọn lớp",
+            "Chạm chọn nghề để bắt đầu • dữ liệu tự lưu trên thiết bị",
         ] {
             assert!(
                 labels.contains(&expected),
