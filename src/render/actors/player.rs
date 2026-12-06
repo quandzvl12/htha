@@ -1,4 +1,4 @@
-//! Procedural playable-class artwork migrated from drawPlayer/drawWarrior/drawArcher.
+//! Procedural artwork for all nine playable classes, ported from the legacy Canvas painters.
 
 use crate::{
     game::character::ClassId,
@@ -8,8 +8,8 @@ use crate::{
     },
 };
 
-/// Draw a source-derived player painter for classes that have been migrated.
-/// Returns false while a class is still waiting for its own original art port.
+/// Draw the source-derived procedural painter for a playable class.
+/// Returns false for invalid pose/time data or an unhandled class.
 pub fn draw_player_art(
     frame: &mut FrameBuilder,
     class: ClassId,
@@ -945,7 +945,7 @@ mod tests {
     use crate::render::frame::DrawCommand;
 
     #[test]
-    fn warrior_and_archer_use_original_procedural_geometry() {
+    fn all_nine_playable_classes_have_source_derived_procedural_painters() {
         for class in [
             ClassId::Warrior,
             ClassId::Archer,
