@@ -315,13 +315,7 @@ fn draw_hero(canvas: &mut Canvas2D<'_>, side: bool, back: bool, walk: f32, _game
     canvas.stroke_line([blade_x, 6.0], [blade_x - 1.0, 12.0], 3.0, rgb("#7a4a2e"));
 }
 
-fn draw_summoner(
-    canvas: &mut Canvas2D<'_>,
-    side: bool,
-    back: bool,
-    walk: f32,
-    game_time: f32,
-) {
+fn draw_summoner(canvas: &mut Canvas2D<'_>, side: bool, back: bool, walk: f32, game_time: f32) {
     // Source-derived teal robe, wolf ears, fangs and animated cyan spirit relic.
     polygon(
         canvas,
@@ -354,21 +348,13 @@ fn draw_summoner(
     // Wolf ears, including their rose-colored inner triangles.
     polygon(
         canvas,
-        &[
-            [-12.0, -18.0],
-            [-8.0, -31.0],
-            [-3.0, -20.0],
-        ],
+        &[[-12.0, -18.0], [-8.0, -31.0], [-3.0, -20.0]],
         "#9aa7b5",
         None,
     );
     polygon(
         canvas,
-        &[
-            [12.0, -18.0],
-            [8.0, -31.0],
-            [3.0, -20.0],
-        ],
+        &[[12.0, -18.0], [8.0, -31.0], [3.0, -20.0]],
         "#9aa7b5",
         None,
     );
@@ -391,7 +377,11 @@ fn draw_summoner(
             let x = index as f32 * 4.0;
             polygon(
                 canvas,
-                &[[x - 1.5, 0.0], [x + 1.5, 0.0], [x, 5.0 - index.abs() as f32]],
+                &[
+                    [x - 1.5, 0.0],
+                    [x + 1.5, 0.0],
+                    [x, 5.0 - index.abs() as f32],
+                ],
                 "#fff4d6",
                 None,
             );
@@ -416,32 +406,18 @@ fn draw_summoner(
     for index in 0..3 {
         let angle = game_time * 2.0 + index as f32 * 2.1;
         canvas.fill_circle(
-            [
-                relic_x + angle.cos() * 11.0,
-                -1.0 + bob + angle.sin() * 7.0,
-            ],
+            [relic_x + angle.cos() * 11.0, -1.0 + bob + angle.sin() * 7.0],
             1.6,
             rgb("#9ff7ea"),
         );
     }
 }
 
-fn draw_goon(
-    canvas: &mut Canvas2D<'_>,
-    side: bool,
-    back: bool,
-    walk: f32,
-    game_time: f32,
-) {
+fn draw_goon(canvas: &mut Canvas2D<'_>, side: bool, back: bool, walk: f32, game_time: f32) {
     // The original character has a soft white halo around its clean white outfit.
     canvas.save();
     canvas.multiply_global_alpha(0.25);
-    canvas.fill_ellipse(
-        [0.0, 6.0],
-        [26.0, 28.0],
-        0.0,
-        Rgba::rgb(255, 255, 255),
-    );
+    canvas.fill_ellipse([0.0, 6.0], [26.0, 28.0], 0.0, Rgba::rgb(255, 255, 255));
     canvas.restore();
 
     canvas.fill_rect([-10.0, 17.0], [8.0, 11.0 + walk], rgb("#cfd3dc"));
@@ -454,8 +430,8 @@ fn draw_goon(
     if !back {
         let mut star = Vec::with_capacity(10);
         for index in 0..10 {
-            let angle = -std::f32::consts::FRAC_PI_2
-                + index as f32 * std::f32::consts::PI / 5.0;
+            let angle =
+                -std::f32::consts::FRAC_PI_2 + index as f32 * std::f32::consts::PI / 5.0;
             let radius = if index % 2 == 0 { 5.0 } else { 2.2 };
             star.push([angle.cos() * radius, 6.0 + angle.sin() * radius]);
         }
