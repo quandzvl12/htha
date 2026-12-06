@@ -523,3 +523,13 @@ The nine player painters, eight enemy profile painters, class active-skill visua
 - [ ] Capture and compare matching native-vs-legacy screenshots on 360×640 and a tall phone viewport.
 
 - [x] Match the source CSS 360px breakpoint: regular skill buttons are 58×70 with 23px icons on the compact layout, and 70×82 with 28px icons on wider layouts; God remains 52×68.
+
+
+### 9.10 Hakaishin persistent ability runtime (2026-12-06)
+
+- [x] TP-Aura blinks beside the weakest living enemy, activates the shared 50% dodge / 90% damage reduction combat rule, and increases attack rate ×100 for 20 seconds.
+- [x] Quả Cầu Hakai spends Mana proportionally, supports up to 15 orbiting spheres, and consumes a sphere on enemy contact.
+- [x] Hạt Giống Huỷ Diệt runs for 20 seconds, emits one global pulse per second, animates a 0.36-second falling strike and doubles strike damage per prior hit on that enemy.
+- [x] Render the persistent aura, live orbiting spheres and per-enemy falling seed strikes from runtime state.
+- [ ] Verify Hakaishin target re-selection and visual timing against a live legacy/native recording.
+- [ ] Port Slime's level-gated Predator/Beelzebuth/Uriel/Shub/Azathoth state machine and save schema; Slime active abilities are still placeholders.

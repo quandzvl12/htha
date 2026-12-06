@@ -81,6 +81,59 @@ impl SkillVisualKind {
 
 /// Draw an effect at the player's current world position.
 /// Progress is normalized to 0..1 and controls fade/animation only.
+/// Draws the persistent TP-Aura ring while its runtime timer is active.
+pub fn draw_hakai_aura_status(frame: &mut FrameBuilder, center: [f32; 2], elapsed: f32) {
+    if !center.iter().all(|value| value.is_finite()) || !elapsed.is_finite() {
+        return;
+    }
+    let mut canvas = Canvas2D::new(frame);
+    canvas.save();
+    canvas.translate(center[0], center[1]);
+    draw_hakai_aura(&mut canvas, elapsed.max(0.0), 0.86);
+    canvas.restore();
+}
+
+/// Draws a Hakai Seed streak falling from a point 260 world units above its target.
+pub fn draw_hakai_seed_fall(
+    frame: &mut FrameBuilder,
+    start: [f32; 2],
+    target: [f32; 2],
+    progress: f32,
+    elapsed: f32,
+) {
+    if !start.iter().chain(target.iter()).all(|value| value.is_finite())
+        || !progress.is_finite()
+        || !elapsed.is_finite()
+    {
+        return;
+    }
+    let progress = progress.clamp(0.0, 1.0);
+    let dx = target[0] - start[0];
+    let dy = target[1] - start[1];
+    let current = [start[0] + dx * progress, start[1] + dy * progress];
+    let mut canvas = Canvas2D::new(frame);
+    canvas.save();
+    canvas.stroke_line(start, current, 2.8, color(0.67, 0.25, 1.0, 0.20 + progress * 0.55));
+    canvas.fill_radial_gradient(
+        current,
+        12.0,
+        color(0.85, 0.48, 1.0, 0.88),
+        color(0.40, 0.08, 0.72, 0.0),
+    );
+    canvas.fill_circle(
+        current,
+        3.0 + (elapsed.max(0.0) * 12.0).sin().abs(),
+        color(0.96, 0.82, 1.0, 0.95),
+    );
+    canvas.stroke_line(
+        [current[0] - 4.0, current[1] - 9.0],
+        [current[0] + 4.0, current[1] - 17.0],
+        1.4,
+        color(0.89, 0.60, 1.0, 0.72),
+    );
+    canvas.restore();
+}
+
 pub fn draw_skill_effect(
     frame: &mut FrameBuilder,
     center: [f32; 2],

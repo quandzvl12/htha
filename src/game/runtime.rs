@@ -60,6 +60,9 @@ enum SkillEffect {
         hp_fraction: f64,
         mana_fraction: f64,
     },
+    HakaiAura,
+    HakaiOrbs,
+    HakaiSeeds,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -71,6 +74,9 @@ pub struct RuntimeEnemy {
     pub boss_skill_cooldown: f64,
     ranged_attack_cooldown: f64,
     pub enraged: bool,
+    hakai_seed_fall_remaining: f64,
+    hakai_seed_damage: f64,
+    hakai_seed_hit_count: u32,
 }
 
 impl RuntimeEnemy {
@@ -86,6 +92,9 @@ impl RuntimeEnemy {
             boss_skill_cooldown: if model.is_boss { 4.0 } else { f64::INFINITY },
             ranged_attack_cooldown: (model.last_attack / 1000.0).max(0.0),
             enraged: false,
+            hakai_seed_fall_remaining: 0.0,
+            hakai_seed_damage: 0.0,
+            hakai_seed_hit_count: 0,
             model,
             combat,
         }
@@ -97,6 +106,12 @@ impl RuntimeEnemy {
         } else {
             (self.combat.hp / self.combat.max_hp).clamp(0.0, 1.0) as f32
         }
+    }
+
+    pub fn hakai_seed_fall_progress(&self) -> Option<f32> {
+        (self.hakai_seed_fall_remaining > 0.0).then(|| {
+            (1.0 - self.hakai_seed_fall_remaining / 0.36).clamp(0.0, 1.0) as f32
+        })
     }
 }
 
@@ -121,6 +136,14 @@ impl Projectile {
     pub fn direction_angle(&self) -> f32 {
         self.velocity_y.atan2(self.velocity_x) as f32
     }
+}
+
+/// One orbiting Hakai sphere; gameplay owns the angle and world position.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HakaiOrb {
+    pub position: Position,
+    angle: f64,
+    radius: f64,
 }
 
 /// A hostile projectile emitted by boss attacks. Collision uses the same swept
@@ -176,6 +199,10 @@ pub struct GameSession {
     invulnerability_remaining: f64,
     /// Legacy drawPlayer flash: rendered at 50% alpha for 0.18 seconds after a hit.
     damage_flash_remaining: f64,
+    hakai_aura_remaining: f64,
+    hakai_seed_remaining: f64,
+    hakai_seed_next: f64,
+    hakai_orbs: Vec<HakaiOrb>,
     stage_clear_delay: f64,
     spawn_index: usize,
     rng_state: u64,
@@ -220,6 +247,10 @@ impl GameSession {
             damage_reduction: 0.0,
             invulnerability_remaining: 0.0,
             damage_flash_remaining: 0.0,
+            hakai_aura_remaining: 0.0,
+            hakai_seed_remaining: 0.0,
+            hakai_seed_next: 0.0,
+            hakai_orbs: Vec::new(),
             stage_clear_delay: 0.0,
             spawn_index: 0,
             rng_state: if seed == 0 {
@@ -271,7 +302,9 @@ impl GameSession {
 
         self.combat.mana =
             (self.combat.mana + self.character.mana_regen * dt).min(self.combat.max_mana);
-        self.player_attack_cooldown = (self.player_attack_cooldown - dt).max(0.0);
+        let attack_rate_multiplier = if self.combat.hakaishin_aura_active { 100.0 } else { 1.0 };
+        self.player_attack_cooldown =
+            (self.player_attack_cooldown - dt * attack_rate_multiplier).max(0.0);
         let incoming_damage_reduction = self.active_damage_reduction();
 
         let player_position = self.position;
@@ -325,6 +358,12 @@ impl GameSession {
                     defeated_player |= matches!(result, DamageTaken::Defeated { .. });
                 }
             }
+        }
+
+        if self.update_hakai_effects(dt) {
+            self.state = RunState::Defeated;
+            self.sync_character_resources();
+            return;
         }
 
         if defeated_player {
@@ -394,7 +433,9 @@ impl GameSession {
                 } else {
                     self.launch_projectile(target_index, critical_roll);
                 }
-                self.player_attack_cooldown = (self.character.attack_rate_ms / 1000.0).max(0.05);
+                let aura_rate = if self.combat.hakaishin_aura_active { 100.0 } else { 1.0 };
+                self.player_attack_cooldown =
+                    (self.character.attack_rate_ms / 1000.0 / aura_rate).max(0.005);
             }
         }
 
@@ -410,6 +451,144 @@ impl GameSession {
             }
         }
         self.sync_character_resources();
+    }
+
+    fn cast_hakai_aura(&mut self) {
+        self.hakai_aura_remaining = 20.0;
+        self.combat.hakaishin_aura_active = true;
+
+        // Match the source TP-Aura blink: move beside the living enemy with the lowest HP ratio.
+        if let Some(target) = self
+            .enemies
+            .iter()
+            .filter(|enemy| !enemy.combat.dead && enemy.combat.hp > 0.0)
+            .min_by(|left, right| {
+                let left_fraction = left.combat.hp / left.combat.max_hp.max(1.0);
+                let right_fraction = right.combat.hp / right.combat.max_hp.max(1.0);
+                left_fraction.total_cmp(&right_fraction)
+            })
+        {
+            let dx = self.position.x - target.model.position.x;
+            let dy = self.position.y - target.model.position.y;
+            let distance = dx.hypot(dy);
+            let (unit_x, unit_y) = if distance > f64::EPSILON {
+                (dx / distance, dy / distance)
+            } else {
+                (1.0, 0.0)
+            };
+            let blink_distance = target.model.radius + 30.0;
+            self.position.x = (target.model.position.x + unit_x * blink_distance)
+                .clamp(40.0, (self.world.width - 40.0).max(40.0));
+            self.position.y = (target.model.position.y + unit_y * blink_distance)
+                .clamp(40.0, (self.world.height - 40.0).max(40.0));
+            self.facing = Position {
+                x: target.model.position.x - self.position.x,
+                y: target.model.position.y - self.position.y,
+            };
+        }
+        self.player_attack_cooldown = 0.0;
+    }
+
+    fn cast_hakai_orbs(&mut self) {
+        let per_orb_mana = (self.combat.max_mana / 15.0).max(1.0);
+        let capacity = 15_usize.saturating_sub(self.hakai_orbs.len());
+        let available = (self.combat.mana / per_orb_mana).floor() as usize;
+        let count = capacity.min(available);
+        for _ in 0..count {
+            let index = self.hakai_orbs.len();
+            self.hakai_orbs.push(HakaiOrb {
+                position: self.position,
+                angle: -std::f64::consts::FRAC_PI_2
+                    + index as f64 * std::f64::consts::TAU / 15.0,
+                radius: 68.0 + (index % 2) as f64 * 8.0,
+            });
+        }
+        self.combat.mana =
+            (self.combat.mana - per_orb_mana * count as f64).max(0.0);
+    }
+
+    /// Advances long-lived Hakaishin skills: orbit spheres, then resolving seed strikes.
+    fn update_hakai_effects(&mut self, dt: f64) -> bool {
+        let mut orbiting = Vec::with_capacity(self.hakai_orbs.len());
+        for mut orb in std::mem::take(&mut self.hakai_orbs) {
+            orb.angle = (orb.angle + dt * 1.65).rem_euclid(std::f64::consts::TAU);
+            orb.position = Position {
+                x: self.position.x + orb.angle.cos() * orb.radius,
+                y: self.position.y + orb.angle.sin() * orb.radius * 0.78,
+            };
+
+            let hit = self.enemies.iter_mut().find(|enemy| {
+                if enemy.combat.dead || enemy.combat.hp <= 0.0 {
+                    return false;
+                }
+                let dx = enemy.model.position.x - orb.position.x;
+                let dy = enemy.model.position.y - orb.position.y;
+                dx.hypot(dy) <= enemy.model.radius + 13.0
+            });
+            if let Some(enemy) = hit {
+                // The source routes an orb contact through killEnemy(), bosses included.
+                enemy.combat.hp = 0.0;
+                enemy.combat.dead = true;
+                enemy.model.hp = 0;
+            } else {
+                orbiting.push(orb);
+            }
+        }
+        self.hakai_orbs = orbiting;
+
+        let mut seed_damage = Vec::new();
+        for (index, enemy) in self.enemies.iter_mut().enumerate() {
+            if enemy.hakai_seed_fall_remaining <= 0.0 {
+                continue;
+            }
+            enemy.hakai_seed_fall_remaining =
+                (enemy.hakai_seed_fall_remaining - dt).max(0.0);
+            if enemy.hakai_seed_fall_remaining <= 0.0
+                && !enemy.combat.dead
+                && enemy.hakai_seed_damage > 0.0
+            {
+                seed_damage.push((index, enemy.hakai_seed_damage));
+                enemy.hakai_seed_damage = 0.0;
+            }
+        }
+        for (index, damage) in seed_damage {
+            if index >= self.enemies.len() || self.enemies[index].combat.dead {
+                continue;
+            }
+            let critical_roll = self.next_random();
+            let result = self.apply_enemy_damage(index, damage, critical_roll);
+            if result.reflected_damage > 0.0
+                && self.apply_reflected_damage(result.reflected_damage)
+            {
+                return true;
+            }
+        }
+
+        self.hakai_seed_remaining = (self.hakai_seed_remaining - dt).max(0.0);
+        if self.hakai_seed_remaining > 0.0 {
+            self.hakai_seed_next -= dt;
+            let mut pulses = 0;
+            while self.hakai_seed_next <= 0.0
+                && self.hakai_seed_remaining > 0.0
+                && pulses < 3
+            {
+                self.hakai_seed_next += 1.0;
+                pulses += 1;
+                for enemy in &mut self.enemies {
+                    if enemy.combat.dead || enemy.combat.hp <= 0.0 {
+                        continue;
+                    }
+                    let base = (enemy.combat.max_hp * 0.01).max(10.0);
+                    let multiplier = 2.0_f64.powi(enemy.hakai_seed_hit_count.min(40) as i32);
+                    enemy.hakai_seed_damage = (base * multiplier).min(f64::MAX / 4.0);
+                    enemy.hakai_seed_hit_count = enemy.hakai_seed_hit_count.saturating_add(1);
+                    enemy.hakai_seed_fall_remaining = 0.36;
+                }
+            }
+        } else {
+            self.hakai_seed_next = 0.0;
+        }
+        false
     }
 
     fn apply_enemy_damage(
@@ -576,6 +755,18 @@ impl GameSession {
         self.game_time as f32
     }
 
+    pub fn hakai_aura_active(&self) -> bool {
+        self.hakai_aura_remaining > 0.0
+    }
+
+    pub fn hakai_orbs(&self) -> &[HakaiOrb] {
+        &self.hakai_orbs
+    }
+
+    pub fn hakai_seed_remaining(&self) -> f64 {
+        self.hakai_seed_remaining.max(0.0)
+    }
+
     pub fn damage_flash_active(&self) -> bool {
         self.damage_flash_remaining > 0.0
     }
@@ -621,6 +812,15 @@ impl GameSession {
         }
         if self.combat.mana + f64::EPSILON < skill.mana_cost {
             return SkillUseResult::InsufficientMana;
+        }
+        if self.character.class == ClassId::Hakaishin && slot == 1 {
+            if self.hakai_orbs.len() >= 15 {
+                return SkillUseResult::Unavailable;
+            }
+            let per_orb_mana = (self.combat.max_mana / 15.0).max(1.0);
+            if self.combat.mana + f64::EPSILON < per_orb_mana {
+                return SkillUseResult::InsufficientMana;
+            }
         }
 
         self.combat.mana = (self.combat.mana - skill.mana_cost).max(0.0);
@@ -672,6 +872,12 @@ impl GameSession {
                     + self.combat.max_mana * mana_fraction.clamp(0.0, 1.0))
                 .min(self.combat.max_mana);
             }
+            SkillEffect::HakaiAura => self.cast_hakai_aura(),
+            SkillEffect::HakaiOrbs => self.cast_hakai_orbs(),
+            SkillEffect::HakaiSeeds => {
+                self.hakai_seed_remaining = 20.0;
+                self.hakai_seed_next = 0.0;
+            }
         }
         self.sync_character_resources();
         SkillUseResult::Used
@@ -708,6 +914,8 @@ impl GameSession {
         }
         self.invulnerability_remaining = (self.invulnerability_remaining - dt).max(0.0);
         self.combat.invulnerable = self.invulnerability_remaining > 0.0;
+        self.hakai_aura_remaining = (self.hakai_aura_remaining - dt).max(0.0);
+        self.combat.hakaishin_aura_active = self.hakai_aura_remaining > 0.0;
     }
 
     fn cast_area_skill(
@@ -1282,9 +1490,9 @@ fn skill_effect(class: ClassId, slot: usize) -> SkillEffect {
         (ClassId::Slime, 1) => area(156.0, 2.25, 0.0, 0.0),
         (ClassId::Slime, 2) => area(0.0, 0.0, 0.0, 0.0),
 
-        (ClassId::Hakaishin, 0) => fortify(0.4, 8.0, 0.0, 0.0),
-        (ClassId::Hakaishin, 1) => projectile_burst(1, 4.0, 500.0),
-        (ClassId::Hakaishin, 2) => area(245.0, 4.2, 0.0, 0.0),
+        (ClassId::Hakaishin, 0) => SkillEffect::HakaiAura,
+        (ClassId::Hakaishin, 1) => SkillEffect::HakaiOrbs,
+        (ClassId::Hakaishin, 2) => SkillEffect::HakaiSeeds,
 
         (ClassId::God, 0) => projectile_burst(16, 1.8, 980.0),
         (ClassId::God, 1) => area(320.0, 7.0, 2.0, 120.0),
@@ -1355,6 +1563,86 @@ mod tests {
 
     fn session(class: ClassId) -> GameSession {
         GameSession::new(class, [960.0, 540.0], 12345)
+    }
+
+    #[test]
+    fn hakaishin_tp_aura_blinks_and_uses_shared_combat_aura_rules_for_twenty_seconds() {
+        let mut game = session(ClassId::Hakaishin);
+        for (index, enemy) in game.enemies.iter_mut().enumerate() {
+            enemy.model.position = Position {
+                x: 760.0 + index as f64 * 20.0,
+                y: 300.0 + index as f64 * 15.0,
+            };
+            enemy.model.speed = 0.0;
+        }
+        let before = game.position;
+        assert_eq!(game.use_skill(0), SkillUseResult::Used);
+        assert!(game.hakai_aura_active());
+        assert!(game.combat.hakaishin_aura_active);
+        assert_ne!(game.position, before);
+
+        let hp_before = game.combat.hp;
+        let dodge = hurt_player(&mut game.combat, 100.0, 0.0, 0.0, 0.49, 0.9, 0.9);
+        assert_eq!(dodge, DamageTaken::Dodged);
+        let reduced = hurt_player(&mut game.combat, 100.0, 0.0, 0.0, 0.51, 0.9, 0.9);
+        assert!(matches!(reduced, DamageTaken::Survived { damage } if (damage - 10.0).abs() < 1e-9));
+        assert!((game.combat.hp - (hp_before - 10.0)).abs() < 1e-9);
+
+        game.update(19.9, FrameInput::default());
+        assert!(game.hakai_aura_active());
+        game.update(0.2, FrameInput::default());
+        assert!(!game.hakai_aura_active());
+        assert!(!game.combat.hakaishin_aura_active);
+    }
+
+    #[test]
+    fn hakaishin_orbs_consume_mana_rotate_and_disappear_on_contact() {
+        let mut game = session(ClassId::Hakaishin);
+        game.combat.mana = game.combat.max_mana;
+        assert_eq!(game.use_skill(1), SkillUseResult::Used);
+        assert_eq!(game.hakai_orbs().len(), 15);
+        assert!(game.combat.mana.abs() < 1e-9);
+
+        game.update(0.1, FrameInput::default());
+        let old_position = game.hakai_orbs()[0].position;
+        let target = &mut game.enemies[0];
+        target.model.position = old_position;
+        target.model.speed = 0.0;
+        target.combat.hp = 1_000.0;
+        target.combat.max_hp = 1_000.0;
+        target.model.hp = 1_000;
+        game.update(0.016, FrameInput::default());
+        assert!(game.enemies.len() < 3 || game.kills > 0);
+        assert!(game.hakai_orbs().len() < 15);
+        assert_ne!(
+            game.hakai_orbs().first().map(|orb| orb.position),
+            Some(old_position)
+        );
+    }
+
+    #[test]
+    fn hakaishin_seed_pulses_fall_for_036_seconds_then_damage_all_live_enemies() {
+        let mut game = session(ClassId::Hakaishin);
+        for (index, enemy) in game.enemies.iter_mut().enumerate() {
+            enemy.model.position = Position {
+                x: 800.0 + index as f64 * 12.0,
+                y: 380.0 + index as f64 * 8.0,
+            };
+            enemy.model.speed = 0.0;
+            enemy.combat.hp = 10_000.0;
+            enemy.combat.max_hp = 10_000.0;
+            enemy.model.hp = 10_000;
+        }
+        assert_eq!(game.use_skill(2), SkillUseResult::Used);
+        assert!((game.hakai_seed_remaining() - 20.0).abs() < 1e-9);
+        game.update(0.016, FrameInput::default());
+        let before = game.enemies[0].combat.hp;
+        assert!(game.enemies[0].hakai_seed_fall_progress().is_some());
+        game.update(0.2, FrameInput::default());
+        assert!(game.enemies[0].combat.hp >= before);
+        game.update(0.2, FrameInput::default());
+        assert!(game.enemies[0].combat.hp < before);
+        assert!(game.hakai_seed_remaining() > 19.0);
     }
 
     #[test]

@@ -18,7 +18,9 @@ use crate::{
             enemies::draw_enemy_art,
             player::draw_player_art,
             projectiles::draw_arrow_projectile,
-            skill_effects::{draw_skill_effect, SkillVisualKind},
+            skill_effects::{
+                draw_hakai_aura_status, draw_hakai_seed_fall, draw_skill_effect, SkillVisualKind,
+            },
         },
         Frame, FrameBuilder, Rgba, TextAlign, ViewportLayout,
     },
@@ -507,6 +509,15 @@ impl Game {
                 let progress = (visual.elapsed / visual.duration()).clamp(0.0, 1.0);
                 draw_skill_effect(frame, center, visual.kind, progress);
             }
+            if let Some(progress) = enemy.hakai_seed_fall_progress() {
+                draw_hakai_seed_fall(
+                    frame,
+                    [center[0], center[1] - 260.0],
+                    center,
+                    progress,
+                    animation_time,
+                );
+            }
 
             let hp_width = if enemy.model.is_boss {
                 86.0
@@ -584,6 +595,17 @@ impl Game {
 
         let player = [session.position.x as f32, session.position.y as f32];
         let facing = [session.facing.x as f32, session.facing.y as f32];
+        if session.hakai_aura_active() {
+            draw_hakai_aura_status(frame, player, animation_time);
+        }
+        for orb in session.hakai_orbs() {
+            draw_skill_effect(
+                frame,
+                [orb.position.x as f32, orb.position.y as f32],
+                SkillVisualKind::HakaiOrb,
+                0.0,
+            );
+        }
         if !draw_player_art(
             frame,
             session.character.class,
