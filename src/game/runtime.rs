@@ -150,6 +150,8 @@ pub struct GameSession {
     pub character: Character,
     pub combat: PlayerCombatState,
     pub position: Position,
+    /// Last meaningful movement/attack direction; legacy player starts facing down.
+    pub facing: Position,
     pub progression: StageProgress,
     pub level: LevelProgress,
     pub coins: u64,
@@ -192,6 +194,7 @@ impl GameSession {
                 x: world.width * 0.5,
                 y: world.height * 0.58,
             },
+            facing: Position { x: 0.0, y: 1.0 },
             progression: StageProgress::default(),
             level: LevelProgress::default(),
             coins: 0,
@@ -245,11 +248,19 @@ impl GameSession {
         // Invulnerability prevents incoming damage but must not freeze movement.
         // Only the boss's explicit Time Stop effect suspends player movement.
         if self.time_stop_remaining <= 0.0 {
+            let movement_x = f64::from(input.movement[0]);
+            let movement_y = f64::from(input.movement[1]);
+            if movement_x.hypot(movement_y) > 0.1 {
+                self.facing = Position {
+                    x: movement_x,
+                    y: movement_y,
+                };
+            }
             self.position.x = (self.position.x
-                + f64::from(input.movement[0]) * self.character.move_speed * dt)
+                + movement_x * self.character.move_speed * dt)
                 .clamp(24.0, (self.world.width - 24.0).max(24.0));
             self.position.y = (self.position.y
-                + f64::from(input.movement[1]) * self.character.move_speed * dt)
+                + movement_y * self.character.move_speed * dt)
                 .clamp(
                     90.0_f64.min(self.world.height - 24.0),
                     (self.world.height - 24.0).max(24.0),
@@ -348,6 +359,16 @@ impl GameSession {
             if let Some(target_index) = target {
                 let critical_roll = self.next_random();
                 if self.character.uses_melee_auto_attack() {
+                    // Legacy autoAttack() turns melee classes toward the target.
+                    let target_position = self.enemies[target_index].model.position;
+                    let facing_x = target_position.x - self.position.x;
+                    let facing_y = target_position.y - self.position.y;
+                    if facing_x.hypot(facing_y) > f64::EPSILON {
+                        self.facing = Position {
+                            x: facing_x,
+                            y: facing_y,
+                        };
+                    }
                     let result = self.apply_enemy_damage(
                         target_index,
                         self.current_attack_damage(),
@@ -1299,6 +1320,25 @@ mod tests {
     }
 
     #[test]
+    fn new_player_starts_facing_down_like_the_legacy_game() {
+        let game = session(ClassId::Archer);
+        assert_eq!(game.facing, Position { x: 0.0, y: 1.0 });
+    }
+
+    #[test]
+    fn player_facing_tracks_meaningful_movement_and_persists_while_idle() {
+        let mut game = session(ClassId::Archer);
+        game.update(0.1, FrameInput::new(false, [0.05, 0.0]));
+        assert_eq!(game.facing, Position { x: 0.0, y: 1.0 });
+
+        game.update(0.1, FrameInput::new(false, [-1.0, 0.0]));
+        assert_eq!(game.facing, Position { x: -1.0, y: 0.0 });
+
+        game.update(0.1, FrameInput::default());
+        assert_eq!(game.facing, Position { x: -1.0, y: 0.0 });
+    }
+
+    #[test]
     fn movement_uses_character_speed_and_respects_world_bounds() {
         let mut game = session(ClassId::Archer);
         let initial_x = game.position.x;
@@ -1361,7 +1401,7 @@ mod tests {
         let mut enemy = game.enemies.remove(0);
         enemy.model.position = Position {
             x: game.position.x + 30.0,
-            y: game.position.y,
+            y: game.position.y - 10.0,
         };
         enemy.combat.hp = 1000.0;
         enemy.combat.max_hp = 1000.0;
@@ -1373,6 +1413,7 @@ mod tests {
         game.update(0.016, FrameInput::default());
         assert!(game.enemies[0].combat.hp < 1000.0);
         assert!(game.projectiles.is_empty());
+        assert!(game.facing.x > 0.0 && game.facing.y < 0.0);
     }
 
     #[test]

@@ -14,7 +14,7 @@ This branch is the native Rust rewrite of HTAH Adventure. The target platforms a
 - **Frame buffers:** reuse per-batch GPU vertex buffers between frames and grow them only when a larger batch is required; skip invalid non-finite geometry before upload.
 - **Mobile API verification:** after adapter selection, verify that Android actually receives a Vulkan adapter and iOS receives a Metal adapter; fail initialization on a mismatch.
 - **Camera and animation:** a renderer-independent 2D camera transform and deterministic sprite-sheet frame animation helper.
-- **Text:** the smoke-test renderer still uses a built-in 5×7 bitmap glyph set; a proper font/glyph atlas is not implemented yet.
+- **Text:** runtime TrueType rasterization, a Unicode/Vietnamese glyph atlas, multiline layout, text measurement and WGPU glyph batching are implemented in `src/render/font.rs`; the built-in 5×7 bitmap path remains a fallback when no suitable platform font loads. Android probes system font paths; iOS still needs a licensed app-bundled TTF and device verification.
 
 The compiled application path uses the native Winit event loop and WGPU renderer, not Macroquad or a WebView. Android backend selection is strict Vulkan; iOS selection is strict Metal, with no implicit mobile GLES fallback.
 

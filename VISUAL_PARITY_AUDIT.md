@@ -42,16 +42,16 @@ The following eight legacy profiles match Rust `EnemyKind` / `ENEMY_PROFILES`:
 
 | Key | Display name | Rust profile | Native artwork |
 |---|---|---|---|
-| `duc` | Đức | Present | Missing |
-| `tayhung` | Tày Hùng | Present | Missing |
-| `dinhhanh` | Dinh Hành | Present | Missing |
-| `quan` | Quân | Present | Missing |
-| `duy` | Duy | Present | Missing |
-| `tam` | Tâm | Present | Missing |
-| `nghia` | Nghĩa | Present | Missing |
-| `thanh` | Thành | Present | Missing |
+| `duc` | Đức | Present | Painter present; visual comparison pending |
+| `tayhung` | Tày Hùng | Present | Painter present; visual comparison pending |
+| `dinhhanh` | Dinh Hành | Present | Painter present; visual comparison pending |
+| `quan` | Quân | Present | Painter present; visual comparison pending |
+| `duy` | Duy | Present | Painter present; visual comparison pending |
+| `tam` | Tâm | Present | Painter present; visual comparison pending |
+| `nghia` | Nghĩa | Present | Painter present; visual comparison pending |
+| `thanh` | Thành | Present | Painter present; visual comparison pending |
 
-Legacy source: `enemyProfiles` around lines 1196–1205. Rust source: `src/game/enemy.rs`. This table is the gameplay profile inventory, not the full visual variant inventory: legacy visual routines also include duck, pig/orc, turtle, snail, demon lord, zombie, and summon creature artwork.
+Legacy source: `enemyProfiles` around lines 1196–1205. Rust source: `src/game/enemy.rs` and `src/render/actors/enemies.rs`. The eight profile-specific native painters are dispatched by `draw_enemy_art`; the art is source-derived but screenshot parity is not yet proven. This table is not the full visual-variant inventory: legacy visual routines also include duck, pig/orc, turtle, snail, demon lord, zombie, and summon creature artwork. Those additional visual variants must be explicitly mapped or shown to be unused by the runtime before enemy visual parity can pass.
 
 ### 2.3 World, environments, and stage progression
 
@@ -73,7 +73,7 @@ Projectile drawing branches in `drawShot` include: `bullet`, `blade`, `fireball`
 
 Summon/companion visuals include `ally`, `servant`, `golem`, `skeleton`, `wolf`, `tiger`, and `phoenix`; special ally drawings include Artoria, Gilgamesh, and Enkidu. Pets have a separate drawing routine.
 
-The effect inventory includes hazard kinds `blast`, `pool`, `bolt`, `beam`, `dash`, and `clone`; zone visuals (including `voidOrb`); projectile kinds listed above; melee arcs; particles with randomized velocity/lifetime/radius; float/damage/heal text; heart and loot/gem drops; player invulnerability/buff rings; `FX.dom`, `FX.aura`, `FX.hole`, and `FX.inv`; Hakai aura, orbiting orbs and seed trails; brazier/crystal/mushroom light blooms; drifting fog; border glow; embers; stage-dark overlays; vignette; and minimap layers. These are not currently reproduced by the Rust draw path.
+The effect inventory includes hazard kinds `blast`, `pool`, `bolt`, `beam`, `dash`, and `clone`; zone visuals (including `voidOrb`); projectile kinds listed above; melee arcs; particles with randomized velocity/lifetime/radius; float/damage/heal text; heart and loot/gem drops; player invulnerability/buff rings; `FX.dom`, `FX.aura`, `FX.hole`, and `FX.inv`; Hakai aura, orbiting orbs and seed trails; brazier/crystal/mushroom light blooms; drifting fog; border glow; embers; stage-dark overlays; vignette; and minimap layers. Rust has ported multiple class-active-skill visuals in `src/render/actors/skill_effects.rs` (including all 15 God skill visual variants), but the world, player persistent buffs/Hakai orbit visuals, generic FX dispatch, hazards, projectiles, pickups, ambience, and minimap are only partial or not connected to the live draw path.
 
 ## 3. Legacy draw/render/UI function inventory
 
@@ -283,7 +283,7 @@ A source scan found **252 distinct literal DOM IDs** in the legacy HTML. The gro
 | Combat/session models | `src/game/runtime.rs` | Partial gameplay model; visual dispatch is separate |
 | Main menu and battle frame | `src/game/mod.rs` | Minimal native class cards and a simple arena only |
 | Main player | `src/game/mod.rs::draw_session`, `src/render/actors/player.rs` | Nine class-specific procedural painters are dispatched; screenshot parity and real-device appearance are not yet confirmed |
-| Enemies | `src/game/mod.rs::draw_session`, `src/render/actors/enemies.rs` | Eight enemy profile painters are dispatched; boss variants, effects, and screenshot parity still need further work |
+| Enemies | `src/game/mod.rs::draw_session`, `src/render/actors/enemies.rs` | Eight profile-specific source-derived painters are dispatched (8/8); extra legacy visual variants, hit/frozen/elite polish and screenshot parity remain |
 | Player/hostile shots | `src/game/mod.rs::draw_session`, `src/render/actors/projectiles.rs` | Archer auto-attack uses a source-derived arrow; non-Archer and hostile projectile variants remain simplified |
 | Boss hazard | `src/game/mod.rs::draw_session` | Translucent circle/ring, not the original warning/attack design |
 | World/map | `src/game/mod.rs` | Missing; the temporary grid has been removed, but world art/terrain/props are not ported |
@@ -294,7 +294,7 @@ A source scan found **252 distinct literal DOM IDs** in the legacy HTML. The gro
 | Animation clock | `src/render/animation.rs` | Utility exists; not connected to player/enemy visuals |
 | Texture loading/upload | `src/render/texture.rs`, `src/render/wgpu_renderer.rs` | PNG/JPEG texture path exists; no game art pack is loaded |
 | Camera transform | `src/render/camera.rs`, `src/render/viewport.rs` | Portrait `ViewportLayout` camera is applied per frame; world-follow camera behavior remains unimplemented |
-| Shapes/geometry | `src/render/geometry.rs` | Rectangle/circle/ring/sprite/text geometry only; no original path/gradient/effect feature set yet |
+| Shapes/geometry | `src/render/frame.rs`, `src/render/canvas.rs`, `src/render/geometry.rs` | Frame commands and tessellation already include rectangles, circles, ellipses, lines, polylines, polygons, rounded rectangles, linear/radial gradients, arcs, sprites and text; legacy-specific clipping, blend modes, shadow/cache parity and scene integration remain |
 | Font | `src/render/font.rs`, `src/render/geometry.rs`, `src/render/wgpu_renderer.rs` | TrueType rasterization, Unicode/Vietnamese glyph atlas, text measurement/layout and WGPU batching are implemented; platform must provide a font file (Android checks system Roboto, iOS needs an app-bundled licensed TTF); bitmap remains fallback |
 | Native host/input | `src/lib.rs`, `src/input.rs`, `src/render/viewport.rs` | G1 converts pointer/touch hit-tests to logical portrait coordinates and scales the touch-stick radius; real-device behavior still needs validation |
 | UI geometry / safe area | `src/ui/layout.rs`, `src/ui/widgets.rs` | Reusable panel, button, progress-bar, and label primitives are integrated into class cards, skill buttons, HP/MP bars, and market/defeat/victory overlays; overlay buttons use the same `UiRect` for drawing and hit-testing. Platform safe-area values and the complete legacy component set remain unported |
@@ -311,7 +311,7 @@ A source scan found **252 distinct literal DOM IDs** in the legacy HTML. The gro
 
 ### 5.2 Current missing renderer capabilities
 
-The legacy painter uses paths, polygons, ellipses, gradients, shadow/glow, rotation/translation, clipping, per-command alpha, animated procedural details, cached offscreen sprites, and a large font/UI layout system. The current frame command vocabulary is limited to Rectangle, Circle, CircleOutline, Sprite, and Text. The first G1 pass must establish a portrait logical coordinate system and robust responsive layout; subsequent renderer increments can add path/ellipse/gradient/blend/clip primitives only when tied to audited legacy functions.
+The legacy painter uses paths, polygons, ellipses, gradients, shadow/glow, rotation/translation, clipping, per-command alpha, animated procedural details, cached offscreen sprites, and a large font/UI layout system. The current frame vocabulary already contains rectangle, circle, ellipse, line, polyline, polygon, rounded rectangle, linear/radial gradient, arc, sprite and text commands with CPU tessellation; Canvas2D adds nested transforms and alpha composition. The remaining gap is not the absence of all primitives: it is missing legacy blend/clip/cache behavior where required, sprite/asset registration, world scene composition, actor/effect integration, and the complete native screen hierarchy.
 
 ## 6. Legacy-to-native conversion map
 
@@ -404,3 +404,89 @@ The source-level inventory is complete for the named app rendering routines. Pix
 - [ ] iOS CI/build and real Metal device verification scheduled before platform parity claims.
 
 **Do not mark Wave 1 complete while any required G0 or G1 checkbox is open.** A successful Rust CI or APK package alone is not visual parity.
+
+
+## 9. Current source status matrix (checked 2026-12-06)
+
+This section supersedes any older row above that calls an existing painter “Missing”. “Ported” below means a Rust implementation/dispatch exists; it does **not** certify visual equivalence. All visual acceptance still requires reference screenshots from the running legacy game and matching native captures.
+
+### 9.1 Player/class render functions
+
+| Legacy function / class | Rust implementation | Source status | Remaining parity work |
+|---|---|---|---|
+| `drawPlayer` | `src/render/actors/player.rs::draw_player_art` | Partial port; all 9 current playable class IDs dispatch | Persistent buff aura/ring, flash alpha, MP ghost pose, exact direction/pose comparison |
+| `drawFace` | `draw_face` in player painter | Ported as shared procedural face helper | Pixel/pose comparison |
+| `drawWarrior` | `draw_warrior` | Ported | Compare all movement/facing poses |
+| `drawArcher` | `draw_archer` | Ported | Compare all movement/facing poses |
+| `drawMage` | `draw_mage` | Ported | Compare all movement/facing poses |
+| `drawHero` | `draw_hero` | Ported | Compare all movement/facing poses |
+| `drawSummoner` | `draw_summoner` | Ported | Compare all movement/facing poses |
+| `drawGoon` | `draw_goon` | Ported | Compare all movement/facing poses |
+| `drawSlime` | `draw_slime` | Partial port | Original special transformation/forms not fully connected |
+| `drawHakaishin` | `draw_hakaishin` | Partial port | Hakaishin dedicated orbit/aura/seeds remain incomplete |
+| `drawGod` | `draw_god` | Ported procedural base painter | Compare cosmic orbit/layer motion and every facing state |
+| `drawHakaiEffects` | Skill effect primitives exist in `skill_effects.rs` | Partial | Player-attached aura, target tether, orbiting orbs and seed trails not composed into live scene |
+| `drawGenericHero`, `drawDragonKnight` | No equivalent runtime class in current `ClassId` | Not ported as independent class painters | Determine whether legacy forms are selectable/runtime-reachable; map or explicitly exclude with evidence |
+
+### 9.2 Enemy and companion art functions
+
+| Legacy function | Rust implementation | Source status | Remaining parity work |
+|---|---|---|---|
+| `drawEnemy`, `drawEnemyArt` | `src/render/actors/enemies.rs::draw_enemy_art` | Main dispatch ported | Source-specific animation, hit/frozen/elite overlays and screenshot comparison |
+| `drawDemonLord` | `draw_demon_lord` | Ported for Dinh Hành | Boss states/effects and screenshot comparison |
+| `drawTayHung` | `draw_tay_hung` | Ported | Screenshot comparison |
+| `drawThanh` | `draw_thanh` | Ported | Screenshot comparison |
+| `drawZombie` | `draw_nghia` mapping | Ported by profile mapping | Validate the original type/variant mapping |
+| Profile painters Đức/Quân/Duy/Tâm/Nghĩa | `draw_duc`, `draw_quan`, `draw_duy`, `draw_tam`, `draw_nghia` | Ported | Screenshot comparison and runtime variant coverage |
+| `drawDuck`, `drawPigOrc`, `drawTurtle`, `drawSnail` | No dedicated native visual variant found | Not ported | Trace spawn/type branches before mapping |
+| `drawWolfArt`, `drawTigerArt`, `drawPhoenixArt`, `drawGolemArt`, `drawSkeletonArt` | No live native companion painter/dispatch | Not ported | Move/follow/attack/death animation and layer ordering |
+| `drawPet`, `drawSummons`, `drawAlly`, `drawArtoria`, `drawGilgamesh`, `drawEnkidu` | No live native actor collection/draw dispatch | Not ported | Full actor state and all three named ally painters |
+
+### 9.3 Scene, world, FX and pickup functions
+
+| Legacy function | Rust implementation | Source status | Remaining parity work |
+|---|---|---|---|
+| `mkSprite`, `buildGround`, `genWorld` | No native world/art generator | Not ported | Deterministic seed/theme, ground cache and 12 themes + market |
+| `_pgBuild`, `pushOut` | No native spatial prop index/collision | Not ported | Prop indexing and actor/prop separation |
+| `updateCamera`, `vis` | `viewport.rs` and `camera.rs` | Partial | World-follow camera, smoothing, culling and exact camera offset behavior |
+| `drawWorld`, `drawDecor`, `drawProp`, `drawBorderTree` | No live world renderer | Not ported | Ground/decor/prop art and depth sorting |
+| `drawLights`, `drawFog`, `drawBorderGlow`, `drawScreenFx` | Some gradient/alpha primitives only | Not ported to scene | Ambient light/fog/embers/vignette/edge effects |
+| `drawMinimap` | No native minimap widget | Not ported | Terrain cache and player/enemy marker composition |
+| `drawHazard` | Basic circle/ring in `game/mod.rs` | Placeholder/partial | Blast/pool/bolt/beam/dash/clone warnings and animation |
+| `drawShot` | Archer arrow painter only in current combat draw path | Partial | Bullet/blade/fireball/meteor/void/bossSlash/beam/dart/God projectile variants, hostile shot appearance |
+| `drawZone`, `drawMeleeFx`, `drawFx` | A subset of active-skill geometry exists | Partial | Full zone, melee, generic effect dispatch and timed particles |
+| `drawHeart`, `drawDrop`, `drawLootDrop` | No native pickup draw path | Not ported | HP/XP/gem/loot rarity sprites and pickup effects |
+| `floatText`, `addParticles`, `labelSprite` | Font and skill particle geometry utilities exist | Partial | Combat floater and general particle systems, cache lifetime and sorting |
+| `drawNpc`, `drawChest`, `drawPortal` | No native market actor draw path | Not ported | Market scene art, prompts and interaction layers |
+| `drawAllyCircles`, `drawWith` | No native multiplayer render composition | Not ported | Remote actors and per-player HUD/layers |
+
+### 9.4 UI function and screen coverage
+
+| Legacy function / UI | Rust implementation | Source status | Remaining parity work |
+|---|---|---|---|
+| `updateHud` | `draw_legacy_hud` in `game/mod.rs` | Partial | Exact HTML/CSS layout, joystick, upgrade strip, challenge timer, toast, prompts and safe areas |
+| `renderSkillButtons` | `draw_skill_button`, God 15-slot strip | Partial port | Iconography, CSS sizing, cooldown rings/overlay, cast feedback and full skill-list parity |
+| `renderLevelChoices` | None | Not ported | Three-card layout, previews, refresh behavior and transitions |
+| `renderPlayerProfile`, `renderLeaderboard`, `renderAchv` | Data modules only; no equivalent native screens | Not ported | Full panel hierarchy, typography, rows and interactions |
+| `renderShop`, `renderBag`, `renderEquipPanel`, `renderPetEquipPanel`, bag/detail helpers | Domain/item modules, no native screen tree | Not ported | Tabs, grids, scroll, item detail, icons and touch states |
+| `renderRunePanel`, `renderRuneEquipBoard`, `renderRuneBonus`, `renderRuneBag` | Rune domain module only | Not ported | Board, inventory and panel graphics |
+| `renderRevivePicker`, `paintClearPanel` | Simple market/defeat/victory overlay only | Partial | Revive, clear countdown, original transitions and panel style |
+| `renderLobbyAdmin` and other multiplayer UI | None | Not ported | Lobby/room/player list/admin surfaces |
+| `paintSfx`, quality/settings, title/code panels | No equivalent native screen tree | Not ported | Full settings, sound toggle, graphics quality, titles and redemption |
+| Legacy `loop` | Winit event loop in `src/lib.rs` | Native host port | Match animation scheduling, pause/resume, frame timing and lifecycle visuals |
+
+### 9.5 Foundation modules: implemented versus integrated
+
+| Foundation | Existing Rust | Status |
+|---|---|---|
+| Portrait logical viewport | `render/viewport.rs`, `LOGICAL_WIDTH=360`, `LOGICAL_HEIGHT=640` | Implemented with unit tests for portrait/tall/wide/landscape and pointer round-trip |
+| Camera transforms | `render/camera.rs` | Basic transform implemented; world tracking/smoothing absent |
+| Canvas-like drawing | `render/frame.rs`, `render/canvas.rs`, `render/geometry.rs` | Shapes, transforms, gradients, line/path tessellation implemented; legacy blend/clip/cache integration remains |
+| TrueType/Vietnamese font | `render/font.rs` | Runtime TTF atlas/measurement implemented; platform resource delivery and on-device verification remain |
+| Sprite/atlas/animation | `render/atlas.rs`, `render/animation.rs`, `render/frame.rs` | Utilities implemented but not connected to a game asset manifest or live actor animation |
+| Native UI primitives | `ui/layout.rs`, `ui/widgets.rs` | Panel/button/progress/label base integrated; no complete HTML/CSS screen system |
+| WGPU Android/iOS | `render/wgpu_renderer.rs`, backend policy | Compile/render smoke foundation; actual Vulkan/Metal device proof remains separate |
+
+### 9.6 Gating decision
+
+The nine player painters, eight enemy profile painters, class active-skill visual family and God 15-skill visual variants exist in source, but **visual parity is not achieved**. The original procedural world, full UI hierarchy, animation-state mapping, live asset/actor integration, screenshot comparisons and device typography/orientation tests remain open. Do not build or upload a user-facing test APK until the agreed UI, player, skill and animation acceptance images pass the legacy-vs-native comparison.

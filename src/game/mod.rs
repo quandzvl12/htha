@@ -460,22 +460,7 @@ impl Game {
         }
 
         let player = [session.position.x as f32, session.position.y as f32];
-        let mut facing = [1.0_f32, 0.0_f32];
-        if let Some(target) = session.enemies.iter().min_by(|left, right| {
-            let distance = |enemy: &crate::game::runtime::RuntimeEnemy| {
-                let dx = enemy.model.position.x - session.position.x;
-                let dy = enemy.model.position.y - session.position.y;
-                dx * dx + dy * dy
-            };
-            distance(left).total_cmp(&distance(right))
-        }) {
-            let dx = (target.model.position.x - session.position.x) as f32;
-            let dy = (target.model.position.y - session.position.y) as f32;
-            let length = (dx * dx + dy * dy).sqrt();
-            if length > f32::EPSILON {
-                facing = [dx / length, dy / length];
-            }
-        }
+        let facing = [session.facing.x as f32, session.facing.y as f32];
         if !draw_player_art(
             frame,
             session.character.class,
