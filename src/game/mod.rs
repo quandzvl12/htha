@@ -107,6 +107,13 @@ fn skill_visuals_for(class: ClassId, slot: usize) -> [Option<SkillVisualKind>; 2
             2 => [Some(SkillVisualKind::HakaiSeedPulse), None],
             _ => [None, None],
         },
+        ClassId::God => {
+            if slot < 15 {
+                [Some(SkillVisualKind::GodSkill(slot as u8)), None]
+            } else {
+                [None, None]
+            }
+        },
         _ => [None, None],
     }
 }
@@ -117,6 +124,8 @@ pub struct Game {
     screen: Screen,
     session: Option<GameSession>,
     skill_visuals: Vec<ActiveSkillVisual>,
+    skill_scroll_offset: usize,
+    skill_scroll_accumulator: f32,
 }
 
 impl Game {
@@ -125,6 +134,8 @@ impl Game {
             screen: Screen::MainMenu,
             session: None,
             skill_visuals: Vec::new(),
+            skill_scroll_offset: 0,
+            skill_scroll_accumulator: 0.0,
         }
     }
 
@@ -144,6 +155,35 @@ impl Game {
         self.skill_visuals
             .retain(|visual| visual.elapsed < visual.duration());
 
+        if let Some(session) = self.session.as_ref() {
+            if session.character.class == ClassId::God {
+                let max_offset = starting_skills(ClassId::God).len().saturating_sub(3);
+                self.skill_scroll_accumulator += input.skill_scroll_delta;
+                while self.skill_scroll_accumulator >= 61.0 && self.skill_scroll_offset < max_offset
+                {
+                    self.skill_scroll_offset += 1;
+                    self.skill_scroll_accumulator -= 61.0;
+                }
+                while self.skill_scroll_accumulator <= -61.0 && self.skill_scroll_offset > 0 {
+                    self.skill_scroll_offset -= 1;
+                    self.skill_scroll_accumulator += 61.0;
+                }
+                self.skill_scroll_offset = self.skill_scroll_offset.min(max_offset);
+                if self.skill_scroll_offset == 0 && self.skill_scroll_accumulator < 0.0 {
+                    self.skill_scroll_accumulator = 0.0;
+                }
+                if self.skill_scroll_offset == max_offset && self.skill_scroll_accumulator > 0.0 {
+                    self.skill_scroll_accumulator = 0.0;
+                }
+            } else {
+                self.skill_scroll_offset = 0;
+                self.skill_scroll_accumulator = 0.0;
+            }
+        } else {
+            self.skill_scroll_offset = 0;
+            self.skill_scroll_accumulator = 0.0;
+        }
+
         match self.screen {
             Screen::MainMenu => {
                 if input.pointer_pressed {
@@ -152,6 +192,8 @@ impl Game {
                         .and_then(|position| class_at_position(position, viewport))
                         .unwrap_or(ClassId::Warrior);
                     self.session = Some(GameSession::new(class, viewport, 0x4854_4148));
+                    self.skill_scroll_offset = 0;
+                    self.skill_scroll_accumulator = 0.0;
                     self.screen = Screen::Playing;
                 }
             }
@@ -166,14 +208,30 @@ impl Game {
                         {
                             session.restart(viewport, 0x4854_4148);
                             self.skill_visuals.clear();
+                            self.skill_scroll_offset = 0;
+                            self.skill_scroll_accumulator = 0.0;
                         }
                         RunState::Active => {
-                            let visible_skill_count =
-                                starting_skills(session.character.class).len().min(3);
-                            for slot in 0..visible_skill_count {
+                            let skills = starting_skills(session.character.class);
+                            let god_mode = session.character.class == ClassId::God;
+                            let first_slot = if god_mode {
+                                self.skill_scroll_offset.min(skills.len().saturating_sub(3))
+                            } else {
+                                0
+                            };
+                            let visible_skill_count = (skills.len() - first_slot).min(3);
+                            for visible_index in 0..visible_skill_count {
+                                let slot = first_slot + visible_index;
                                 let pointer_hit = input.pointer_pressed
                                     && input.pointer_position.is_some_and(|position| {
-                                        skill_at_position(position, slot, viewport).is_some()
+                                        skill_at_position(
+                                            position,
+                                            visible_index,
+                                            viewport,
+                                            visible_skill_count,
+                                            god_mode,
+                                        )
+                                        .is_some()
                                     });
                                 if input.skill_pressed[slot] || pointer_hit {
                                     if session.use_skill(slot)
@@ -211,7 +269,14 @@ impl Game {
             Screen::MainMenu => Self::draw_class_select(&mut frame, width, height),
             Screen::Playing => {
                 if let Some(session) = self.session.as_ref() {
-                    Self::draw_session(&mut frame, session, width, height, &self.skill_visuals);
+                    Self::draw_session(
+                        &mut frame,
+                        session,
+                        width,
+                        height,
+                        &self.skill_visuals,
+                        self.skill_scroll_offset,
+                    );
                 }
             }
         }
@@ -290,6 +355,7 @@ impl Game {
         width: f32,
         height: f32,
         skill_visuals: &[ActiveSkillVisual],
+        skill_scroll_offset: usize,
     ) {
         let ui = UiPainter::default();
 
@@ -454,13 +520,27 @@ impl Game {
 
         if session.state == RunState::Active {
             let skills = starting_skills(session.character.class);
-            let visible_skill_count = skills.len().min(3);
-            for (slot, skill) in skills.iter().take(visible_skill_count).enumerate() {
-                let bounds = skill_button_bounds(slot, width, height, visible_skill_count);
+            let god_mode = session.character.class == ClassId::God;
+            let first_slot = if god_mode {
+                skill_scroll_offset.min(skills.len().saturating_sub(3))
+            } else {
+                0
+            };
+            let visible_skill_count = (skills.len() - first_slot).min(3);
+            for visible_index in 0..visible_skill_count {
+                let slot = first_slot + visible_index;
+                let skill = &skills[slot];
+                let bounds = skill_button_bounds(
+                    visible_index,
+                    width,
+                    height,
+                    visible_skill_count,
+                    god_mode,
+                );
                 let cooldown = session.skill_cooldown_remaining(slot).unwrap_or(0.0);
                 let unavailable = skill.name == "---";
                 let locked = session.skills_locked();
-                draw_skill_button(frame, bounds, skill, cooldown, unavailable, locked);
+                draw_skill_button(frame, bounds, skill, cooldown, unavailable, locked, god_mode);
             }
         }
 
@@ -852,8 +932,25 @@ fn draw_state_overlay(
     );
 }
 
-fn skill_button_bounds(index: usize, width: f32, height: f32, visible_count: usize) -> UiRect {
+fn skill_button_bounds(
+    index: usize,
+    width: f32,
+    height: f32,
+    visible_count: usize,
+    god_mode: bool,
+) -> UiRect {
     let count = visible_count.clamp(1, 3);
+    if god_mode {
+        let button_width = 52.0;
+        let button_height = 68.0;
+        let gap = 9.0;
+        let margin = 12.0;
+        let total_width = button_width * count as f32 + gap * (count - 1) as f32;
+        let x = width - margin - total_width + index as f32 * (button_width + gap);
+        let y = (height - button_height - 14.0).max(60.0);
+        return UiRect::new([x, y], [button_width, button_height]);
+    }
+
     let margin = 12.0_f32.min(width * 0.04);
     let gap = 8.0_f32.min(width * 0.025);
     let available = (width - margin * 2.0 - gap * (count - 1) as f32).max(0.0);
@@ -864,11 +961,17 @@ fn skill_button_bounds(index: usize, width: f32, height: f32, visible_count: usi
     UiRect::new([x, y], [button_width, 82.0])
 }
 
-fn skill_at_position(position: [f32; 2], index: usize, viewport: [f32; 2]) -> Option<usize> {
-    if index >= 3 || !position.iter().all(|value| value.is_finite()) {
+fn skill_at_position(
+    position: [f32; 2],
+    index: usize,
+    viewport: [f32; 2],
+    visible_count: usize,
+    god_mode: bool,
+) -> Option<usize> {
+    if index >= visible_count.min(3) || !position.iter().all(|value| value.is_finite()) {
         return None;
     }
-    skill_button_bounds(index, viewport[0], viewport[1], 3)
+    skill_button_bounds(index, viewport[0], viewport[1], visible_count, god_mode)
         .contains(position)
         .then_some(index)
 }
@@ -890,6 +993,7 @@ fn draw_skill_button(
     cooldown: f64,
     unavailable: bool,
     locked: bool,
+    god_mode: bool,
 ) {
     let x = bounds.x;
     let y = bounds.y;
@@ -897,34 +1001,62 @@ fn draw_skill_button(
     let height = bounds.height;
     let center_x = x + width * 0.5;
 
-    // Legacy .skill-btn: dark violet surface, light border and 19px corners.
-    frame.rounded_rectangle(
-        bounds.origin(),
-        bounds.size(),
-        19.0,
-        Rgba::new(0.38, 0.34, 0.50, 0.82),
-    );
-    frame.rounded_rectangle(
-        [x + 1.0, y + 1.0],
-        [width - 2.0, height - 2.0],
-        18.0,
-        Rgba::new(0.145, 0.125, 0.22, 0.91),
-    );
-
-    frame.text(
-        skill.icon,
-        [center_x, y + 34.0],
-        25.0,
-        Rgba::rgb(255, 255, 255),
-        TextAlign::Center,
-    );
-    frame.text(
-        &compact_skill_name(skill.name, 12),
-        [center_x, y + 53.0],
-        8.5,
-        Rgba::rgb(233, 229, 255),
-        TextAlign::Center,
-    );
+    if god_mode {
+        frame.rounded_rectangle(
+            bounds.origin(),
+            bounds.size(),
+            8.0,
+            Rgba::new(0.24, 0.12, 0.42, 0.88),
+        );
+        frame.rounded_rectangle(
+            [x + 1.0, y + 1.0],
+            [width - 2.0, height - 2.0],
+            7.0,
+            Rgba::new(0.04, 0.01, 0.12, 0.92),
+        );
+        frame.text(
+            skill.icon,
+            [center_x, y + 27.0],
+            19.0,
+            Rgba::rgb(255, 255, 255),
+            TextAlign::Center,
+        );
+        frame.text(
+            &compact_skill_name(skill.name, 8),
+            [center_x, y + 46.0],
+            6.5,
+            Rgba::rgb(233, 220, 255),
+            TextAlign::Center,
+        );
+    } else {
+        // Legacy regular .skill-btn: 70×82 dark-violet surface.
+        frame.rounded_rectangle(
+            bounds.origin(),
+            bounds.size(),
+            19.0,
+            Rgba::new(0.38, 0.34, 0.50, 0.82),
+        );
+        frame.rounded_rectangle(
+            [x + 1.0, y + 1.0],
+            [width - 2.0, height - 2.0],
+            18.0,
+            Rgba::new(0.145, 0.125, 0.22, 0.91),
+        );
+        frame.text(
+            skill.icon,
+            [center_x, y + 34.0],
+            25.0,
+            Rgba::rgb(255, 255, 255),
+            TextAlign::Center,
+        );
+        frame.text(
+            &compact_skill_name(skill.name, 12),
+            [center_x, y + 53.0],
+            8.5,
+            Rgba::rgb(233, 229, 255),
+            TextAlign::Center,
+        );
+    }
 
     if unavailable || locked || cooldown > 0.0 {
         frame.rounded_rectangle(
@@ -1107,6 +1239,85 @@ mod tests {
     }
 
     #[test]
+    fn god_skill_strip_bounds_match_legacy_fifty_two_by_sixty_eight_layout() {
+        let viewport = [360.0, 640.0];
+        let bounds: Vec<UiRect> = (0..3)
+            .map(|index| skill_button_bounds(index, viewport[0], viewport[1], 3, true))
+            .collect();
+        for button in &bounds {
+            assert_eq!(button.width, 52.0);
+            assert_eq!(button.height, 68.0);
+            assert!(button.x >= viewport[0] * 0.42);
+            assert!(button.x + button.width <= viewport[0] - 12.0);
+        }
+        assert!((bounds[1].x - bounds[0].x - 61.0).abs() < 0.001);
+        assert!((bounds[2].x - bounds[1].x - 61.0).abs() < 0.001);
+    }
+
+    #[test]
+    fn god_skill_scroll_advances_by_one_slot_and_clamps_to_last_page() {
+        let viewport = [360.0, 640.0];
+        let mut game = Game::new(viewport);
+        let god_card = class_card_bounds(8, viewport[0], viewport[1]);
+        game.update(
+            0.016,
+            FrameInput::new(true, [0.0, 0.0])
+                .with_pointer_position(Some(UiRect::new(god_card.0, god_card.1).center())),
+            viewport,
+        );
+        assert_eq!(game.session().unwrap().character.class, ClassId::God);
+
+        game.update(
+            0.016,
+            FrameInput::default().with_skill_scroll_delta(61.0),
+            viewport,
+        );
+        assert_eq!(game.skill_scroll_offset, 1);
+
+        game.update(
+            0.016,
+            FrameInput::default().with_skill_scroll_delta(10_000.0),
+            viewport,
+        );
+        assert_eq!(game.skill_scroll_offset, 12);
+
+        game.update(
+            0.016,
+            FrameInput::default().with_skill_scroll_delta(-10_000.0),
+            viewport,
+        );
+        assert_eq!(game.skill_scroll_offset, 0);
+    }
+
+    #[test]
+    fn god_scroll_page_pointer_hit_targets_visible_slot_not_absolute_first_slot() {
+        let viewport = [360.0, 640.0];
+        let mut game = Game::new(viewport);
+        let god_card = class_card_bounds(8, viewport[0], viewport[1]);
+        game.update(
+            0.016,
+            FrameInput::new(true, [0.0, 0.0])
+                .with_pointer_position(Some(UiRect::new(god_card.0, god_card.1).center())),
+            viewport,
+        );
+        game.update(
+            0.016,
+            FrameInput::default().with_skill_scroll_delta(61.0 * 12.0),
+            viewport,
+        );
+        let last_visible = skill_button_bounds(2, viewport[0], viewport[1], 3, true).center();
+        let before = game.session().unwrap().skill_cooldown_remaining(14).unwrap();
+        game.update(
+            0.016,
+            FrameInput::new(true, [0.0, 0.0]).with_pointer_position(Some(last_visible)),
+            viewport,
+        );
+        assert!(
+            game.session().unwrap().skill_cooldown_remaining(14).unwrap() > before
+        );
+    }
+
+    #[test]
     fn warrior_skill_activation_adds_visual_and_visual_expires() {
         let viewport = [360.0, 640.0];
         let mut game = Game::new(viewport);
@@ -1216,6 +1427,17 @@ mod tests {
             skill_visuals_for(ClassId::Goon, 2),
             [Some(SkillVisualKind::GoonPlatinumBurst), None]
         );
+    }
+
+    #[test]
+    fn god_skill_slots_map_all_fifteen_visual_effects() {
+        for slot in 0..15 {
+            assert_eq!(
+                skill_visuals_for(ClassId::God, slot),
+                [Some(SkillVisualKind::GodSkill(slot as u8)), None]
+            );
+        }
+        assert_eq!(skill_visuals_for(ClassId::God, 15), [None, None]);
     }
 
     #[test]
