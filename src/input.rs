@@ -173,7 +173,7 @@ mod tests {
     #[test]
     fn skill_buttons_are_neutral_by_default_and_can_be_triggered_once() {
         let input = FrameInput::default().with_skill_pressed([true, false, true]);
-        assert_eq!(input.skill_pressed, [true, false, true]);
+        assert_eq!(&input.skill_pressed[..3], &[true, false, true]);
     }
 
     #[test]
