@@ -465,7 +465,7 @@ This section supersedes any older row above that calls an existing painter “Mi
 | Legacy function / UI | Rust implementation | Source status | Remaining parity work |
 |---|---|---|---|
 | `updateHud` | `draw_legacy_hud` in `game/mod.rs` | Partial | HP/MP/EXP and boss/currency rows are represented; exact HTML/CSS layout, joystick, upgrade strip, challenge timer, toast, prompts and safe areas remain |
-| `renderSkillButtons` | `draw_skill_button`, God 15-slot strip | Partial port | Regular button layout, God 52×68 paging, 0.45-second cast pop (scale + gold glow), cooldown countdown and touch paging exist; exact CSS rotation/cooldown mask and responsive mobile sizing remain |
+| `renderSkillButtons` | `draw_skill_button`, God 15-slot strip | Partial port | Legacy 58×70 mobile / 70×82 wide regular sizes, 52×68 God paging, 0.45-second cast pop (scale + gold glow), cooldown countdown and touch paging exist; exact CSS rotation and cooldown mask/arc remain |
 | `renderLevelChoices` | None | Not ported | Three-card layout, previews, refresh behavior and transitions |
 | Class-selection screen | `draw_class_select`, `class_card_bounds_scrolled`, `class_card_details` in `game/mod.rs` | Partial port; source-order two-column 154px cards, vertical drag/wheel scrolling, nine class icons/painters, descriptions and two stat rows are rendered | Login/profile, save badges/resume, admin gating behavior, challenge/leaderboard/settings controls, exact per-class CSS and screenshot parity remain |
 | `renderShop`, `renderBag`, `renderEquipPanel`, `renderPetEquipPanel`, bag/detail helpers | Domain/item modules, no native screen tree | Not ported | Tabs, grids, scroll, item detail, icons and touch states |
@@ -521,3 +521,5 @@ The nine player painters, eight enemy profile painters, class active-skill visua
 - [ ] Port exact CSS skill rotation/cooldown mask and responsive 58×70 mobile button sizing.
 - [ ] Add original profile/resume/challenge/leaderboard/settings controls and native admin gating before claiming full menu parity.
 - [ ] Capture and compare matching native-vs-legacy screenshots on 360×640 and a tall phone viewport.
+
+- [x] Match the source CSS 360px breakpoint: regular skill buttons are 58×70 with 23px icons on the compact layout, and 70×82 with 28px icons on wider layouts; God remains 52×68.

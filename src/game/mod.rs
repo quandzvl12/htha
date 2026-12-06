@@ -1223,16 +1223,17 @@ fn skill_button_bounds(
         return UiRect::new([x, y], [button_width, button_height]);
     }
 
+    // Match the source @media(max-width:360px) override exactly.
+    let compact = width <= 360.0;
+    let button_width = if compact { 58.0 } else { 70.0 };
+    let button_height = if compact { 70.0 } else { 82.0 };
+    let gap = 9.0;
     let margin = 12.0_f32.min(width * 0.04);
-    let gap = 8.0_f32.min(width * 0.025);
-    let available = (width - margin * 2.0 - gap * (count - 1) as f32).max(0.0);
-    let button_width = (available / count as f32).min(70.0).max(48.0);
     let total_width = button_width * count as f32 + gap * (count - 1) as f32;
     let x = width - margin - total_width + index as f32 * (button_width + gap);
-    let y = (height - 90.0).max(78.0);
-    UiRect::new([x, y], [button_width, 82.0])
+    let y = (height - button_height - 8.0).max(78.0);
+    UiRect::new([x, y], [button_width, button_height])
 }
-
 fn skill_at_position(
     position: [f32; 2],
     index: usize,
@@ -1325,30 +1326,42 @@ fn draw_skill_button(
             TextAlign::Center,
         );
     } else {
-        // Legacy regular .skill-btn: 70×82 dark-violet surface.
+        let compact = bounds.width <= 60.0;
+        let icon_size = if compact { 23.0 } else { 28.0 };
+        let icon_y = if compact { y + 29.0 } else { y + 34.0 };
+        let label_y = if compact { y + 46.0 } else { y + 53.0 };
+        let label_size = if compact { 8.0 } else { 9.0 };
+
+        // Original dark-violet surface, light border and 4px bottom shadow.
+        frame.rounded_rectangle(
+            [bounds.x, bounds.y + 4.0],
+            bounds.size(),
+            19.0,
+            Rgba::new(0.07, 0.06, 0.13, 0.92),
+        );
         frame.rounded_rectangle(
             bounds.origin(),
             bounds.size(),
             19.0,
-            Rgba::new(0.38, 0.34, 0.50, 0.82),
+            Rgba::new(0.85, 0.82, 1.0, 0.20),
         );
         frame.rounded_rectangle(
             [x + 1.0, y + 1.0],
             [width - 2.0, height - 2.0],
             18.0,
-            Rgba::new(0.145, 0.125, 0.22, 0.91),
+            Rgba::new(0.145, 0.125, 0.22, 0.95),
         );
         frame.text(
             skill.icon,
-            [center_x, y + 34.0],
-            25.0,
+            [center_x, icon_y],
+            icon_size,
             Rgba::rgb(255, 255, 255),
             TextAlign::Center,
         );
         frame.text(
             &compact_skill_name(skill.name, 12),
-            [center_x, y + 53.0],
-            8.5,
+            [center_x, label_y],
+            label_size,
             Rgba::rgb(233, 229, 255),
             TextAlign::Center,
         );
@@ -1536,20 +1549,30 @@ mod tests {
     }
 
     #[test]
-    fn three_skill_button_bounds_match_the_legacy_bottom_right_strip() {
-        let viewport = [360.0, 640.0];
-        let bounds: Vec<UiRect> = (0..3)
-            .map(|index| skill_button_bounds(index, viewport[0], viewport[1], 3, false))
+    fn regular_skill_buttons_match_legacy_mobile_and_wide_breakpoints() {
+        let mobile = [360.0, 640.0];
+        let mobile_bounds: Vec<UiRect> = (0..3)
+            .map(|index| skill_button_bounds(index, mobile[0], mobile[1], 3, false))
             .collect();
-        for button in &bounds {
-            assert!(button.x >= 0.0);
-            assert!(button.y >= 0.0);
-            assert!(button.x + button.width <= viewport[0]);
-            assert!(button.y + button.height <= viewport[1]);
-            assert_eq!(button.height, 82.0);
+        for button in &mobile_bounds {
+            assert_eq!(button.width, 58.0);
+            assert_eq!(button.height, 70.0);
+            assert!(button.x >= 0.0 && button.x + button.width <= mobile[0]);
+            assert!(button.y + button.height <= mobile[1] - 8.0);
         }
-        assert!(bounds[0].x + bounds[0].width < bounds[1].x);
-        assert!(bounds[1].x + bounds[1].width < bounds[2].x);
+        assert!((mobile_bounds[1].x - mobile_bounds[0].x - 67.0).abs() < 0.001);
+        assert!((mobile_bounds[2].x - mobile_bounds[1].x - 67.0).abs() < 0.001);
+
+        let wide = [412.0, 915.0];
+        let wide_bounds: Vec<UiRect> = (0..3)
+            .map(|index| skill_button_bounds(index, wide[0], wide[1], 3, false))
+            .collect();
+        for button in &wide_bounds {
+            assert_eq!(button.width, 70.0);
+            assert_eq!(button.height, 82.0);
+            assert!(button.x + button.width <= wide[0]);
+            assert!(button.y + button.height <= wide[1] - 8.0);
+        }
     }
 
     #[test]
