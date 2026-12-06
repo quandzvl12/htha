@@ -150,7 +150,7 @@ impl Game {
     pub fn has_scrollable_skill_bar(&self) -> bool {
         self.session.as_ref().is_some_and(|session| {
             let class = session.character.class;
-            starting_skills(class).len() > 3
+            session.state == RunState::Active && starting_skills(class).len() > 3
         })
     }
 
@@ -163,7 +163,7 @@ impl Game {
             .retain(|visual| visual.elapsed < visual.duration());
 
         if let Some(session) = self.session.as_ref() {
-            if session.character.class == ClassId::God {
+            if session.character.class == ClassId::God && session.state == RunState::Active {
                 let max_offset = starting_skills(ClassId::God).len().saturating_sub(3);
                 self.skill_scroll_accumulator += input.skill_scroll_delta;
                 while self.skill_scroll_accumulator >= 61.0 && self.skill_scroll_offset < max_offset
