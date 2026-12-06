@@ -20,6 +20,12 @@ pub enum SkillVisualKind {
     HeroSlash,
     HeroDomain,
     HeroFortify,
+    SummonerPact,
+    SummonerRevive,
+    SummonerServants,
+    GoonStarVolley,
+    GoonGoldenAura,
+    GoonPlatinumBurst,
 }
 
 impl SkillVisualKind {
@@ -37,6 +43,12 @@ impl SkillVisualKind {
             Self::HeroSlash => 0.8,
             Self::HeroDomain => 8.0,
             Self::HeroFortify => 5.0,
+            Self::SummonerPact => 0.75,
+            Self::SummonerRevive => 0.7,
+            Self::SummonerServants => 9.0,
+            Self::GoonStarVolley => 0.7,
+            Self::GoonGoldenAura => 7.0,
+            Self::GoonPlatinumBurst => 0.85,
         }
     }
 }
@@ -79,6 +91,12 @@ pub fn draw_skill_effect(
         SkillVisualKind::HeroSlash => draw_hero_slash(&mut canvas, elapsed, fade),
         SkillVisualKind::HeroDomain => draw_hero_domain(&mut canvas, elapsed, fade),
         SkillVisualKind::HeroFortify => draw_hero_fortify(&mut canvas, elapsed, fade),
+        SkillVisualKind::SummonerPact => draw_summoner_pact(&mut canvas, elapsed, fade),
+        SkillVisualKind::SummonerRevive => draw_summoner_revive(&mut canvas, elapsed, fade),
+        SkillVisualKind::SummonerServants => draw_summoner_servants(&mut canvas, elapsed, fade),
+        SkillVisualKind::GoonStarVolley => draw_goon_star_volley(&mut canvas, elapsed, fade),
+        SkillVisualKind::GoonGoldenAura => draw_goon_golden_aura(&mut canvas, elapsed, fade),
+        SkillVisualKind::GoonPlatinumBurst => draw_goon_platinum_burst(&mut canvas, elapsed, fade),
     }
     canvas.restore();
 }
@@ -475,6 +493,173 @@ fn draw_hero_fortify(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
     );
 }
 
+fn draw_summoner_pact(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
+    let pulse = 0.5 + 0.5 * (elapsed * 8.0).sin();
+    canvas.stroke_circle(
+        [0.0, 0.0],
+        18.0 + pulse * 4.0,
+        2.0,
+        color(0.35, 0.96, 0.84, fade * 0.88),
+    );
+    canvas.stroke_circle(
+        [0.0, 0.0],
+        36.0,
+        1.2,
+        color(0.25, 0.72, 0.68, fade * 0.64),
+    );
+    for index in 0..6 {
+        let angle = elapsed * 1.8 + index as f32 * std::f32::consts::TAU / 6.0;
+        let start = [angle.cos() * 14.0, angle.sin() * 14.0];
+        let end = [angle.cos() * 58.0, angle.sin() * 58.0];
+        canvas.stroke_line(start, end, 1.8, color(0.54, 1.0, 0.86, fade * 0.82));
+        canvas.fill_circle(end, 3.0, color(0.72, 1.0, 0.91, fade * 0.9));
+    }
+}
+
+fn draw_summoner_revive(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
+    let pulse = 1.0 - (elapsed / 0.7).clamp(0.0, 1.0);
+    let radius = 24.0 + elapsed * 92.0;
+    canvas.fill_radial_gradient(
+        [0.0, 0.0],
+        92.0,
+        color(0.37, 0.92, 0.71, fade * 0.18),
+        color(0.16, 0.58, 0.50, 0.0),
+    );
+    canvas.stroke_circle(
+        [0.0, 0.0],
+        radius,
+        2.6,
+        color(0.56, 1.0, 0.83, fade * pulse),
+    );
+    canvas.stroke_circle(
+        [0.0, 0.0],
+        radius * 0.72,
+        1.3,
+        color(0.35, 0.80, 0.72, fade * pulse * 0.8),
+    );
+    for index in 0..8 {
+        let angle = index as f32 * std::f32::consts::TAU / 8.0 - elapsed;
+        let x = angle.cos() * radius * 0.72;
+        let y = angle.sin() * radius * 0.72;
+        canvas.fill_circle([x, y], 2.0, color(0.82, 1.0, 0.86, fade * pulse));
+    }
+}
+
+fn draw_summoner_servants(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
+    let pulse = 0.5 + 0.5 * (elapsed * 3.0).sin();
+    canvas.fill_radial_gradient(
+        [0.0, 0.0],
+        62.0,
+        color(1.0, 0.77, 0.28, fade * 0.15),
+        color(0.77, 0.42, 0.10, 0.0),
+    );
+    canvas.stroke_circle(
+        [0.0, 0.0],
+        35.0 + pulse * 3.0,
+        2.0,
+        color(1.0, 0.84, 0.42, fade * 0.74),
+    );
+    for index in 0..3 {
+        let angle = elapsed * 1.6 + index as f32 * std::f32::consts::TAU / 3.0;
+        let center = [angle.cos() * 47.0, angle.sin() * 36.0];
+        canvas.fill_circle(center, 5.0, color(0.92, 0.72, 0.38, fade * 0.88));
+        canvas.fill_circle(
+            [center[0], center[1] - 2.0],
+            2.0,
+            color(1.0, 0.93, 0.68, fade),
+        );
+        canvas.stroke_line(
+            [center[0] - 4.0, center[1] + 4.0],
+            [center[0] + 4.0, center[1] + 4.0],
+            1.2,
+            color(1.0, 0.84, 0.42, fade),
+        );
+    }
+}
+
+fn draw_goon_star_volley(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
+    let phase = elapsed * 5.0;
+    for index in 0..12 {
+        let angle = phase + index as f32 * std::f32::consts::TAU / 12.0;
+        let distance = 18.0 + (elapsed * 175.0).min(92.0);
+        let center = [angle.cos() * distance, angle.sin() * distance];
+        let tail = [
+            center[0] - angle.cos() * 10.0,
+            center[1] - angle.sin() * 10.0,
+        ];
+        canvas.stroke_line(tail, center, 2.0, color(1.0, 0.91, 0.56, fade * 0.9));
+        for point in 0..4 {
+            let star_angle =
+                -std::f32::consts::FRAC_PI_2 + point as f32 * std::f32::consts::PI / 2.0;
+            let r = if point % 2 == 0 { 4.0 } else { 1.8 };
+            canvas.fill_circle(
+                [
+                    center[0] + star_angle.cos() * r,
+                    center[1] + star_angle.sin() * r,
+                ],
+                1.7,
+                color(1.0, 0.94, 0.70, fade),
+            );
+        }
+    }
+    canvas.stroke_circle([0.0, 0.0], 15.0 + phase.sin() * 2.0, 1.4, color(1.0, 0.84, 0.34, fade * 0.7));
+}
+
+fn draw_goon_golden_aura(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
+    let pulse = 0.5 + 0.5 * (elapsed * 4.0).sin();
+    canvas.fill_radial_gradient(
+        [0.0, 0.0],
+        72.0,
+        color(1.0, 0.88, 0.52, fade * (0.18 + pulse * 0.05)),
+        color(1.0, 0.70, 0.24, 0.0),
+    );
+    canvas.stroke_ellipse(
+        [0.0, 0.0],
+        [34.0 + pulse * 3.0, 42.0 + pulse * 2.0],
+        0.0,
+        2.8,
+        color(1.0, 0.86, 0.42, fade * 0.86),
+    );
+    for index in 0..10 {
+        let angle = elapsed * 0.7 + index as f32 * std::f32::consts::TAU / 10.0;
+        canvas.fill_circle(
+            [angle.cos() * 42.0, angle.sin() * 48.0],
+            2.0 + pulse,
+            color(1.0, 0.95, 0.72, fade * 0.92),
+        );
+    }
+}
+
+fn draw_goon_platinum_burst(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
+    let progress = (elapsed / 0.85).clamp(0.0, 1.0);
+    let radius = 30.0 + progress * 190.0;
+    let alpha = fade * (1.0 - progress) * 0.9;
+    canvas.fill_radial_gradient(
+        [0.0, 0.0],
+        radius,
+        color(1.0, 0.95, 0.78, alpha * 0.22),
+        color(1.0, 0.78, 0.28, 0.0),
+    );
+    canvas.stroke_circle([0.0, 0.0], radius, 3.0, color(1.0, 0.91, 0.58, alpha));
+    canvas.stroke_circle(
+        [0.0, 0.0],
+        radius * 0.72,
+        1.5,
+        color(1.0, 1.0, 0.90, alpha * 0.85),
+    );
+    for index in 0..20 {
+        let angle = index as f32 * std::f32::consts::TAU / 20.0 + elapsed * 1.8;
+        let inner = radius * 0.25;
+        let outer = radius * (0.76 + 0.18 * (index as f32 * 1.31).sin().abs());
+        canvas.stroke_line(
+            [angle.cos() * inner, angle.sin() * inner],
+            [angle.cos() * outer, angle.sin() * outer],
+            1.6,
+            color(1.0, 0.96, 0.76, alpha * 0.9),
+        );
+    }
+}
+
 fn draw_warrior_domain(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32) {
     // This reproduces drawFx()'s FX.dom and FX.inv: the orange domain
     // occupies two-thirds of the original 2600×2600 map, with a small gold ring.
@@ -578,6 +763,26 @@ mod tests {
             for j in (i + 1)..signatures.len() {
                 assert_ne!(signatures[i], signatures[j], "visuals should differ");
             }
+        }
+    }
+
+    #[test]
+    fn summoner_and_goon_skills_emit_distinct_class_effects() {
+        let kinds = [
+            SkillVisualKind::SummonerPact,
+            SkillVisualKind::SummonerRevive,
+            SkillVisualKind::SummonerServants,
+            SkillVisualKind::GoonStarVolley,
+            SkillVisualKind::GoonGoldenAura,
+            SkillVisualKind::GoonPlatinumBurst,
+        ];
+        for kind in kinds {
+            let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
+            draw_skill_effect(&mut frame, [180.0, 320.0], kind, 0.35);
+            assert!(
+                frame.finish().commands.len() >= 8,
+                "expected multi-part geometry for {kind:?}"
+            );
         }
     }
 
