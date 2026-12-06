@@ -318,8 +318,7 @@ impl Game {
         for (index, class) in ClassId::ALL.into_iter().enumerate() {
             let (position, size) = class_card_bounds(index, width, height);
             let stats = definition(class);
-            let (description, stat_a, value_a, stat_b, value_b, accent) =
-                class_card_details(class);
+            let (description, stat_a, value_a, stat_b, value_b, accent) = class_card_details(class);
             let bounds = UiRect::new(position, size);
             ui.panel(frame, bounds, true);
             frame.rounded_rectangle(
@@ -344,7 +343,11 @@ impl Game {
             frame.text(
                 display_name,
                 [position[0] + 43.0, position[1] + 18.0],
-                if class == ClassId::Hakaishin { 9.5 } else { 11.0 },
+                if class == ClassId::Hakaishin {
+                    9.5
+                } else {
+                    11.0
+                },
                 accent,
                 TextAlign::Left,
             );
@@ -875,51 +878,85 @@ fn compact_class_value(value: f64) -> String {
 
 fn class_card_details(
     class: ClassId,
-) -> (&'static str, &'static str, &'static str, &'static str, &'static str, Rgba) {
+) -> (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    Rgba,
+) {
     match class {
         ClassId::Warrior => (
             "Chém thần tốc, cường hoá, bất tử.",
-            "HP", "★★★★★", "Sát thương", "★★★☆☆",
+            "HP",
+            "★★★★★",
+            "Sát thương",
+            "★★★☆☆",
             Rgba::rgb(242, 155, 98),
         ),
         ClassId::Archer => (
             "Bắn 360°, mưa tên, phát nổ.",
-            "HP", "★★★☆☆", "Tốc độ", "★★★★★",
+            "HP",
+            "★★★☆☆",
+            "Tốc độ",
+            "★★★★★",
             Rgba::rgb(117, 216, 130),
         ),
         ClassId::Mage => (
             "Hố đen, câm lặng, tái tạo.",
-            "HP", "★★☆☆☆", "Phép thuật", "★★★★★",
+            "HP",
+            "★★☆☆☆",
+            "Phép thuật",
+            "★★★★★",
             Rgba::rgb(168, 135, 237),
         ),
         ClassId::Hero => (
             "Chém liên hoàn, địa trận, bất tử.",
-            "HP", "★★★★☆", "Sát thương", "★★★★☆",
+            "HP",
+            "★★★★☆",
+            "Sát thương",
+            "★★★★☆",
             Rgba::rgb(255, 212, 92),
         ),
         ClassId::Summoner => (
             "Khế ước, hồi sinh quân đoàn, Anh Linh.",
-            "HP", "★★★☆☆", "Triệu hồi", "★★★★★",
+            "HP",
+            "★★★☆☆",
+            "Triệu hồi",
+            "★★★★★",
             Rgba::rgb(138, 214, 255),
         ),
         ClassId::Goon => (
             "Tia dài, cường hoá bản thân.",
-            "HP", "★★★☆☆", "Cường hoá", "★★★★★",
+            "HP",
+            "★★★☆☆",
+            "Cường hoá",
+            "★★★★★",
             Rgba::rgb(218, 226, 245),
         ),
         ClassId::Slime => (
             "Miễn nhiễm vật lý, hấp thụ, nuốt chửng.",
-            "Độ khó", "★★★★★", "XP nhận", "-50%",
+            "Độ khó",
+            "★★★★★",
+            "XP nhận",
+            "-50%",
             Rgba::rgb(109, 255, 138),
         ),
         ClassId::Hakaishin => (
             "Cận chiến, TP-Aura, cầu Hakai, hạt giống.",
-            "HP", "★★★★★", "Hệ chiến đấu", "CẬN CHIẾN",
+            "HP",
+            "★★★★★",
+            "Hệ chiến đấu",
+            "CẬN CHIẾN",
             Rgba::rgb(227, 176, 255),
         ),
         ClassId::God => (
             "Toàn năng vũ trụ • Hồi chiêu 0 • 15 kỹ năng.",
-            "Model", "✦ Chúa", "Quyền truy cập", "ADMIN",
+            "Model",
+            "✦ Chúa",
+            "Quyền truy cập",
+            "ADMIN",
             Rgba::rgb(208, 128, 255),
         ),
     }
@@ -945,7 +982,10 @@ fn class_card_bounds(index: usize, width: f32, height: f32) -> ([f32; 2], [f32; 
     } else {
         margin + column as f32 * (card_width + gap_x)
     };
-    ([x, start_y + row as f32 * (card_height + gap_y)], [card_width, card_height])
+    (
+        [x, start_y + row as f32 * (card_height + gap_y)],
+        [card_width, card_height],
+    )
 }
 
 fn class_at_position(position: [f32; 2], viewport: [f32; 2]) -> Option<ClassId> {
