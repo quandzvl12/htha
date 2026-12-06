@@ -1437,7 +1437,10 @@ mod tests {
                 Some(SkillVisualKind::ArcherInvulnerability)
             ]
         );
-        assert_eq!(skill_visuals_for(ClassId::Mage, 0), [None, None]);
+        assert_eq!(
+            skill_visuals_for(ClassId::Mage, 0),
+            [Some(SkillVisualKind::MageBlackHole), None]
+        );
     }
 
     #[test]
