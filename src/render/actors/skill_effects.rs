@@ -126,7 +126,7 @@ pub fn draw_skill_effect(
         SkillVisualKind::SlimePureAura => draw_slime_pure_aura(&mut canvas, elapsed, fade),
         SkillVisualKind::SlimePredatorPulse => {
             draw_slime_predator_pulse(&mut canvas, elapsed, fade)
-        },
+        }
         SkillVisualKind::HakaiAura => draw_hakai_aura(&mut canvas, elapsed, fade),
         SkillVisualKind::HakaiOrb => draw_hakai_orb(&mut canvas, elapsed, fade),
         SkillVisualKind::HakaiSeedPulse => draw_hakai_seed_pulse(&mut canvas, elapsed, fade),
@@ -876,7 +876,11 @@ fn draw_god_skill(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32, slot: u8) 
                 color(0.46, 0.12, 0.88, fade * 0.32),
                 color(0.10, 0.01, 0.18, 0.0),
             );
-            canvas.fill_circle([0.0, 0.0], radius * 0.58, color(0.015, 0.005, 0.04, fade * 0.96));
+            canvas.fill_circle(
+                [0.0, 0.0],
+                radius * 0.58,
+                color(0.015, 0.005, 0.04, fade * 0.96),
+            );
             canvas.stroke_circle([0.0, 0.0], radius, 3.0, violet);
             for index in 0..12 {
                 let a = angle + index as f32 * std::f32::consts::TAU / 12.0;
@@ -936,12 +940,7 @@ fn draw_god_skill(canvas: &mut Canvas2D<'_>, elapsed: f32, fade: f32, slot: u8) 
                     1.8,
                     violet,
                 );
-                canvas.stroke_line(
-                    [-90.0 + offset, -150.0],
-                    [-90.0 + offset, 150.0],
-                    1.8,
-                    pale,
-                );
+                canvas.stroke_line([-90.0 + offset, -150.0], [-90.0 + offset, 150.0], 1.8, pale);
             }
         }
         6 | 14 => {
