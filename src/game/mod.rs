@@ -126,6 +126,7 @@ pub struct Game {
     skill_scroll_offset: usize,
     skill_scroll_accumulator: f32,
     skill_cast_remaining: Vec<f32>,
+    class_scroll_offset: f32,
 }
 
 impl Game {
@@ -137,6 +138,7 @@ impl Game {
             skill_scroll_offset: 0,
             skill_scroll_accumulator: 0.0,
             skill_cast_remaining: Vec::new(),
+            class_scroll_offset: 0.0,
         }
     }
 
@@ -165,6 +167,13 @@ impl Game {
             .retain(|visual| visual.elapsed < visual.duration());
         for remaining in &mut self.skill_cast_remaining {
             *remaining = (*remaining - visual_dt).max(0.0);
+        }
+
+        if self.screen == Screen::MainMenu {
+            self.class_scroll_offset = (self.class_scroll_offset + input.menu_scroll_delta)
+                .clamp(0.0, class_scroll_max(viewport[1]));
+        } else {
+            self.class_scroll_offset = 0.0;
         }
 
         if let Some(session) = self.session.as_ref() {
@@ -199,15 +208,22 @@ impl Game {
         match self.screen {
             Screen::MainMenu => {
                 if input.pointer_pressed {
-                    let class = input
-                        .pointer_position
-                        .and_then(|position| class_at_position(position, viewport))
-                        .unwrap_or(ClassId::Warrior);
-                    self.session = Some(GameSession::new(class, viewport, 0x4854_4148));
-                    self.skill_cast_remaining = vec![0.0; starting_skills(class).len()];
-                    self.skill_scroll_offset = 0;
-                    self.skill_scroll_accumulator = 0.0;
-                    self.screen = Screen::Playing;
+                    let selected = match input.pointer_position {
+                        Some(position) => class_at_position_scrolled(
+                            position,
+                            viewport,
+                            self.class_scroll_offset,
+                        ),
+                        None => Some(ClassId::Warrior),
+                    };
+                    if let Some(class) = selected {
+                        self.session = Some(GameSession::new(class, viewport, 0x4854_4148));
+                        self.skill_cast_remaining = vec![0.0; starting_skills(class).len()];
+                        self.skill_scroll_offset = 0;
+                        self.skill_scroll_accumulator = 0.0;
+                        self.class_scroll_offset = 0.0;
+                        self.screen = Screen::Playing;
+                    }
                 }
             }
             Screen::Playing => {
@@ -285,7 +301,9 @@ impl Game {
         frame.rectangle([0.0, 0.0], [width, 72.0], Rgba::rgb(20, 31, 49));
 
         match self.screen {
-            Screen::MainMenu => Self::draw_class_select(&mut frame, width, height),
+            Screen::MainMenu => {
+                Self::draw_class_select(&mut frame, width, height, self.class_scroll_offset)
+            },
             Screen::Playing => {
                 if let Some(session) = self.session.as_ref() {
                     Self::draw_session(
@@ -304,7 +322,12 @@ impl Game {
         frame.finish()
     }
 
-    fn draw_class_select(frame: &mut FrameBuilder, width: f32, height: f32) {
+    fn draw_class_select(
+        frame: &mut FrameBuilder,
+        width: f32,
+        height: f32,
+        scroll_offset: f32,
+    ) {
         let ui = UiPainter::default();
         frame.text(
             "HÀNH TRÌNH",
@@ -1002,33 +1025,55 @@ fn class_card_details(
     }
 }
 
+fn class_content_height() -> f32 {
+    130.0 + 5.0 * 154.0 + 4.0 * 8.0 + 54.0
+}
+
+fn class_scroll_max(viewport_height: f32) -> f32 {
+    (class_content_height() - viewport_height.max(0.0)).max(0.0)
+}
+
 fn class_card_bounds(index: usize, width: f32, height: f32) -> ([f32; 2], [f32; 2]) {
-    // Match the legacy portrait class grid: two columns; God spans the final row.
-    let margin = 12.0_f32.min(width * 0.04);
-    let gap_x = 8.0_f32.min(width * 0.025);
-    let gap_y = 6.0_f32.min(height * 0.012);
-    let card_width = ((width - margin * 2.0 - gap_x) * 0.5).max(0.0);
-    let start_y = 120.0_f32.min(height * 0.22);
-    let card_height = ((height - start_y - 16.0 - gap_y * 4.0) / 5.0).clamp(72.0, 108.0);
+    class_card_bounds_scrolled(index, width, height, 0.0)
+}
+
+fn class_card_bounds_scrolled(
+    index: usize,
+    width: f32,
+    _height: f32,
+    scroll_offset: f32,
+) -> ([f32; 2], [f32; 2]) {
+    // Legacy mobile override: two columns, 154 px minimum card height, 8 px row gap.
+    let content_width = (width - 28.0).min(500.0).max(0.0);
+    let margin = (width - content_width) * 0.5;
+    let gap_x = 8.0;
+    let card_width = ((content_width - gap_x) * 0.5).max(0.0);
+    let card_height = 154.0;
+    let gap_y = 8.0;
+    let start_y = 130.0;
     let row = index / 2;
     let column = index % 2;
-    let card_width = if index == 8 {
-        width - margin * 2.0
-    } else {
-        card_width
-    };
+    let width = if index == 8 { content_width } else { card_width };
     let x = if index == 8 {
         margin
     } else {
         margin + column as f32 * (card_width + gap_x)
     };
     (
-        [x, start_y + row as f32 * (card_height + gap_y)],
-        [card_width, card_height],
+        [x, start_y + row as f32 * (card_height + gap_y) - scroll_offset],
+        [width, card_height],
     )
 }
 
 fn class_at_position(position: [f32; 2], viewport: [f32; 2]) -> Option<ClassId> {
+    class_at_position_scrolled(position, viewport, 0.0)
+}
+
+fn class_at_position_scrolled(
+    position: [f32; 2],
+    viewport: [f32; 2],
+    scroll_offset: f32,
+) -> Option<ClassId> {
     if !position.iter().all(|value| value.is_finite()) {
         return None;
     }
@@ -1036,7 +1081,8 @@ fn class_at_position(position: [f32; 2], viewport: [f32; 2]) -> Option<ClassId> 
         .into_iter()
         .enumerate()
         .find_map(|(index, class)| {
-            let (origin, size) = class_card_bounds(index, viewport[0], viewport[1]);
+            let (origin, size) =
+                class_card_bounds_scrolled(index, viewport[0], viewport[1], scroll_offset);
             UiRect::new(origin, size)
                 .contains(position)
                 .then_some(class)
