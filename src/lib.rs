@@ -21,6 +21,14 @@ use game::Game;
 use input::{FrameInput, TouchStick};
 use render::{backend, viewport::ViewportLayout, wgpu_renderer::WgpuRenderer};
 
+#[derive(Clone, Copy, Debug)]
+struct SkillTouch {
+    finger_id: u64,
+    start_logical_x: f32,
+    last_logical_x: f32,
+    dragged: bool,
+}
+
 #[derive(Default)]
 struct NativeApp {
     window: Option<Arc<Window>>,
@@ -29,7 +37,9 @@ struct NativeApp {
     pressed_keys: HashSet<KeyCode>,
     pointer_pressed: bool,
     pointer_position: Option<[f32; 2]>,
-    skill_pressed: [bool; 3],
+    skill_pressed: [bool; 15],
+    skill_scroll_delta: f32,
+    skill_touch: Option<SkillTouch>,
     touch_stick: TouchStick,
     last_frame: Option<Instant>,
     android_immersive_handles: Option<(usize, usize)>,
@@ -84,7 +94,8 @@ impl NativeApp {
             self.movement(),
         )
         .with_pointer_position(logical_pointer)
-        .with_skill_pressed(std::mem::replace(&mut self.skill_pressed, [false; 3]));
+        .with_skill_pressed(std::mem::replace(&mut self.skill_pressed, [false; 15]))
+        .with_skill_scroll_delta(std::mem::replace(&mut self.skill_scroll_delta, 0.0));
 
         let logical_viewport = layout.logical_size();
         let game = self.game.get_or_insert_with(|| Game::new(logical_viewport));
@@ -160,7 +171,9 @@ impl ApplicationHandler for NativeApp {
         self.window = None;
         self.last_frame = None;
         self.pressed_keys.clear();
-        self.skill_pressed = [false; 3];
+        self.skill_pressed = [false; 15];
+        self.skill_scroll_delta = 0.0;
+        self.skill_touch = None;
         self.touch_stick = TouchStick::default();
     }
 
@@ -202,6 +215,18 @@ impl ApplicationHandler for NativeApp {
                                 KeyCode::Digit1 => Some(0),
                                 KeyCode::Digit2 => Some(1),
                                 KeyCode::Digit3 => Some(2),
+                                KeyCode::Digit4 => Some(3),
+                                KeyCode::Digit5 => Some(4),
+                                KeyCode::Digit6 => Some(5),
+                                KeyCode::Digit7 => Some(6),
+                                KeyCode::Digit8 => Some(7),
+                                KeyCode::Digit9 => Some(8),
+                                KeyCode::Digit0 => Some(9),
+                                KeyCode::F1 => Some(10),
+                                KeyCode::F2 => Some(11),
+                                KeyCode::F3 => Some(12),
+                                KeyCode::F4 => Some(13),
+                                KeyCode::F5 => Some(14),
                                 _ => None,
                             };
                             if let Some(slot) = skill_slot {
@@ -221,41 +246,96 @@ impl ApplicationHandler for NativeApp {
             } => self.pointer_pressed = true,
             WindowEvent::Touch(touch) => {
                 let point = [touch.location.x as f32, touch.location.y as f32];
+                let physical_size = self
+                    .window
+                    .as_ref()
+                    .map(|window| window.inner_size())
+                    .unwrap_or_default();
+                let physical_viewport =
+                    [physical_size.width as f32, physical_size.height as f32];
+                let layout = ViewportLayout::new(physical_viewport);
                 match touch.phase {
                     TouchPhase::Started => {
                         let playing = self.game.as_ref().is_some_and(Game::is_playing);
-                        let physical_size = self
-                            .window
-                            .as_ref()
-                            .map(|window| window.inner_size())
-                            .unwrap_or_default();
-                        let physical_viewport =
-                            [physical_size.width as f32, physical_size.height as f32];
-                        let layout = ViewportLayout::new(physical_viewport);
-                        let inside_game = layout.physical_to_logical(point).is_some();
+                        let logical = layout.physical_to_logical(point);
+                        let inside_game = logical.is_some();
                         self.pointer_position = inside_game.then_some(point);
                         let is_left_movement_zone = inside_game
                             && playing
                             && point[0] <= physical_viewport[0] * 0.48
                             && point[1] >= physical_viewport[1] * 0.42;
+                        let is_skill_strip_zone = inside_game
+                            && playing
+                            && point[0] >= physical_viewport[0] * 0.42
+                            && point[1] >= physical_viewport[1] * 0.76;
+
                         if is_left_movement_zone {
                             self.touch_stick.set_radius(76.0 * layout.scale());
                             self.touch_stick.begin(touch.id, point);
+                        } else if is_skill_strip_zone {
+                            if let Some(position) = logical {
+                                self.skill_touch = Some(SkillTouch {
+                                    finger_id: touch.id,
+                                    start_logical_x: position[0],
+                                    last_logical_x: position[0],
+                                    dragged: false,
+                                });
+                            }
                         } else if inside_game {
                             self.pointer_pressed = true;
                         }
                     }
                     TouchPhase::Moved => {
-                        self.touch_stick.update(touch.id, point);
+                        if let Some(mut skill_touch) = self
+                            .skill_touch
+                            .filter(|skill_touch| skill_touch.finger_id == touch.id)
+                        {
+                            if let Some(position) = layout.physical_to_logical(point) {
+                                self.pointer_position = Some(point);
+                                if !skill_touch.dragged
+                                    && (position[0] - skill_touch.start_logical_x).abs() >= 6.0
+                                {
+                                    skill_touch.dragged = true;
+                                    self.skill_scroll_delta +=
+                                        skill_touch.start_logical_x - position[0];
+                                } else if skill_touch.dragged {
+                                    self.skill_scroll_delta +=
+                                        skill_touch.last_logical_x - position[0];
+                                }
+                                skill_touch.last_logical_x = position[0];
+                                self.skill_touch = Some(skill_touch);
+                            }
+                        } else {
+                            self.touch_stick.update(touch.id, point);
+                        }
                     }
-                    TouchPhase::Ended | TouchPhase::Cancelled => {
+                    TouchPhase::Ended => {
+                        if let Some(skill_touch) = self
+                            .skill_touch
+                            .filter(|skill_touch| skill_touch.finger_id == touch.id)
+                        {
+                            if !skill_touch.dragged {
+                                self.pointer_pressed = true;
+                            }
+                            self.pointer_position = Some(point);
+                            self.skill_touch = None;
+                        } else {
+                            self.touch_stick.end(touch.id);
+                        }
+                    }
+                    TouchPhase::Cancelled => {
+                        self.skill_touch = self
+                            .skill_touch
+                            .filter(|skill_touch| skill_touch.finger_id != touch.id);
                         self.touch_stick.end(touch.id);
                     }
                 }
             }
             WindowEvent::Focused(false) => {
                 self.pressed_keys.clear();
-                self.skill_pressed = [false; 3];
+                self.skill_pressed = [false; 15];
+                self.skill_scroll_delta = 0.0;
+                self.skill_touch = None;
                 self.touch_stick = TouchStick::default();
                 self.pointer_pressed = false;
             }
