@@ -348,34 +348,33 @@ fn draw_bolt_lane(
         core_size,
         tint(if warning { 0.20 } else { 0.88 }),
     );
-    if warning {
-        if horizontal {
-            frame.line(
-                [center[0] - length * 0.5, center[1] - half_width],
-                [center[0] + length * 0.5, center[1] - half_width],
-                1.5,
-                tint(0.74),
-            );
-            frame.line(
-                [center[0] - length * 0.5, center[1] + half_width],
-                [center[0] + length * 0.5, center[1] + half_width],
-                1.5,
-                tint(0.74),
-            );
-        } else {
-            frame.line(
-                [center[0] - half_width, center[1] - length * 0.5],
-                [center[0] - half_width, center[1] + length * 0.5],
-                1.5,
-                tint(0.74),
-            );
-            frame.line(
-                [center[0] + half_width, center[1] - length * 0.5],
-                [center[0] + half_width, center[1] + length * 0.5],
-                1.5,
-                tint(0.74),
-            );
-        }
+    let edge_alpha = if warning { 0.74 } else { 0.96 };
+    if horizontal {
+        frame.line(
+            [center[0] - length * 0.5, center[1] - half_width],
+            [center[0] + length * 0.5, center[1] - half_width],
+            1.5,
+            tint(edge_alpha),
+        );
+        frame.line(
+            [center[0] - length * 0.5, center[1] + half_width],
+            [center[0] + length * 0.5, center[1] + half_width],
+            1.5,
+            tint(edge_alpha),
+        );
+    } else {
+        frame.line(
+            [center[0] - half_width, center[1] - length * 0.5],
+            [center[0] - half_width, center[1] + length * 0.5],
+            1.5,
+            tint(edge_alpha),
+        );
+        frame.line(
+            [center[0] + half_width, center[1] - length * 0.5],
+            [center[0] + half_width, center[1] + length * 0.5],
+            1.5,
+            tint(edge_alpha),
+        );
     }
     if !warning {
         frame.rectangle(
