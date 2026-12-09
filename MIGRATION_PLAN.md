@@ -106,9 +106,11 @@ There are also dynamically generated account/profile/rune keys and a separate gu
 - [x] Add source-shaped warning/active painters for all six legacy boss hazard families (`blast`, `bolt`, `dash`, `clone`, `beam`, `pool`), including the rotating gravity-pool vortex and directional telegraphs.
 - [x] Connect the tier-9 `Phán Quyết Địa Ngục` cast to the runtime: three radius-52 blast warnings, 1.1-second telegraph, source-scaled damage and one-hit impact resolution.
 - [x] Connect the tier-10 `Thiên Lôi Phạt` cast to the runtime: three full-height vertical lightning lanes, 22px half-width, 1.0-second telegraph, source-scaled damage and X-axis lane collision.
-- [ ] Port tier 11–17, tier 19–300, all remaining special/apex effect bodies, hidden-boss casts, elemental effects/debuffs, boss immunity windows and advanced hit effects.
+- [x] Connect tier-11 `Vòng Vây Tử Thần`: 22 ring slots with a three-slot gap, 19 inward-moving pink void-orbs, radius 6, speed 85, source-scaled damage and 3.3-second lifetime; add the source-shaped `voidOrb` painter.
+- [x] Connect tier-12 `Đầm Độc Vĩnh Cửu`: three radius-48 toxic pools, 0.8-second warning, 7-second lifetime, source-scaled periodic damage every 0.4 seconds and no gravity pull; separate its painter from the gravity-pool vortex.
+- [ ] Port tier 13–17, tier 19–300, all remaining special/apex effect bodies, hidden-boss casts, elemental effects/debuffs, boss immunity windows and advanced hit effects.
 
-**Gate:** nine-class selection, basic touch movement, melee/ranged basic attacks, first-pass active-skill controls, the named Dinh Hanh boss baseline, the six-family hazard painter and the first tier-9 blast are connected. Exact visual parity, higher-tier/hidden-boss effect bodies, class-skill parity, full gameplay UI and the remaining combat behaviors remain open.
+**Gate:** nine-class selection, basic touch movement, melee/ranged basic attacks, first-pass active-skill controls, the named Dinh Hanh boss baseline, six hazard-family painters and tier-9–12 boss attacks are connected and desktop-tested. Exact visual parity, tier 13+ and hidden-boss effect bodies, class-skill parity, full gameplay UI and the remaining combat behaviors remain open.
 
 ### Phase 4 — Items, economy, stages and long-term progression
 - [x] Port rarity multipliers, weapon/armor generation, item values, set metadata, gem definitions and socket counts.
@@ -397,6 +399,8 @@ The source inventory and subsystem map exist, but the following source-to-Rust b
 - [x] Extract the tier-9+ boss skill catalog and unlock schedule into `src/game/boss.rs`: 9 early casts, 82 tier-19–100 mechanic/element entries, 22 special entries and 176 tier-101–300 apex entries (289 executable catalog entries total).
 - [x] Port the tier-9 `Phán Quyết Địa Ngục` blast body and its warning/impact timing into the runtime; add the native six-family hazard painter.
 - [x] Port the tier-10 `Thiên Lôi Phạt` vertical lightning-lane body, full-height collision and warning timing.
+- [x] Port the tier-11 `Vòng Vây Tử Thần` projectile ring and the original `voidOrb` look, with tests for the three-projectile gap and inward flight.
+- [x] Port the tier-12 `Đầm Độc Vĩnh Cửu` toxic pools, non-gravity collision and 0.4-second damage ticks; keep ordinary pool art visually distinct from the gravity vortex.
 - [ ] Port the effect body for each remaining catalog entry, hidden-boss casts, elemental status application, immunity windows, hazard timing and special boss transitions.
 - [ ] Extract stage-specific events, market/NPC interaction conditions, challenge-mode timing/scoring and score-submission validation.
 - [ ] Extract the full special-class transformation family, including gates, timers, absorbed/stolen abilities and associated UI state.
@@ -417,7 +421,7 @@ The following facts were verified against the corresponding functions in the leg
 - `BOSS_NEW` has nine executable early casts at tiers 9–17. Its tier-18 `Huyết Cuồng` entry has no `f` cast function; it is an enrage threshold, not a selectable catalog entry. Tiers 19–100 add 82 rotating mechanism/element entries using 11 mechanism names and 8 element names.
 - The executable `BOSS_SPECIAL_2` array contains **22** entries (tier 20–100). Its nearby source comment says 20, but the array itself contains 22.
 - The executable `BOSS_APEX_MECH` array also contains **22** mechanisms, not 20. Combined with 8 elements it creates **176** apex unlock entries distributed over tiers 101–300 using `101 + floor(index * 199 / 175)`.
-- The complete executable `BOSS_NEW` catalog therefore contains **289** entries: 9 early + 82 rotating tier entries + 22 special + 176 apex. The source-derived unlock metadata and deterministic cast limits are now represented in `src/game/boss.rs`; individual skill effect bodies and their runtime behavior remain unported.
+- The complete executable `BOSS_NEW` catalog therefore contains **289** entries: 9 early + 82 rotating tier entries + 22 special + 176 apex. The source-derived unlock metadata and deterministic cast limits are represented in `src/game/boss.rs`; tier 9–12 effect bodies are now connected, while the other individual skill effect bodies remain unported.
 - `bossCastNew` always includes the newest unlocked entry, then chooses additional entries from the unlocked pool. It chooses up to four concurrent entries below tier 101 and up to five from tier 101; its damage/effect scale is capped at 6. Tier 18+ bosses enrage below 50% HP, increasing speed by 1.5× and outgoing damage by 1.25×.
 - The legacy `bossImmune` predicate is true for bosses when `stage >= 700`. It must be preserved as a separate stage gate and reconciled with the source's other boss damage rules; do not replace it with a generic all-boss immunity flag.
 - `updateHazards` handles at least six distinct hazard families: `blast`, `bolt`, `dash`, `clone`, `beam` and `pool`. It also updates vulnerability, curse, slow and periodic burn state. Each family has its own warning, active lifetime, collision or periodic behavior and must be ported separately.
