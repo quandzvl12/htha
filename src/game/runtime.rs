@@ -1659,8 +1659,7 @@ impl GameSession {
             let dy = self.position.y - hazard.position.y;
             let player_inside = match hazard.kind {
                 BossHazardKind::BoltVertical { length } => {
-                    dx.abs() <= hazard.radius + 18.0
-                        && dy.abs() <= length * 0.5 + 18.0
+                    dx.abs() <= hazard.radius + 18.0 && dy.abs() <= length * 0.5 + 18.0
                 }
                 BossHazardKind::Blast | BossHazardKind::GravityPool => {
                     dx * dx + dy * dy <= (hazard.radius + 18.0).powi(2)
