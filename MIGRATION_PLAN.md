@@ -103,9 +103,11 @@ There are also dynamically generated account/profile/rune keys and a separate gu
 - [ ] Match every original class's complete attack/projectile mechanics, hit effects and animation.
 - [x] Connect a first-pass three-slot active-skill runtime with mana/cooldown validation, touch buttons and 1/2/3 keyboard activation; effect mapping is still provisional.
 - [x] Connect the first named Dinh Hanh boss-AI slice: boss HP cap, blink, slash fan, tier-gated meteor/void shots, Time Stop, skill lock, pull, black-hole pool, enrage, hostile projectiles and hazard damage.
-- [ ] Match active skills and class mechanics to the original source; implement hidden-boss casts, tier-9+ boss skills, elemental effects/debuffs, boss immunity windows and advanced hit effects.
+- [x] Add source-shaped warning/active painters for all six legacy boss hazard families (`blast`, `bolt`, `dash`, `clone`, `beam`, `pool`), including the rotating gravity-pool vortex and directional telegraphs.
+- [x] Connect the tier-9 `Phán Quyết Địa Ngục` cast to the runtime: three radius-52 blast warnings, 1.1-second telegraph, source-scaled damage and one-hit impact resolution.
+- [ ] Port tier 10–17, tier 19–300, all special/apex effect bodies, hidden-boss casts, elemental effects/debuffs, boss immunity windows and advanced hit effects.
 
-**Gate:** nine-class selection, basic touch movement, melee/ranged basic attacks, first-pass active-skill controls and the named Dinh Hanh boss baseline are connected. Source-faithful class abilities, tier-9+ and hidden-boss mechanics, full gameplay UI and the remaining combat behaviors remain open.
+**Gate:** nine-class selection, basic touch movement, melee/ranged basic attacks, first-pass active-skill controls, the named Dinh Hanh boss baseline, the six-family hazard painter and the first tier-9 blast are connected. Exact visual parity, higher-tier/hidden-boss effect bodies, class-skill parity, full gameplay UI and the remaining combat behaviors remain open.
 
 ### Phase 4 — Items, economy, stages and long-term progression
 - [x] Port rarity multipliers, weapon/armor generation, item values, set metadata, gem definitions and socket counts.
@@ -392,7 +394,8 @@ The WGPU renderer already had a native surface, strict mobile instance backend f
 The source inventory and subsystem map exist, but the following source-to-Rust behavior work is deliberately not marked complete until each legacy rule has been read, ported and covered by parity tests:
 
 - [x] Extract the tier-9+ boss skill catalog and unlock schedule into `src/game/boss.rs`: 9 early casts, 82 tier-19–100 mechanic/element entries, 22 special entries and 176 tier-101–300 apex entries (289 executable catalog entries total).
-- [ ] Port the effect body for each catalog entry, hidden-boss casts, elemental status application, immunity windows, hazard timing and special boss transitions.
+- [x] Port the tier-9 `Phán Quyết Địa Ngục` blast body and its warning/impact timing into the runtime; add the native six-family hazard painter.
+- [ ] Port the effect body for each remaining catalog entry, hidden-boss casts, elemental status application, immunity windows, hazard timing and special boss transitions.
 - [ ] Extract stage-specific events, market/NPC interaction conditions, challenge-mode timing/scoring and score-submission validation.
 - [ ] Extract the full special-class transformation family, including gates, timers, absorbed/stolen abilities and associated UI state.
 - [ ] Specify server WebSocket presence messages separately from PeerJS/WebRTC lobby and co-op snapshots, including reconnect and authority rules.
