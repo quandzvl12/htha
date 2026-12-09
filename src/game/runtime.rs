@@ -1727,13 +1727,17 @@ impl GameSession {
         };
 
         for _ in 0..22 {
+            let lifetime_seconds = 0.22 + self.next_random() * 0.33;
+            let radius = 1.6 + self.next_random() * 2.4;
+            let velocity_x = self.next_random() * 140.0 - 70.0;
+            let velocity_y = self.next_random() * 140.0 - 70.0;
             self.curse_particles.push(BossCurseParticle {
                 position: self.position,
                 age_seconds: 0.0,
-                lifetime_seconds: 0.22 + self.next_random() * 0.33,
-                radius: 1.6 + self.next_random() * 2.4,
-                velocity_x: self.next_random() * 140.0 - 70.0,
-                velocity_y: self.next_random() * 140.0 - 70.0,
+                lifetime_seconds,
+                radius,
+                velocity_x,
+                velocity_y,
             });
         }
     }
