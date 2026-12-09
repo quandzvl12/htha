@@ -159,6 +159,7 @@ pub struct HakaiOrb {
 pub enum HostileProjectileKind {
     Standard,
     VoidOrb,
+    BossSlash,
 }
 
 /// A hostile projectile emitted by boss attacks. Collision uses the same swept
@@ -172,6 +173,7 @@ pub struct HostileProjectile {
     pub damage: f64,
     pub radius: f64,
     pub(crate) remaining_seconds: f64,
+    pub(crate) boomerang_remaining: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -955,6 +957,14 @@ impl GameSession {
         let mut in_flight = Vec::with_capacity(pending.len());
 
         for mut projectile in pending {
+            if let Some(remaining) = projectile.boomerang_remaining.as_mut() {
+                *remaining -= dt;
+                if *remaining <= 0.0 {
+                    projectile.velocity_x = -projectile.velocity_x;
+                    projectile.velocity_y = -projectile.velocity_y;
+                    projectile.boomerang_remaining = None;
+                }
+            }
             let start = projectile.position;
             projectile.position.x += projectile.velocity_x * dt;
             projectile.position.y += projectile.velocity_y * dt;
@@ -1716,6 +1726,24 @@ impl GameSession {
                     }
                     "Lời Nguyền Suy Kiệt" => apply_curse_after_base_cast = true,
                     "Gọi Hồn Quân Đoàn" => self.spawn_boss_minions(tier),
+                    "Lưỡi Hái Quay Vòng" => {
+                        // The tier-6+ player pull is complete before this AIM is sampled.
+                        let aim = (self.position.y - boss_position.y)
+                            .atan2(self.position.x - boss_position.x);
+                        for index in -2..=2 {
+                            let angle = aim + index as f64 * 0.28;
+                            self.spawn_hostile_projectile_with_behavior(
+                                boss_position,
+                                angle,
+                                210.0,
+                                10.0,
+                                damage * 0.9 * rules.damage_scale,
+                                3.8,
+                                HostileProjectileKind::BossSlash,
+                                Some(1.9),
+                            );
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -1820,6 +1848,22 @@ impl GameSession {
         lifetime: f64,
         kind: HostileProjectileKind,
     ) {
+        self.spawn_hostile_projectile_with_behavior(
+            origin, angle, speed, radius, damage, lifetime, kind, None,
+        );
+    }
+
+    fn spawn_hostile_projectile_with_behavior(
+        &mut self,
+        origin: Position,
+        angle: f64,
+        speed: f64,
+        radius: f64,
+        damage: f64,
+        lifetime: f64,
+        kind: HostileProjectileKind,
+        boomerang_seconds: Option<f64>,
+    ) {
         self.hostile_projectiles.push(HostileProjectile {
             kind,
             position: origin,
@@ -1828,6 +1872,7 @@ impl GameSession {
             damage,
             radius,
             remaining_seconds: lifetime,
+            boomerang_remaining: boomerang_seconds,
         });
     }
 
@@ -3177,6 +3222,7 @@ mod tests {
             damage: 1_000.0,
             radius: 8.0,
             remaining_seconds: 1.0,
+            boomerang_remaining: None,
         });
         game.update(0.1, FrameInput::default());
         assert_eq!(game.state, RunState::Defeated);
