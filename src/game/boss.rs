@@ -313,7 +313,7 @@ mod tests {
             .any(|skill| skill.name == "Thiên La Địa Võng"));
         assert!(special
             .iter()
-            .any(|skill| skill.name == "Hải Triều Năng Lượng"));
+            .any(|skill| skill.name == "Hư Vô Nuốt Chửng"));
     }
 
     #[test]
