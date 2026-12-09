@@ -566,6 +566,16 @@ impl Game {
                     BossHazardVisualKind::Pool { gravity: false },
                     Rgba::rgb(125, 255, 74),
                 ),
+                BossHazardKind::Beam {
+                    angle_radians,
+                    angular_speed,
+                } => (
+                    BossHazardVisualKind::Beam {
+                        angle_radians: angle_radians as f32,
+                        angular_speed: angular_speed as f32,
+                    },
+                    Rgba::rgb(255, 59, 107),
+                ),
             };
             draw_boss_hazard_visual(
                 frame,
