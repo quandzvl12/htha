@@ -562,6 +562,10 @@ impl Game {
                     BossHazardVisualKind::Pool { gravity: true },
                     Rgba::rgb(164, 117, 208),
                 ),
+                BossHazardKind::ToxicPool => (
+                    BossHazardVisualKind::Pool { gravity: false },
+                    Rgba::rgb(125, 255, 74),
+                ),
             };
             draw_boss_hazard_visual(
                 frame,
