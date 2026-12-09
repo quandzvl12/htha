@@ -323,11 +323,17 @@ mod tests {
 
         assert_eq!(apex.len(), 22 * 8);
         assert_eq!(
-            apex.iter().map(|skill| skill.name).collect::<std::collections::HashSet<_>>().len(),
+            apex.iter()
+                .map(|skill| skill.name)
+                .collect::<std::collections::HashSet<_>>()
+                .len(),
             22
         );
         assert_eq!(
-            apex.iter().map(|skill| skill.element).collect::<std::collections::HashSet<_>>().len(),
+            apex.iter()
+                .map(|skill| skill.element)
+                .collect::<std::collections::HashSet<_>>()
+                .len(),
             8
         );
         assert_eq!(
