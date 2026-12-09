@@ -584,15 +584,19 @@ mod tests {
             item.warning_duration = 1.0;
             item.warning_remaining = warning_remaining;
             draw_boss_hazard_visual(&mut frame, item);
-            frame.finish().commands.into_iter().find_map(|command| match command {
-                DrawCommand::Line { start, end, .. }
-                    if start == [180.0, 320.0]
-                        && (end[0] - start[0]).hypot(end[1] - start[1]) > 1_000.0 =>
-                {
-                    Some(end)
-                }
-                _ => None,
-            })
+            frame
+                .finish()
+                .commands
+                .into_iter()
+                .find_map(|command| match command {
+                    DrawCommand::Line { start, end, .. }
+                        if start == [180.0, 320.0]
+                            && (end[0] - start[0]).hypot(end[1] - start[1]) > 1_000.0 =>
+                    {
+                        Some(end)
+                    }
+                    _ => None,
+                })
         };
 
         let warning_early = endpoint(0.2, 0.8).expect("warning beam line");
