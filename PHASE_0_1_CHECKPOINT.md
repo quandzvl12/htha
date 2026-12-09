@@ -70,10 +70,12 @@ A direct count of the executable arrays in legacy `index.html` corrected two sta
 
 - Added `src/render/actors/boss_hazards.rs` with warning and active render paths for `blast`, horizontal/vertical `bolt`, `dash`, `clone`, rotating `beam`, normal `pool` and gravity `pool`.
 - Added per-hazard animation clocks and an explicit `BossHazardKind` so visual kind, collision policy and color are not inferred from a single circle.
-- Connected the legacy tier-9 `Phán Quyết Địa Ngục` catalog entry to a live runtime cast: three radius-52 blast areas, 1.1-second warnings, damage multiplier 1.6 × catalog scale, and one impact per blast. The first blast is centered on the player, matching the source branch.
-- Connected tier-10 `Thiên Lôi Phạt`: three full-height vertical lightning lanes, 22px half-width, 1.0-second warnings, damage multiplier 1.4 × catalog scale, and X-axis lane collision. The first lane is centered on the player's X coordinate.
-- The current live runtime now emits tier-9 blasts, tier-10 lightning lanes and the gravity pool. Other hazard painter shapes are renderer-ready but do not yet have all their originating boss mechanics wired into runtime; this is not full boss-skill parity.
-- CI for commit `c16f1a29c7eb512b4ed782e3a05a66a0f97d2023` (run `48317832009`) passed formatting, **232 tests passed / 0 failed**, and `cargo check --all-targets`.
+- Connected tier-9 `Phán Quyết Địa Ngục`: three radius-52 blast areas, 1.1-second warnings, damage multiplier 1.6 × catalog scale, and one impact per blast.
+- Connected tier-10 `Thiên Lôi Phạt`: three full-height vertical lightning lanes, 22px half-width, 1.0-second warnings, damage multiplier 1.4 × catalog scale and X-axis lane collision.
+- Connected tier-11 `Vòng Vây Tử Thần`: 22 ring slots with three consecutive gaps and 19 inward-moving pink void-orbs, radius 6, speed 85, damage multiplier 0.7 × catalog scale and 3.3-second lifetime. Added a native void-orb painter matching the legacy filled orb, colored glow and white highlight.
+- Connected tier-12 `Đầm Độc Vĩnh Cửu`: three radius-48 toxic pools, 0.8-second warnings, 7-second lifetime, damage multiplier 0.35 × catalog scale, periodic damage every 0.4 seconds and no pull. The normal pool painter now avoids the gravity vortex/core reserved for `g=1` pools.
+- The live runtime also retains the earlier gravity-pool hazard. Other hazard painter shapes still do not have all originating boss mechanics wired into runtime; this is not full boss-skill parity.
+- CI for commit `742a522f5b908e628646fab784bcf35c7ddd6462` (run `48325393288`) passed formatting, **238 tests passed / 0 failed**, and `cargo check --all-targets`.
 
 ## CI evidence
 
@@ -82,6 +84,7 @@ A direct count of the executable arrays in legacy `index.html` corrected two sta
 - The boss catalog metadata and tests passed at commit `ec789dbeb8ba19d5a5c202397471505d56856e35` (run `48313653342`): `cargo fmt --all -- --check` passed, **225 tests passed / 0 failed**, and `cargo check --all-targets` passed.
 - The hazard painter + tier-9 runtime checkpoint passed at commit `c4ca4fa8f948aa05218de35d61150e33b43e0d8b` (run `48316749154`): formatting passed, **231 tests passed / 0 failed**, and `cargo check --all-targets` passed.
 - Tier-10 lightning-lane runtime and collision tests passed at commit `c16f1a29c7eb512b4ed782e3a05a66a0f97d2023` (run `48317832009`): formatting passed, **232 tests passed / 0 failed**, and `cargo check --all-targets` passed.
+- Tier-11 void-orb ring and tier-12 toxic-pool runtime/rendering passed at commit `742a522f5b908e628646fab784bcf35c7ddd6462` (run `48325393288`): formatting passed, **238 tests passed / 0 failed**, and `cargo check --all-targets` passed.
 - Desktop CI does not establish Android APK signing/installability, Vulkan device startup, iOS cross-compilation, Metal rendering, font availability or lifecycle correctness.
 
 ## Next implementation order
@@ -90,7 +93,7 @@ A direct count of the executable arrays in legacy `index.html` corrected two sta
 2. Finish G1 reliability: run CI for the focus-restoration patch; make the mobile font/resource resolution contract concrete; add rendered layout/overflow checks; verify input, safe area, resize and lifecycle on devices.
 3. Build the native asset provider and manifest before porting more art. Do not add placeholder sprite assets to claim visual progress.
 4. Start the world renderer (ground/theme/props/decor/culling/depth/light/fog/minimap) and connect it to the live frame.
-5. Continue tier-11–17 boss effects using the hazard painter, then add source-faithful animation state to live actors. Connect actor animation clips only after the world/asset pipeline can load and present real game resources.
+5. Continue tier-13–17 boss effects using the hazard painter, then add source-faithful animation state to live actors. Connect actor animation clips only after the world/asset pipeline can load and present real game resources.
 
 ## Acceptance rule
 
