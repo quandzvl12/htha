@@ -1938,6 +1938,8 @@ mod tests {
             position: crate::game::enemy::Position { x: 240.0, y: 280.0 },
             radius: 150.0,
             warning_seconds: 0.8,
+            warning_duration_seconds: 0.8,
+            elapsed_seconds: 0.0,
             remaining_seconds: 3.0,
             damage: 25.0,
             tick_seconds: 0.0,
@@ -1953,7 +1955,11 @@ mod tests {
                 remaining_seconds: 2.0,
             });
         let frame = game.build_frame(viewport);
-        assert!(frame.commands.len() > 15);
+        assert!(frame.commands.len() > 30);
+        assert!(frame.commands.iter().any(|command| matches!(
+            command,
+            crate::render::frame::DrawCommand::Arc { .. }
+        )));
     }
 
     #[test]
