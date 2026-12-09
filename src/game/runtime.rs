@@ -166,7 +166,7 @@ pub struct HostileProjectile {
     pub(crate) remaining_seconds: f64,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BossHazardKind {
     /// One-shot circular impact with a telegraphed warning.
     Blast,
