@@ -957,13 +957,16 @@ impl GameSession {
         let mut in_flight = Vec::with_capacity(pending.len());
 
         for mut projectile in pending {
-            if let Some(remaining) = projectile.boomerang_remaining.as_mut() {
+            let should_reverse = if let Some(remaining) = projectile.boomerang_remaining.as_mut() {
                 *remaining -= dt;
-                if *remaining <= 0.0 {
-                    projectile.velocity_x = -projectile.velocity_x;
-                    projectile.velocity_y = -projectile.velocity_y;
-                    projectile.boomerang_remaining = None;
-                }
+                *remaining <= 0.0
+            } else {
+                false
+            };
+            if should_reverse {
+                projectile.velocity_x = -projectile.velocity_x;
+                projectile.velocity_y = -projectile.velocity_y;
+                projectile.boomerang_remaining = None;
             }
             let start = projectile.position;
             projectile.position.x += projectile.velocity_x * dt;
