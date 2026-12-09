@@ -1559,12 +1559,13 @@ impl GameSession {
                         let gap_start = (self.next_random() * PROJECTILE_COUNT as f64) as usize;
                         let projectile_damage = damage * 0.7 * rules.damage_scale;
                         for projectile_index in 0..PROJECTILE_COUNT {
-                            if (projectile_index + PROJECTILE_COUNT - gap_start) % PROJECTILE_COUNT < 3
+                            if (projectile_index + PROJECTILE_COUNT - gap_start) % PROJECTILE_COUNT
+                                < 3
                             {
                                 continue;
                             }
-                            let angle =
-                                projectile_index as f64 * std::f64::consts::TAU / PROJECTILE_COUNT as f64;
+                            let angle = projectile_index as f64 * std::f64::consts::TAU
+                                / PROJECTILE_COUNT as f64;
                             let origin = Position {
                                 x: self.position.x + angle.cos() * 170.0,
                                 y: self.position.y + angle.sin() * 170.0,
@@ -2586,16 +2587,14 @@ mod tests {
             let distance = dx.hypot(dy);
             assert!((distance - 170.0).abs() < 1e-8);
             let angle = dy.atan2(dx).rem_euclid(std::f64::consts::TAU);
-            let slot = ((angle / std::f64::consts::TAU * RING_SLOTS as f64).round()
-                as usize)
-                % RING_SLOTS;
+            let slot =
+                ((angle / std::f64::consts::TAU * RING_SLOTS as f64).round() as usize) % RING_SLOTS;
             occupied[slot] = true;
 
             let speed = orb.velocity_x.hypot(orb.velocity_y);
             assert!((speed - 85.0).abs() < 1e-8);
-            let toward_player =
-                orb.velocity_x * (player.x - orb.position.x)
-                    + orb.velocity_y * (player.y - orb.position.y);
+            let toward_player = orb.velocity_x * (player.x - orb.position.x)
+                + orb.velocity_y * (player.y - orb.position.y);
             assert!(toward_player > 0.0);
             assert_eq!(orb.radius, 6.0);
             assert!((orb.damage - boss_damage * 0.7 * scale).abs() < 1e-8);
@@ -2604,9 +2603,8 @@ mod tests {
 
         let missing = occupied.iter().filter(|occupied| !**occupied).count();
         assert_eq!(missing, 3);
-        assert!((0..RING_SLOTS).any(|start| {
-            (0..3).all(|offset| !occupied[(start + offset) % RING_SLOTS])
-        }));
+        assert!((0..RING_SLOTS)
+            .any(|start| (0..3).all(|offset| !occupied[(start + offset) % RING_SLOTS])));
     }
 
     #[test]
