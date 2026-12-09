@@ -1,6 +1,7 @@
 mod state;
 
 pub mod achievements;
+pub mod boss;
 pub mod character;
 pub mod class_skills;
 pub mod combat;
