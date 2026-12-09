@@ -71,8 +71,9 @@ A direct count of the executable arrays in legacy `index.html` corrected two sta
 - Added `src/render/actors/boss_hazards.rs` with warning and active render paths for `blast`, horizontal/vertical `bolt`, `dash`, `clone`, rotating `beam`, normal `pool` and gravity `pool`.
 - Added per-hazard animation clocks and an explicit `BossHazardKind` so visual kind, collision policy and color are not inferred from a single circle.
 - Connected the legacy tier-9 `Phán Quyết Địa Ngục` catalog entry to a live runtime cast: three radius-52 blast areas, 1.1-second warnings, damage multiplier 1.6 × catalog scale, and one impact per blast. The first blast is centered on the player, matching the source branch.
-- The current live runtime still emits only the tier-9 blast and the gravity pool. The other five hazard painter shapes are renderer-ready but do not yet have their originating boss mechanics wired into runtime; this is not full boss-skill parity.
-- CI for commit `c4ca4fa8f948aa05218de35d61150e33b43e0d8b` (run `48316749154`) passed formatting, **231 tests passed / 0 failed**, and `cargo check --all-targets`.
+- Connected tier-10 `Thiên Lôi Phạt`: three full-height vertical lightning lanes, 22px half-width, 1.0-second warnings, damage multiplier 1.4 × catalog scale, and X-axis lane collision. The first lane is centered on the player's X coordinate.
+- The current live runtime now emits tier-9 blasts, tier-10 lightning lanes and the gravity pool. Other hazard painter shapes are renderer-ready but do not yet have all their originating boss mechanics wired into runtime; this is not full boss-skill parity.
+- CI for commit `c16f1a29c7eb512b4ed782e3a05a66a0f97d2023` (run `48317832009`) passed formatting, **232 tests passed / 0 failed**, and `cargo check --all-targets`.
 
 ## CI evidence
 
@@ -80,6 +81,7 @@ A direct count of the executable arrays in legacy `index.html` corrected two sta
 - The Android focus-restoration change passed CI at commit `3cfe914116fa739b009e87671fc0ff4657b3b107` (run `48311784683`).
 - The boss catalog metadata and tests passed at commit `ec789dbeb8ba19d5a5c202397471505d56856e35` (run `48313653342`): `cargo fmt --all -- --check` passed, **225 tests passed / 0 failed**, and `cargo check --all-targets` passed.
 - The hazard painter + tier-9 runtime checkpoint passed at commit `c4ca4fa8f948aa05218de35d61150e33b43e0d8b` (run `48316749154`): formatting passed, **231 tests passed / 0 failed**, and `cargo check --all-targets` passed.
+- Tier-10 lightning-lane runtime and collision tests passed at commit `c16f1a29c7eb512b4ed782e3a05a66a0f97d2023` (run `48317832009`): formatting passed, **232 tests passed / 0 failed**, and `cargo check --all-targets` passed.
 - Desktop CI does not establish Android APK signing/installability, Vulkan device startup, iOS cross-compilation, Metal rendering, font availability or lifecycle correctness.
 
 ## Next implementation order
@@ -88,7 +90,7 @@ A direct count of the executable arrays in legacy `index.html` corrected two sta
 2. Finish G1 reliability: run CI for the focus-restoration patch; make the mobile font/resource resolution contract concrete; add rendered layout/overflow checks; verify input, safe area, resize and lifecycle on devices.
 3. Build the native asset provider and manifest before porting more art. Do not add placeholder sprite assets to claim visual progress.
 4. Start the world renderer (ground/theme/props/decor/culling/depth/light/fog/minimap) and connect it to the live frame.
-5. Continue tier-10–17 boss effects using the hazard painter, then add source-faithful animation state to live actors. Connect actor animation clips only after the world/asset pipeline can load and present real game resources.
+5. Continue tier-11–17 boss effects using the hazard painter, then add source-faithful animation state to live actors. Connect actor animation clips only after the world/asset pipeline can load and present real game resources.
 
 ## Acceptance rule
 
