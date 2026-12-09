@@ -105,7 +105,8 @@ There are also dynamically generated account/profile/rune keys and a separate gu
 - [x] Connect the first named Dinh Hanh boss-AI slice: boss HP cap, blink, slash fan, tier-gated meteor/void shots, Time Stop, skill lock, pull, black-hole pool, enrage, hostile projectiles and hazard damage.
 - [x] Add source-shaped warning/active painters for all six legacy boss hazard families (`blast`, `bolt`, `dash`, `clone`, `beam`, `pool`), including the rotating gravity-pool vortex and directional telegraphs.
 - [x] Connect the tier-9 `Phán Quyết Địa Ngục` cast to the runtime: three radius-52 blast warnings, 1.1-second telegraph, source-scaled damage and one-hit impact resolution.
-- [ ] Port tier 10–17, tier 19–300, all special/apex effect bodies, hidden-boss casts, elemental effects/debuffs, boss immunity windows and advanced hit effects.
+- [x] Connect the tier-10 `Thiên Lôi Phạt` cast to the runtime: three full-height vertical lightning lanes, 22px half-width, 1.0-second telegraph, source-scaled damage and X-axis lane collision.
+- [ ] Port tier 11–17, tier 19–300, all remaining special/apex effect bodies, hidden-boss casts, elemental effects/debuffs, boss immunity windows and advanced hit effects.
 
 **Gate:** nine-class selection, basic touch movement, melee/ranged basic attacks, first-pass active-skill controls, the named Dinh Hanh boss baseline, the six-family hazard painter and the first tier-9 blast are connected. Exact visual parity, higher-tier/hidden-boss effect bodies, class-skill parity, full gameplay UI and the remaining combat behaviors remain open.
 
@@ -395,6 +396,7 @@ The source inventory and subsystem map exist, but the following source-to-Rust b
 
 - [x] Extract the tier-9+ boss skill catalog and unlock schedule into `src/game/boss.rs`: 9 early casts, 82 tier-19–100 mechanic/element entries, 22 special entries and 176 tier-101–300 apex entries (289 executable catalog entries total).
 - [x] Port the tier-9 `Phán Quyết Địa Ngục` blast body and its warning/impact timing into the runtime; add the native six-family hazard painter.
+- [x] Port the tier-10 `Thiên Lôi Phạt` vertical lightning-lane body, full-height collision and warning timing.
 - [ ] Port the effect body for each remaining catalog entry, hidden-boss casts, elemental status application, immunity windows, hazard timing and special boss transitions.
 - [ ] Extract stage-specific events, market/NPC interaction conditions, challenge-mode timing/scoring and score-submission validation.
 - [ ] Extract the full special-class transformation family, including gates, timers, absorbed/stolen abilities and associated UI state.
