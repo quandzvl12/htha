@@ -1067,8 +1067,10 @@ impl GameSession {
     }
 
     pub fn curse_text_visual(&self) -> Option<(Position, f32)> {
-        (self.curse_message_remaining > 0.0)
-            .then_some((self.curse_message_position, self.curse_message_remaining as f32))
+        (self.curse_message_remaining > 0.0).then_some((
+            self.curse_message_position,
+            self.curse_message_remaining as f32,
+        ))
     }
 
     pub fn curse_remaining_seconds(&self) -> f64 {
