@@ -3001,6 +3001,8 @@ mod tests {
         game.update_curse_visuals(0.56);
         assert!(game.curse_particles().is_empty());
         assert!(game.curse_text_visual().is_some());
+        game.update_curse_visuals(0.45);
+        assert!(game.curse_text_visual().is_none());
 
         game.update_ability_timers(7.99);
         assert!(game.combat.vulnerable);
