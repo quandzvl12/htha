@@ -264,7 +264,13 @@ pub fn draw_boss_hazard_visual(frame: &mut FrameBuilder, visual: BossHazardVisua
             angle_radians,
             angular_speed,
         } => {
-            let angle = angle_radians + angular_speed * visual.elapsed_seconds;
+            // The legacy beam angle advances only after its warning timer expires.
+            let active_seconds = if warning {
+                0.0
+            } else {
+                (visual.elapsed_seconds - visual.warning_duration).max(0.0)
+            };
+            let angle = angle_radians + angular_speed * active_seconds;
             let end = [
                 visual.center[0] + angle.cos() * 1200.0,
                 visual.center[1] + angle.sin() * 1200.0,
