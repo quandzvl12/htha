@@ -2986,6 +2986,71 @@ mod tests {
     }
 
     #[test]
+    fn tier_fifteen_boss_cast_summons_two_regular_enemies() {
+        let mut game = session(ClassId::Warrior);
+        game.progression.stage = 150;
+        game.spawn_wave();
+        assert_eq!(game.enemies.len(), 1);
+        assert_eq!(game.enemies[0].model.boss_tier, 15);
+
+        game.cast_boss_skill(0);
+
+        let minions: Vec<_> = game
+            .enemies
+            .iter()
+            .filter(|enemy| !enemy.model.is_boss && !enemy.combat.dead)
+            .collect();
+        assert_eq!(minions.len(), 2);
+        for minion in minions {
+            assert!(super::super::enemy::EnemyKind::NORMAL_ORDER.contains(&minion.model.kind));
+            assert!(minion.model.hp > 0);
+            assert!(minion.model.speed > 0.0);
+        }
+    }
+
+    #[test]
+    fn boss_legion_call_never_exceeds_six_living_regular_minions() {
+        let mut game = session(ClassId::Warrior);
+        game.progression.stage = 150;
+        game.spawn_wave();
+
+        for index in 0..5 {
+            let rolls = SpawnRolls {
+                angle: 0.1 * index as f64,
+                distance: 0.5,
+                elite: 0.99,
+                last_attack: 0.5,
+            };
+            let (model, _) = spawn_enemy(
+                game.progression.stage,
+                false,
+                index,
+                None,
+                game.position,
+                game.world,
+                game.world,
+                rolls,
+            );
+            game.enemies.push(RuntimeEnemy::from_model(model));
+        }
+        assert_eq!(
+            game.enemies
+                .iter()
+                .filter(|enemy| !enemy.model.is_boss && !enemy.combat.dead)
+                .count(),
+            5
+        );
+
+        game.spawn_boss_minions(15);
+        let alive_minions = game
+            .enemies
+            .iter()
+            .filter(|enemy| !enemy.model.is_boss && !enemy.combat.dead)
+            .count();
+        assert_eq!(alive_minions, 6);
+    }
+
+    #[test]
     fn tier_fourteen_curse_sets_eight_second_statuses_and_emits_twenty_two_particles() {
         let mut game = session(ClassId::Warrior);
         game.progression.stage = 140;
