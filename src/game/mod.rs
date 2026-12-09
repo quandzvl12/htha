@@ -36,7 +36,7 @@ use crate::{
 use self::{
     character::{definition, ClassId},
     progression::{current_stage_name, dungeon_number, MAX_DUNGEONS, MAX_PLAYER_LEVEL},
-    runtime::{GameSession, RunState},
+    runtime::{BossHazardKind, GameSession, RunState},
     state::Screen,
 };
 
@@ -548,17 +548,27 @@ impl Game {
         }
 
         for hazard in &session.boss_hazards {
+            let (kind, color) = match hazard.kind {
+                BossHazardKind::Blast => (
+                    BossHazardVisualKind::Blast,
+                    Rgba::rgb(255, 106, 42),
+                ),
+                BossHazardKind::GravityPool => (
+                    BossHazardVisualKind::Pool { gravity: true },
+                    Rgba::rgb(164, 117, 208),
+                ),
+            };
             draw_boss_hazard_visual(
                 frame,
                 BossHazardVisual {
-                    kind: BossHazardVisualKind::Pool { gravity: true },
+                    kind,
                     center: [hazard.position.x as f32, hazard.position.y as f32],
                     radius: hazard.radius as f32,
                     warning_remaining: hazard.warning_seconds as f32,
                     warning_duration: hazard.warning_duration_seconds as f32,
                     elapsed_seconds: hazard.elapsed_seconds as f32,
                     remaining_seconds: hazard.remaining_seconds as f32,
-                    color: Rgba::rgb(164, 117, 208),
+                    color,
                 },
             );
         }
@@ -1935,6 +1945,7 @@ mod tests {
         game.update(0.016, FrameInput::new(true, [0.0, 0.0]), viewport);
         let session = game.session.as_mut().unwrap();
         session.boss_hazards.push(crate::game::runtime::BossHazard {
+            kind: BossHazardKind::GravityPool,
             position: crate::game::enemy::Position { x: 240.0, y: 280.0 },
             radius: 150.0,
             warning_seconds: 0.8,
@@ -1943,6 +1954,7 @@ mod tests {
             remaining_seconds: 3.0,
             damage: 25.0,
             tick_seconds: 0.0,
+            has_hit_player: false,
         });
         session
             .hostile_projectiles
