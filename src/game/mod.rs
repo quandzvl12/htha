@@ -655,6 +655,26 @@ impl Game {
             frame.circle(player, 17.0, Rgba::rgb(255, 205, 70));
             frame.circle_outline(player, 20.0, 3.0, Rgba::rgb(255, 255, 255));
         }
+        for particle in session.curse_particles() {
+            let fade = (1.0 - particle.age_seconds / particle.lifetime_seconds).clamp(0.0, 1.0)
+                as f32;
+            frame.circle(
+                [particle.position.x as f32, particle.position.y as f32],
+                particle.radius as f32,
+                Rgba::new(194.0 / 255.0, 123.0 / 255.0, 1.0, fade),
+            );
+        }
+        if let Some((position, remaining)) = session.curse_text_visual() {
+            let elapsed = 1.0 - remaining;
+            frame.text(
+                "NGUYỀN: nhận +25% sát thương, gây -20%",
+                [position.x as f32, position.y as f32 - elapsed * 24.0],
+                12.0,
+                Rgba::new(194.0 / 255.0, 123.0 / 255.0, 1.0, remaining),
+                TextAlign::Center,
+            );
+        }
+
         draw_slime_mode_status(frame, player, animation_time, session.slime_mode());
         for visual in skill_visuals {
             if visual.kind == SkillVisualKind::ArcherRain {
