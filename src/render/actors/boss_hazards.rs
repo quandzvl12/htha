@@ -136,6 +136,14 @@ pub fn draw_boss_hazard_visual(frame: &mut FrameBuilder, visual: BossHazardVisua
                 if warning { 1.8 } else { 2.2 },
                 tint(if warning { 0.72 } else { 0.60 }),
             );
+            if warning {
+                frame.circle_outline(
+                    visual.center,
+                    radius * (0.48 + warning_progress * 0.32),
+                    1.0,
+                    tint(0.42 + pulse * 0.24),
+                );
+            }
             if !warning {
                 frame.circle(
                     visual.center,
@@ -269,6 +277,15 @@ pub fn draw_boss_hazard_visual(frame: &mut FrameBuilder, visual: BossHazardVisua
                     tint(0.24 + pulse * 0.16),
                 );
                 frame.line(visual.center, end, 1.0, tint(0.76));
+                frame.circle_outline(visual.center, visual.radius * 1.4, 1.4, tint(0.72));
+                frame.circle(
+                    [
+                        visual.center[0] + angle.cos() * 160.0,
+                        visual.center[1] + angle.sin() * 160.0,
+                    ],
+                    visual.radius * 0.55,
+                    tint(0.62),
+                );
             } else {
                 frame.line(
                     visual.center,
@@ -331,6 +348,35 @@ fn draw_bolt_lane(
         core_size,
         tint(if warning { 0.20 } else { 0.88 }),
     );
+    if warning {
+        if horizontal {
+            frame.line(
+                [center[0] - length * 0.5, center[1] - half_width],
+                [center[0] + length * 0.5, center[1] - half_width],
+                1.5,
+                tint(0.74),
+            );
+            frame.line(
+                [center[0] - length * 0.5, center[1] + half_width],
+                [center[0] + length * 0.5, center[1] + half_width],
+                1.5,
+                tint(0.74),
+            );
+        } else {
+            frame.line(
+                [center[0] - half_width, center[1] - length * 0.5],
+                [center[0] - half_width, center[1] + length * 0.5],
+                1.5,
+                tint(0.74),
+            );
+            frame.line(
+                [center[0] + half_width, center[1] - length * 0.5],
+                [center[0] + half_width, center[1] + length * 0.5],
+                1.5,
+                tint(0.74),
+            );
+        }
+    }
     if !warning {
         frame.rectangle(
             if horizontal {
