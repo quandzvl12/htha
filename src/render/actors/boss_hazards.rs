@@ -595,10 +595,9 @@ mod tests {
     #[test]
     fn gravity_pool_emits_a_rotating_multi_ring_vortex() {
         let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
-        draw_boss_hazard_visual(
-            &mut frame,
-            visual(BossHazardVisualKind::Pool { gravity: true }),
-        );
+        let mut item = visual(BossHazardVisualKind::Pool { gravity: true });
+        item.warning_remaining = 0.0;
+        draw_boss_hazard_visual(&mut frame, item);
         let commands = frame.finish().commands;
         assert!(commands.len() >= 22);
         assert!(commands
