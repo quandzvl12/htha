@@ -5,6 +5,55 @@ use crate::render::{
     frame::{FrameBuilder, Rgba},
 };
 
+/// Visual families for hostile projectiles. Void-orbs keep the source glow and
+/// white specular highlight instead of reusing the generic red hit marker.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HostileProjectileVisualKind {
+    Standard,
+    VoidOrb,
+}
+
+/// Draw a hostile projectile. Movement/collision is owned by the gameplay runtime.
+pub fn draw_hostile_projectile(
+    frame: &mut FrameBuilder,
+    position: [f32; 2],
+    radius: f32,
+    kind: HostileProjectileVisualKind,
+) {
+    if !position.iter().all(|value| value.is_finite()) || !radius.is_finite() || radius <= 0.0 {
+        return;
+    }
+
+    match kind {
+        HostileProjectileVisualKind::Standard => {
+            frame.circle(position, radius, Rgba::rgb(235, 76, 102));
+            frame.circle_outline(
+                position,
+                radius + 1.5,
+                1.0,
+                Rgba::rgb(255, 190, 196),
+            );
+        }
+        HostileProjectileVisualKind::VoidOrb => {
+            let mut canvas = Canvas2D::new(frame);
+            canvas.save();
+            canvas.fill_radial_gradient(
+                position,
+                radius * 2.6,
+                Rgba::new(1.0, 0.31, 0.85, 0.52),
+                Rgba::new(1.0, 0.20, 0.75, 0.0),
+            );
+            canvas.fill_circle(position, radius, Rgba::rgb(255, 79, 216));
+            canvas.fill_circle(
+                [position[0] - radius * 0.30, position[1] - radius * 0.30],
+                (radius * 0.28).max(1.2),
+                Rgba::new(1.0, 1.0, 1.0, 0.94),
+            );
+            canvas.restore();
+        }
+    }
+}
+
 /// Draw the original archer arrow: brown shaft, steel arrowhead and green fletching.
 pub fn draw_arrow_projectile(frame: &mut FrameBuilder, position: [f32; 2], angle: f32, alpha: f32) {
     if !position.iter().all(|value| value.is_finite()) || !angle.is_finite() || !alpha.is_finite() {
@@ -47,6 +96,49 @@ pub fn draw_arrow_projectile(frame: &mut FrameBuilder, position: [f32; 2], angle
 mod tests {
     use super::*;
     use crate::render::frame::DrawCommand;
+
+    #[test]
+    fn void_orb_uses_source_pink_glow_and_white_highlight() {
+        let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
+        draw_hostile_projectile(
+            &mut frame,
+            [100.0, 80.0],
+            6.0,
+            HostileProjectileVisualKind::VoidOrb,
+        );
+        let commands = frame.finish().commands;
+        assert!(commands
+            .iter()
+            .any(|command| matches!(command, DrawCommand::RadialGradient { .. })));
+        assert!(commands
+            .iter()
+            .any(|command| matches!(command, DrawCommand::Circle { .. })));
+        assert_eq!(
+            commands
+                .iter()
+                .filter(|command| matches!(command, DrawCommand::Ellipse { .. }))
+                .count(),
+            0
+        );
+    }
+
+    #[test]
+    fn hostile_projectile_painter_rejects_invalid_geometry() {
+        let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
+        draw_hostile_projectile(
+            &mut frame,
+            [f32::NAN, 0.0],
+            6.0,
+            HostileProjectileVisualKind::VoidOrb,
+        );
+        draw_hostile_projectile(
+            &mut frame,
+            [0.0, 0.0],
+            f32::INFINITY,
+            HostileProjectileVisualKind::Standard,
+        );
+        assert!(frame.finish().commands.is_empty());
+    }
 
     #[test]
     fn arrow_uses_original_wood_steel_and_green_fletching_geometry() {
