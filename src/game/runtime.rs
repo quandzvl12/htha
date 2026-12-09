@@ -1760,9 +1760,7 @@ impl GameSession {
                 BossHazardKind::BoltVertical { length } => {
                     dx.abs() <= hazard.radius + 18.0 && dy.abs() <= length * 0.5 + 18.0
                 }
-                BossHazardKind::Blast
-                | BossHazardKind::GravityPool
-                | BossHazardKind::ToxicPool => {
+                BossHazardKind::Blast | BossHazardKind::GravityPool | BossHazardKind::ToxicPool => {
                     dx * dx + dy * dy <= (hazard.radius + 18.0).powi(2)
                 }
             };
