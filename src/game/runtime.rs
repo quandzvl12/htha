@@ -1484,6 +1484,44 @@ impl GameSession {
             (boss.position.y + dy / distance * travel).clamp(40.0, (world.height - 40.0).max(40.0));
     }
 
+    fn spawn_boss_minions(&mut self, tier: u32) {
+        let requested = (2 + tier.saturating_sub(15) / 4).min(4) as usize;
+        let mut alive = self
+            .enemies
+            .iter()
+            .filter(|enemy| {
+                !enemy.model.is_boss && !enemy.combat.dead && enemy.combat.hp > 0.0
+            })
+            .count();
+
+        for _ in 0..requested {
+            if alive >= 6 {
+                break;
+            }
+
+            let kind_index = (self.next_random() * 7.0).floor() as usize;
+            let rolls = SpawnRolls {
+                angle: self.next_random(),
+                distance: self.next_random(),
+                elite: self.next_random(),
+                last_attack: self.next_random() * 1000.0,
+            };
+            let (model, _) = spawn_enemy(
+                self.progression.stage,
+                false,
+                kind_index,
+                None,
+                self.position,
+                self.world,
+                self.world,
+                rolls,
+            );
+            self.enemies.push(RuntimeEnemy::from_model(model));
+            self.spawn_index += 1;
+            alive += 1;
+        }
+    }
+
     fn cast_boss_skill(&mut self, index: usize) {
         self.boss_blink(index, 230.0);
         let boss_position = self.enemies[index].model.position;
@@ -1679,6 +1717,7 @@ impl GameSession {
                         });
                     }
                     "Lời Nguyền Suy Kiệt" => apply_curse_after_base_cast = true,
+                    "Gọi Hồn Quân Đoàn" => self.spawn_boss_minions(tier),
                     _ => {}
                 }
             }
