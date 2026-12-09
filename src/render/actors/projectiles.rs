@@ -131,6 +131,7 @@ mod tests {
             [f32::NAN, 0.0],
             6.0,
             HostileProjectileVisualKind::VoidOrb,
+            Rgba::rgb(255, 79, 216),
         );
         draw_hostile_projectile(
             &mut frame,
