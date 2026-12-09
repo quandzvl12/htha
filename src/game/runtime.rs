@@ -206,6 +206,16 @@ pub struct BossHazard {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+pub struct BossCurseParticle {
+    pub position: Position,
+    pub age_seconds: f64,
+    pub lifetime_seconds: f64,
+    pub radius: f64,
+    velocity_x: f64,
+    velocity_y: f64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct GameSession {
     pub character: Character,
     pub combat: PlayerCombatState,
@@ -221,6 +231,11 @@ pub struct GameSession {
     pub projectiles: Vec<Projectile>,
     pub hostile_projectiles: Vec<HostileProjectile>,
     pub boss_hazards: Vec<BossHazard>,
+    curse_particles: Vec<BossCurseParticle>,
+    curse_remaining: f64,
+    vulnerability_remaining: f64,
+    curse_message_remaining: f64,
+    curse_message_position: Position,
     pub state: RunState,
     world: WorldBounds,
     game_time: f64,
@@ -276,6 +291,11 @@ impl GameSession {
             projectiles: Vec::new(),
             hostile_projectiles: Vec::new(),
             boss_hazards: Vec::new(),
+            curse_particles: Vec::new(),
+            curse_remaining: 0.0,
+            vulnerability_remaining: 0.0,
+            curse_message_remaining: 0.0,
+            curse_message_position: Position { x: 0.0, y: 0.0 },
             state: RunState::Active,
             world,
             game_time: 0.0,
@@ -323,6 +343,7 @@ impl GameSession {
         }
 
         self.game_time += dt;
+        self.update_curse_visuals(dt);
         self.damage_flash_remaining = (self.damage_flash_remaining - dt).max(0.0);
         self.time_stop_remaining = (self.time_stop_remaining - dt).max(0.0);
         self.skill_disabled_remaining = (self.skill_disabled_remaining - dt).max(0.0);
@@ -820,10 +841,11 @@ impl GameSession {
     ) -> super::combat::DamageResult {
         let result = {
             let enemy = &mut self.enemies[target_index];
+            let curse_scale = if self.curse_remaining > 0.0 { 0.8 } else { 1.0 };
             let result = damage_enemy(
                 &mut self.combat,
                 &mut enemy.combat,
-                amount,
+                amount * curse_scale,
                 critical_roll,
                 false,
                 false,
@@ -1040,6 +1062,23 @@ impl GameSession {
         self.damage_flash_remaining > 0.0
     }
 
+    pub fn curse_particles(&self) -> &[BossCurseParticle] {
+        &self.curse_particles
+    }
+
+    pub fn curse_text_visual(&self) -> Option<(Position, f32)> {
+        (self.curse_message_remaining > 0.0)
+            .then_some((self.curse_message_position, self.curse_message_remaining as f32))
+    }
+
+    pub fn curse_remaining_seconds(&self) -> f64 {
+        self.curse_remaining.max(0.0)
+    }
+
+    pub fn vulnerability_remaining_seconds(&self) -> f64 {
+        self.vulnerability_remaining.max(0.0)
+    }
+
     pub fn buff_visual_active(&self) -> bool {
         self.damage_boost_remaining > 0.0 || self.damage_reduction_remaining > 0.0
     }
@@ -1222,6 +1261,9 @@ impl GameSession {
         if self.damage_boost_remaining == 0.0 {
             self.damage_boost_multiplier = 1.0;
         }
+        self.curse_remaining = (self.curse_remaining - dt).max(0.0);
+        self.vulnerability_remaining = (self.vulnerability_remaining - dt).max(0.0);
+        self.combat.vulnerable = self.vulnerability_remaining > 0.0;
         if self.slime_active_form.is_some() {
             self.slime_form_remaining = (self.slime_form_remaining - dt).max(0.0);
             if self.slime_form_remaining == 0.0 {
@@ -1500,6 +1542,7 @@ impl GameSession {
         // It emits one centered blast plus two displaced blast warnings at tier 9.
         // The painter and runtime share this hazard descriptor; damage resolves only
         // once when the 1.1-second warning expires.
+        let mut apply_curse_after_base_cast = false;
         if tier >= 9 {
             if let Some(rules) = super::boss::cast_rules(tier) {
                 match rules.mandatory_latest_skill.name {
@@ -1633,6 +1676,7 @@ impl GameSession {
                             has_hit_player: false,
                         });
                     }
+                    "Lời Nguyền Suy Kiệt" => apply_curse_after_base_cast = true,
                     _ => {}
                 }
             }
@@ -1663,6 +1707,44 @@ impl GameSession {
                 self.state = RunState::Defeated;
             }
         }
+
+        // bossCastNew runs after the base boss hit in the legacy runtime.
+        if apply_curse_after_base_cast {
+            self.apply_boss_curse();
+        }
+    }
+
+    fn apply_boss_curse(&mut self) {
+        self.curse_remaining = 8.0;
+        self.vulnerability_remaining = 8.0;
+        self.combat.vulnerable = true;
+        self.curse_message_remaining = 1.0;
+        self.curse_message_position = Position {
+            x: self.position.x,
+            y: self.position.y - 40.0,
+        };
+
+        for _ in 0..22 {
+            self.curse_particles.push(BossCurseParticle {
+                position: self.position,
+                age_seconds: 0.0,
+                lifetime_seconds: 0.22 + self.next_random() * 0.33,
+                radius: 1.6 + self.next_random() * 2.4,
+                velocity_x: self.next_random() * 140.0 - 70.0,
+                velocity_y: self.next_random() * 140.0 - 70.0,
+            });
+        }
+    }
+
+    fn update_curse_visuals(&mut self, dt: f64) {
+        self.curse_message_remaining = (self.curse_message_remaining - dt).max(0.0);
+        for particle in &mut self.curse_particles {
+            particle.age_seconds += dt;
+            particle.position.x += particle.velocity_x * dt;
+            particle.position.y += particle.velocity_y * dt;
+        }
+        self.curse_particles
+            .retain(|particle| particle.age_seconds < particle.lifetime_seconds);
     }
 
     fn spawn_hostile_projectile(
