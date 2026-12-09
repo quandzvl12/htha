@@ -2599,7 +2599,7 @@ mod tests {
             assert!(toward_player > 0.0);
             assert_eq!(orb.radius, 6.0);
             assert!((orb.damage - boss_damage * 0.7 * scale).abs() < 1e-8);
-            assert!((orb.remaining_seconds() - 3.3).abs() < 1e-8);
+            assert!((orb.remaining_seconds - 3.3).abs() < 1e-8);
         }
 
         let missing = occupied.iter().filter(|occupied| !**occupied).count();
