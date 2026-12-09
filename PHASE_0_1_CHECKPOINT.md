@@ -28,7 +28,7 @@ This checkpoint supplements, rather than duplicates, `MIGRATION_PLAN.md` and `VI
 | World themes, ground, props, decor, camera and minimap | Inventory recorded | Native world generation and renderer are still missing. |
 | Named draw/render/FX/UI functions | Inventory recorded | Dynamic branches and each animation state still need acceptance captures. |
 | Current Rust modules and live draw path | Compared | Placeholder/fallback paths are explicitly listed. |
-| Boss catalog and hazard families | Partial | Tier-9+, apex catalog, hidden boss, immunity windows and each effect body need per-mechanic parity tests. |
+| Boss catalog and hazard families | Catalog metadata ported; effects partial | `src/game/boss.rs` now models all 289 executable entries and cast unlock/cap rules. Every effect body, hidden-boss branch, elemental debuff and hazard interaction still needs runtime port and parity tests. |
 | Random events and challenge mode | Partial | Event timing, interactions, score and submission edge cases need fixtures. |
 | Special-class states | Partial | Slime/Hakaishin behavior needs source-to-runtime verification, including persistence and all special abilities. |
 | Network protocols | Partial | Capture complete host/guest payload schemas and authority/reconnect rules separately for WebSocket and WebRTC. |
@@ -56,6 +56,15 @@ This checkpoint supplements, rather than duplicates, `MIGRATION_PLAN.md` and `VI
 
 - `src/lib.rs`: changed the focus event handling so Android immersive-sticky mode is re-applied when the native window regains focus. The existing behavior that clears held input on focus loss is retained.
 - This is a targeted code change for the previously reported system-navigation-bar problem. It still requires Android device verification; the code change alone is not proof the bar behavior is fixed on every Android build.
+
+## Boss catalog extraction update — 2026-12-09
+
+A direct count of the executable arrays in legacy `index.html` corrected two stale source comments:
+
+- `BOSS_SPECIAL_2` has 22 executable entries, not 20.
+- `BOSS_APEX_MECH` has 22 executable mechanisms, producing 176 mechanism/element combinations, not 160.
+- The complete executable tier-9+ catalog has 289 entries: 9 early casts, 82 tier-19–100 rotating entries, 22 special entries and 176 tier-101–300 apex entries. The tier-18 enrage marker has no cast function and is not counted.
+- Rust metadata and tests now live in `src/game/boss.rs`. This is catalog/unlock parity only; the skill effect bodies and hidden-boss runtime are still open.
 
 ## CI evidence
 
