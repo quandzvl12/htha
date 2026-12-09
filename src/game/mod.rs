@@ -16,6 +16,7 @@ use crate::{
     input::FrameInput,
     render::{
         actors::{
+            boss_hazards::{draw_boss_hazard_visual, BossHazardVisual, BossHazardVisualKind},
             enemies::draw_enemy_art,
             player::{draw_player_art, draw_player_art_with_slime_mode},
             projectiles::draw_arrow_projectile,
@@ -547,25 +548,17 @@ impl Game {
         }
 
         for hazard in &session.boss_hazards {
-            let center = [hazard.position.x as f32, hazard.position.y as f32];
-            let warning = hazard.warning_seconds > 0.0;
-            frame.circle(
-                center,
-                hazard.radius as f32,
-                if warning {
-                    Rgba::new(0.55, 0.22, 0.12, 0.18)
-                } else {
-                    Rgba::new(0.34, 0.12, 0.52, 0.26)
-                },
-            );
-            frame.circle_outline(
-                center,
-                hazard.radius as f32,
-                3.0,
-                if warning {
-                    Rgba::rgb(255, 170, 85)
-                } else {
-                    Rgba::rgb(175, 100, 245)
+            draw_boss_hazard_visual(
+                frame,
+                BossHazardVisual {
+                    kind: BossHazardVisualKind::Pool { gravity: true },
+                    center: [hazard.position.x as f32, hazard.position.y as f32],
+                    radius: hazard.radius as f32,
+                    warning_remaining: hazard.warning_seconds as f32,
+                    warning_duration: hazard.warning_duration_seconds as f32,
+                    elapsed_seconds: hazard.elapsed_seconds as f32,
+                    remaining_seconds: hazard.remaining_seconds as f32,
+                    color: Rgba::rgb(164, 117, 208),
                 },
             );
         }
