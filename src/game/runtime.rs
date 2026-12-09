@@ -2979,15 +2979,7 @@ mod tests {
         assert!((cursed_damage - normal_damage * 0.8).abs() < 1e-8);
 
         let hp_before = cursed.combat.hp;
-        let result = hurt_player(
-            &mut cursed.combat,
-            40.0,
-            0.0,
-            0.0,
-            0.99,
-            0.99,
-            0.99,
-        );
+        let result = hurt_player(&mut cursed.combat, 40.0, 0.0, 0.0, 0.99, 0.99, 0.99);
         assert!(matches!(
             result,
             DamageTaken::Survived { damage } if (damage - 50.0).abs() < 1e-8
