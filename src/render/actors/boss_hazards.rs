@@ -409,12 +409,7 @@ fn draw_pool(
     canvas.save();
 
     if gravity {
-        canvas.fill_radial_gradient(
-            center,
-            radius * 1.75,
-            tint(fill_alpha * 0.62),
-            tint(0.0),
-        );
+        canvas.fill_radial_gradient(center, radius * 1.75, tint(fill_alpha * 0.62), tint(0.0));
     }
     canvas.fill_circle(center, radius, tint(fill_alpha));
     canvas.stroke_circle(
@@ -428,23 +423,13 @@ fn draw_pool(
     if warning {
         let warning_radius = radius * visual.warning_progress();
         if warning_radius > f32::EPSILON {
-            canvas.stroke_circle(
-                center,
-                warning_radius,
-                1.8,
-                tint(warning_alpha),
-            );
+            canvas.stroke_circle(center, warning_radius, 1.8, tint(warning_alpha));
         }
     } else if gravity {
         let elapsed = visual.elapsed_seconds;
         let spin = elapsed * 2.1;
         let dark_core = radius * 0.24;
-        canvas.fill_radial_gradient(
-            center,
-            radius * 0.88,
-            tint(0.48),
-            tint(0.0),
-        );
+        canvas.fill_radial_gradient(center, radius * 0.88, tint(0.48), tint(0.0));
         canvas.fill_circle(center, dark_core, Rgba::new(0.025, 0.012, 0.05, 0.90));
         // Rotating vortex bands and orbiting particles are reserved for g=1 pools.
         for ring in 0..3 {
@@ -527,7 +512,11 @@ mod tests {
                 let command_count = frame.finish().commands.len();
                 let minimum = match kind {
                     BossHazardVisualKind::Pool { gravity: false } => {
-                        if warning_remaining > 0.0 { 3 } else { 2 }
+                        if warning_remaining > 0.0 {
+                            3
+                        } else {
+                            2
+                        }
                     }
                     _ => 4,
                 };
