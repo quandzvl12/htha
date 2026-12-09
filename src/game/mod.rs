@@ -549,10 +549,7 @@ impl Game {
 
         for hazard in &session.boss_hazards {
             let (kind, color) = match hazard.kind {
-                BossHazardKind::Blast => (
-                    BossHazardVisualKind::Blast,
-                    Rgba::rgb(255, 106, 42),
-                ),
+                BossHazardKind::Blast => (BossHazardVisualKind::Blast, Rgba::rgb(255, 106, 42)),
                 BossHazardKind::GravityPool => (
                     BossHazardVisualKind::Pool { gravity: true },
                     Rgba::rgb(164, 117, 208),
