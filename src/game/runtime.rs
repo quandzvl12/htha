@@ -3097,6 +3097,71 @@ mod tests {
     }
 
     #[test]
+    fn tier_sixteen_boss_cast_emits_five_source_aimed_boss_slashes() {
+        let mut game = session(ClassId::Warrior);
+        game.progression.stage = 160;
+        game.spawn_wave();
+        assert_eq!(game.enemies[0].model.boss_tier, 16);
+
+        let boss_damage = game.enemies[0].model.damage as f64;
+        let scale = super::super::boss::cast_rules(16).unwrap().damage_scale;
+        game.cast_boss_skill(0);
+
+        let slashes: Vec<_> = game
+            .hostile_projectiles
+            .iter()
+            .filter(|shot| shot.kind == HostileProjectileKind::BossSlash)
+            .collect();
+        assert_eq!(slashes.len(), 5);
+
+        let origin = slashes[0].position;
+        let aim = (game.position.y - origin.y).atan2(game.position.x - origin.x);
+        let expected_offsets = [-0.56, -0.28, 0.0, 0.28, 0.56];
+        for (slash, expected_offset) in slashes.iter().zip(expected_offsets) {
+            assert_eq!(slash.position.x, origin.x);
+            assert_eq!(slash.position.y, origin.y);
+            let speed = slash.velocity_x.hypot(slash.velocity_y);
+            assert!((speed - 210.0).abs() < 1e-8);
+            let angle = slash.velocity_y.atan2(slash.velocity_x);
+            let offset = (angle - aim + std::f64::consts::PI)
+                .rem_euclid(std::f64::consts::TAU)
+                - std::f64::consts::PI;
+            assert!((offset - expected_offset).abs() < 1e-8);
+            assert_eq!(slash.radius, 10.0);
+            assert!((slash.damage - boss_damage * 0.9 * scale).abs() < 1e-8);
+            assert!((slash.remaining_seconds - 3.8).abs() < 1e-8);
+            assert_eq!(slash.boomerang_remaining, Some(1.9));
+        }
+    }
+
+    #[test]
+    fn boss_slash_reverses_velocity_after_one_point_nine_seconds() {
+        let mut game = session(ClassId::Warrior);
+        game.enemies.clear();
+        game.spawn_hostile_projectile_with_behavior(
+            Position { x: 60.0, y: 100.0 },
+            0.0,
+            20.0,
+            10.0,
+            12.0,
+            3.8,
+            HostileProjectileKind::BossSlash,
+            Some(1.9),
+        );
+        assert!(game.hostile_projectiles[0].velocity_x > 0.0);
+
+        game.update_hostile_projectiles(1.89);
+        assert!(game.hostile_projectiles[0].velocity_x > 0.0);
+        assert!(game.hostile_projectiles[0]
+            .boomerang_remaining
+            .is_some_and(|remaining| remaining > 0.0));
+
+        game.update_hostile_projectiles(0.02);
+        assert!(game.hostile_projectiles[0].velocity_x < 0.0);
+        assert_eq!(game.hostile_projectiles[0].boomerang_remaining, None);
+    }
+
+    #[test]
     fn tier_fourteen_curse_sets_eight_second_statuses_and_emits_twenty_two_particles() {
         let mut game = session(ClassId::Warrior);
         game.progression.stage = 140;
