@@ -2762,6 +2762,103 @@ mod tests {
     }
 
     #[test]
+    fn tier_thirteen_boss_cast_creates_a_rotating_beam_from_the_boss() {
+        let mut game = session(ClassId::Warrior);
+        game.progression.stage = 130;
+        game.spawn_wave();
+        assert_eq!(game.enemies[0].model.boss_tier, 13);
+
+        let boss_damage = game.enemies[0].model.damage as f64;
+        let scale = super::super::boss::cast_rules(13).unwrap().damage_scale;
+        game.cast_boss_skill(0);
+
+        let beams: Vec<_> = game
+            .boss_hazards
+            .iter()
+            .filter(|hazard| matches!(hazard.kind, BossHazardKind::Beam { .. }))
+            .collect();
+        assert_eq!(beams.len(), 1);
+        let beam = beams[0];
+        let expected_aim =
+            (game.position.y - beam.position.y).atan2(game.position.x - beam.position.x) - 0.85;
+        assert!(matches!(
+            beam.kind,
+            BossHazardKind::Beam {
+                angle_radians,
+                angular_speed
+            } if (angle_radians - expected_aim).abs() < 1e-8
+                && (angular_speed - 0.7).abs() < 1e-8
+        ));
+        assert_eq!(beam.warning_seconds, 1.0);
+        assert_eq!(beam.warning_duration_seconds, 1.0);
+        assert_eq!(beam.remaining_seconds, 2.4);
+        assert_eq!(beam.radius, 16.0 / 2.2);
+        assert!((beam.damage - boss_damage * 0.6 * scale).abs() < 1e-8);
+    }
+
+    #[test]
+    fn rotating_beam_hits_only_forward_and_repeats_damage_every_point_two_seconds() {
+        let mut game = session(ClassId::Warrior);
+        game.enemies.clear();
+        game.boss_hazards.push(BossHazard {
+            kind: BossHazardKind::Beam {
+                angle_radians: 0.0,
+                angular_speed: 0.7,
+            },
+            position: Position {
+                x: game.position.x - 100.0,
+                y: game.position.y,
+            },
+            radius: 16.0 / 2.2,
+            warning_seconds: 0.0,
+            warning_duration_seconds: 1.0,
+            elapsed_seconds: 1.0,
+            remaining_seconds: 2.4,
+            damage: 20.0,
+            tick_seconds: 0.0,
+            has_hit_player: false,
+        });
+        let position_before = game.position;
+        let hp_before = game.combat.hp;
+
+        game.update_boss_hazards(0.01);
+        let hp_after_first_tick = game.combat.hp;
+        assert!(hp_after_first_tick < hp_before);
+        assert_eq!(game.position, position_before);
+
+        game.update_boss_hazards(0.10);
+        assert_eq!(game.combat.hp, hp_after_first_tick);
+
+        game.update_boss_hazards(0.11);
+        assert!(game.combat.hp < hp_after_first_tick);
+        assert_eq!(game.position, position_before);
+
+        let mut behind = session(ClassId::Warrior);
+        behind.enemies.clear();
+        behind.boss_hazards.push(BossHazard {
+            kind: BossHazardKind::Beam {
+                angle_radians: 0.0,
+                angular_speed: 0.7,
+            },
+            position: Position {
+                x: behind.position.x + 100.0,
+                y: behind.position.y,
+            },
+            radius: 16.0 / 2.2,
+            warning_seconds: 0.0,
+            warning_duration_seconds: 1.0,
+            elapsed_seconds: 1.0,
+            remaining_seconds: 2.4,
+            damage: 20.0,
+            tick_seconds: 0.0,
+            has_hit_player: false,
+        });
+        let behind_hp = behind.combat.hp;
+        behind.update_boss_hazards(0.01);
+        assert_eq!(behind.combat.hp, behind_hp);
+    }
+
+    #[test]
     fn hell_judgment_blast_hits_once_when_its_warning_expires() {
         let mut game = session(ClassId::Warrior);
         game.boss_hazards.push(BossHazard {
