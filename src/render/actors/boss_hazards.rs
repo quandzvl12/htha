@@ -182,14 +182,8 @@ pub fn draw_boss_hazard_visual(frame: &mut FrameBuilder, visual: BossHazardVisua
                     let a = segment as f32 / segment_count as f32;
                     let b = (segment + 1) as f32 / segment_count as f32;
                     frame.line(
-                        [
-                            start[0] + dx * a,
-                            start[1] + dy * a,
-                        ],
-                        [
-                            start[0] + dx * b,
-                            start[1] + dy * b,
-                        ],
+                        [start[0] + dx * a, start[1] + dy * a],
+                        [start[0] + dx * b, start[1] + dy * b],
                         2.0 + pulse * 1.2,
                         tint(0.42 + warning_progress * 0.32),
                     );
@@ -208,7 +202,11 @@ pub fn draw_boss_hazard_visual(frame: &mut FrameBuilder, visual: BossHazardVisua
             }
         }
         BossHazardVisualKind::Clone => {
-            let flicker = if warning { 0.28 + pulse * 0.22 } else { 0.52 + pulse * 0.20 };
+            let flicker = if warning {
+                0.28 + pulse * 0.22
+            } else {
+                0.52 + pulse * 0.20
+            };
             frame.ellipse(
                 [visual.center[0], visual.center[1] + visual.radius * 0.44],
                 [visual.radius * 0.74, visual.radius * 0.26],
@@ -400,8 +398,8 @@ fn draw_pool(
         );
         for ring in 0..3 {
             let r = radius * (0.34 + ring as f32 * 0.19);
-            let start = spin * (1.0 + ring as f32 * 0.17)
-                + ring as f32 * std::f32::consts::FRAC_PI_2;
+            let start =
+                spin * (1.0 + ring as f32 * 0.17) + ring as f32 * std::f32::consts::FRAC_PI_2;
             canvas.stroke_arc(
                 center,
                 r,
@@ -437,8 +435,7 @@ fn draw_pool(
         }
     } else {
         for index in 0..8 {
-            let angle = visual.elapsed_seconds * 0.75
-                + index as f32 * std::f32::consts::TAU / 8.0;
+            let angle = visual.elapsed_seconds * 0.75 + index as f32 * std::f32::consts::TAU / 8.0;
             let dot = [
                 center[0] + angle.cos() * radius * 0.84,
                 center[1] + angle.sin() * radius * 0.84,
@@ -502,14 +499,8 @@ mod tests {
     #[test]
     fn bolt_dash_and_beam_use_directional_geometry() {
         let cases = [
-            (
-                BossHazardVisualKind::BoltHorizontal { length: 360.0 },
-                1,
-            ),
-            (
-                BossHazardVisualKind::BoltVertical { length: 640.0 },
-                1,
-            ),
+            (BossHazardVisualKind::BoltHorizontal { length: 360.0 }, 1),
+            (BossHazardVisualKind::BoltVertical { length: 640.0 }, 1),
             (
                 BossHazardVisualKind::Dash {
                     target: [260.0, 180.0],
