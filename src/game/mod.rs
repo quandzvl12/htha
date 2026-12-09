@@ -1970,6 +1970,7 @@ mod tests {
         session
             .hostile_projectiles
             .push(crate::game::runtime::HostileProjectile {
+                kind: HostileProjectileKind::Standard,
                 position: crate::game::enemy::Position { x: 280.0, y: 280.0 },
                 velocity_x: 120.0,
                 velocity_y: 0.0,
