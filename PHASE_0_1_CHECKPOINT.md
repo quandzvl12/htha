@@ -28,7 +28,7 @@ This checkpoint supplements, rather than duplicates, `MIGRATION_PLAN.md` and `VI
 | World themes, ground, props, decor, camera and minimap | Inventory recorded | Native world generation and renderer are still missing. |
 | Named draw/render/FX/UI functions | Inventory recorded | Dynamic branches and each animation state still need acceptance captures. |
 | Current Rust modules and live draw path | Compared | Placeholder/fallback paths are explicitly listed. |
-| Boss catalog and hazard families | Catalog metadata ported; effects partial | `src/game/boss.rs` now models all 289 executable entries and cast unlock/cap rules. Every effect body, hidden-boss branch, elemental debuff and hazard interaction still needs runtime port and parity tests. |
+| Boss catalog and hazard families | Catalog + six visual families + tier-9 blast connected | `src/game/boss.rs` models 289 unlock entries; `src/render/actors/boss_hazards.rs` paints all six warning/active hazard families; `src/game/runtime.rs` runs tier-9 `Phán Quyết Địa Ngục` as three one-hit blast warnings. Higher tiers, hidden bosses, elemental states and source-vs-native screenshot parity remain open. |
 | Random events and challenge mode | Partial | Event timing, interactions, score and submission edge cases need fixtures. |
 | Special-class states | Partial | Slime/Hakaishin behavior needs source-to-runtime verification, including persistence and all special abilities. |
 | Network protocols | Partial | Capture complete host/guest payload schemas and authority/reconnect rules separately for WebSocket and WebRTC. |
@@ -66,11 +66,20 @@ A direct count of the executable arrays in legacy `index.html` corrected two sta
 - The complete executable tier-9+ catalog has 289 entries: 9 early casts, 82 tier-19–100 rotating entries, 22 special entries and 176 tier-101–300 apex entries. The tier-18 enrage marker has no cast function and is not counted.
 - Rust metadata and tests now live in `src/game/boss.rs`. This is catalog/unlock parity only; the skill effect bodies and hidden-boss runtime are still open.
 
+## Visual-effect/runtime checkpoint — 2026-12-09
+
+- Added `src/render/actors/boss_hazards.rs` with warning and active render paths for `blast`, horizontal/vertical `bolt`, `dash`, `clone`, rotating `beam`, normal `pool` and gravity `pool`.
+- Added per-hazard animation clocks and an explicit `BossHazardKind` so visual kind, collision policy and color are not inferred from a single circle.
+- Connected the legacy tier-9 `Phán Quyết Địa Ngục` catalog entry to a live runtime cast: three radius-52 blast areas, 1.1-second warnings, damage multiplier 1.6 × catalog scale, and one impact per blast. The first blast is centered on the player, matching the source branch.
+- The current live runtime still emits only the tier-9 blast and the gravity pool. The other five hazard painter shapes are renderer-ready but do not yet have their originating boss mechanics wired into runtime; this is not full boss-skill parity.
+- CI for commit `c4ca4fa8f948aa05218de35d61150e33b43e0d8b` (run `48316749154`) passed formatting, **231 tests passed / 0 failed**, and `cargo check --all-targets`.
+
 ## CI evidence
 
 - Before this checkpoint, commit `4db6b7acb28ffcf8c13ad23abdb1ceca242e5a56` had a successful `Rust migration checks` run: `48308411347`. Formatting, Rust tests and `cargo check --all-targets` all passed.
 - The Android focus-restoration change passed CI at commit `3cfe914116fa739b009e87671fc0ff4657b3b107` (run `48311784683`).
 - The boss catalog metadata and tests passed at commit `ec789dbeb8ba19d5a5c202397471505d56856e35` (run `48313653342`): `cargo fmt --all -- --check` passed, **225 tests passed / 0 failed**, and `cargo check --all-targets` passed.
+- The hazard painter + tier-9 runtime checkpoint passed at commit `c4ca4fa8f948aa05218de35d61150e33b43e0d8b` (run `48316749154`): formatting passed, **231 tests passed / 0 failed**, and `cargo check --all-targets` passed.
 - Desktop CI does not establish Android APK signing/installability, Vulkan device startup, iOS cross-compilation, Metal rendering, font availability or lifecycle correctness.
 
 ## Next implementation order
@@ -79,7 +88,7 @@ A direct count of the executable arrays in legacy `index.html` corrected two sta
 2. Finish G1 reliability: run CI for the focus-restoration patch; make the mobile font/resource resolution contract concrete; add rendered layout/overflow checks; verify input, safe area, resize and lifecycle on devices.
 3. Build the native asset provider and manifest before porting more art. Do not add placeholder sprite assets to claim visual progress.
 4. Start the world renderer (ground/theme/props/decor/culling/depth/light/fog/minimap) and connect it to the live frame.
-5. Connect actor animation state and complete visual variants only after the world/asset pipeline can load and present real game resources.
+5. Continue tier-10–17 boss effects using the hazard painter, then add source-faithful animation state to live actors. Connect actor animation clips only after the world/asset pipeline can load and present real game resources.
 
 ## Acceptance rule
 
