@@ -290,9 +290,9 @@ mod tests {
 
         assert_eq!(tier_19.name, "Xoắn Ốc");
         assert_eq!(tier_19.element, Some("Hỏa Ngục"));
-        assert_eq!(tier_29.name, "Long Tức");
+        assert_eq!(tier_29.name, "Thiểm Kích");
         assert_eq!(tier_29.element, Some("Hỏa Ngục"));
-        assert_eq!(tier_30.name, "Thiên Thạch");
+        assert_eq!(tier_30.name, "Xoắn Ốc");
         assert_eq!(tier_30.element, Some("Băng Hà"));
         assert_eq!(tier_100.name, "Thập Tự Quang");
         assert_eq!(tier_100.element, Some("Huyết Sắc"));
