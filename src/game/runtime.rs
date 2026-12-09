@@ -1056,7 +1056,8 @@ impl GameSession {
             if !self.activate_slime_form() {
                 return SkillUseResult::Unavailable;
             }
-            self.skill_cooldowns.resize(self.available_skills().len(), 0.0);
+            self.skill_cooldowns
+                .resize(self.available_skills().len(), 0.0);
             self.sync_character_resources();
             return SkillUseResult::Used;
         }
@@ -1194,7 +1195,8 @@ impl GameSession {
             self.slime_form_remaining = (self.slime_form_remaining - dt).max(0.0);
             if self.slime_form_remaining == 0.0 {
                 self.slime_active_form = None;
-                self.skill_cooldowns.resize(self.available_skills().len(), 0.0);
+                self.skill_cooldowns
+                    .resize(self.available_skills().len(), 0.0);
             }
         }
         self.damage_reduction_remaining = (self.damage_reduction_remaining - dt).max(0.0);
@@ -2052,7 +2054,10 @@ mod tests {
         assert_eq!(game.slime_absorbed_form_count(), 1);
         assert!((game.current_attack_damage() - base_damage * 1.5).abs() < 1e-9);
         assert!((game.slime_form_remaining() - 10.0).abs() < 1e-9);
-        assert!(!game.available_skills().iter().any(|skill| skill.name == "Hóa Hình"));
+        assert!(!game
+            .available_skills()
+            .iter()
+            .any(|skill| skill.name == "Hóa Hình"));
 
         game.update(9.9, FrameInput::default());
         assert!(game.slime_active_form().is_some());
