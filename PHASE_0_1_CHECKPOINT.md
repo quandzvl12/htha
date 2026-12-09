@@ -1,0 +1,76 @@
+# HTAH Phase 0–1 checkpoint
+
+> Updated: 2026-12-09
+> Branch: `rust-native-migration`
+> Base source: root `index.html` (blob `cec37c83ffaff1a4c3ba09e0bb4321fa9a117c85`)
+> Scope: Android/Vulkan and iOS/Metal. Do not modify `main`.
+
+This checkpoint supplements, rather than duplicates, `MIGRATION_PLAN.md` and `VISUAL_PARITY_AUDIT.md`. Those remain the detailed source-to-Rust inventories.
+
+## Current repository snapshot
+
+- The legacy HTML source is 8,935 lines / 1,802,905 characters. It includes the Canvas 2D game, DOM/CSS screens, WebAudio effects, storage, HTTP/WebSocket, and PeerJS/WebRTC code.
+- The legacy UI contains 255 literal DOM IDs. A whole-file scan sees around 515 JavaScript function declarations, including bundled/minified vendor code; that is not 515 game features.
+- The existing audit catalogues the named world, actor, enemy, projectile, effect, HUD, panel and screen render functions. It also separates the WebSocket presence channel from the PeerJS/WebRTC co-op path.
+- The Rust branch already contains the native Winit host, WGPU renderer, strict Android Vulkan/iOS Metal backend selection, portrait viewport transform, camera, Canvas-like geometry, texture upload, atlas/sprite-sheet helpers, a TrueType/Vietnamese font atlas, base UI widgets, nine player-class painters, eight enemy-profile painters, and a first playable single-player runtime.
+- Domain modules already cover substantial combat, progression, skill catalog, inventory, equipment, gem, rune, shop, pet, drop and achievement rules. Their presence does not mean all are connected to the live UI/game loop.
+- The recursive `assets/` tree currently has the WGSL shader and a font README, but no migrated original character/world/effect/UI sprite or audio asset pack. `icon.png` is only the app icon.
+- Current UI state is still only the class-selection screen and the basic in-game HUD/arena flow. The full HTML screen hierarchy is not ported.
+- `FrameAnimation`, `SpriteAtlas` and `SpriteSheet` exist as helpers; the game has not yet connected all legacy animation states and clips to live entities.
+
+## Phase 0 — Audit status
+
+| Audit item | Status | Evidence / next action |
+|---|---|---|
+| Legacy source identity and size | Done | Recorded in `VISUAL_PARITY_AUDIT.md`. |
+| Nine playable classes | Done for data and base painter inventory | Still need exact pose/state visual comparisons. |
+| Eight enemy profiles | Done for data and base painter inventory | Trace the other legacy visual variants and companion creatures. |
+| World themes, ground, props, decor, camera and minimap | Inventory recorded | Native world generation and renderer are still missing. |
+| Named draw/render/FX/UI functions | Inventory recorded | Dynamic branches and each animation state still need acceptance captures. |
+| Current Rust modules and live draw path | Compared | Placeholder/fallback paths are explicitly listed. |
+| Boss catalog and hazard families | Partial | Tier-9+, apex catalog, hidden boss, immunity windows and each effect body need per-mechanic parity tests. |
+| Random events and challenge mode | Partial | Event timing, interactions, score and submission edge cases need fixtures. |
+| Special-class states | Partial | Slime/Hakaishin behavior needs source-to-runtime verification, including persistence and all special abilities. |
+| Network protocols | Partial | Capture complete host/guest payload schemas and authority/reconnect rules separately for WebSocket and WebRTC. |
+| Persistence | Partial | Build fixtures for all static and generated account/profile/class/rune keys and legacy IndexedDB mirror behavior. |
+| Visual reference captures | Open | Capture original-vs-native images at the same viewport/state after the native render path can represent those scenes. |
+
+**Phase 0 is not marked fully complete.** The source/function inventory is in place, but parity-sensitive branches and screenshot evidence remain open.
+
+## Phase 1 — Renderer/UI foundation status
+
+| Item | Current status | Remaining work |
+|---|---|---|
+| 360×640 portrait logical coordinate system | Implemented and unit-tested | Add rendered layout/text overflow checks at representative device sizes. |
+| Physical pointer to logical coordinate mapping | Implemented and unit-tested | Verify live device touch target alignment. |
+| Camera transform and geometry pipeline | Implemented | Add clipping/layers and verify the complete legacy draw order. |
+| WGPU strict backend selection | Implemented in code | Validate a real Android Vulkan device and iOS Metal device. |
+| Texture validation/upload and reusable frame buffers | Implemented and CPU-tested | Exercise on mobile drivers and measure memory/submission costs. |
+| Sprite atlas/sprite-sheet helpers | Implemented | Add manifest, native resource provider, migrated original art and entity integration. |
+| Vietnamese TrueType atlas | Implemented as a runtime loader | Android asset resolution and licensed iOS-bundled TTF are not yet wired/verified. No font binary is currently checked into `assets/fonts/`. |
+| Base UI panel/button/progress/label | Implemented and unit-tested | Add rows/columns, icon buttons, scrolling, modals, complete safe-area-aware HUD and remaining screens. |
+| Android immersive mode | Applied at Android entry and on resume | Re-apply when window focus returns; verify transient-bar auto-hide on actual devices. |
+| Device screenshots and visual parity | Not verified | Requires legacy and native captures at identical states and dimensions. |
+
+### Code change in this checkpoint
+
+- `src/lib.rs`: changed the focus event handling so Android immersive-sticky mode is re-applied when the native window regains focus. The existing behavior that clears held input on focus loss is retained.
+- This is a targeted code change for the previously reported system-navigation-bar problem. It still requires Android device verification; the code change alone is not proof the bar behavior is fixed on every Android build.
+
+## CI evidence
+
+- Before this checkpoint, commit `4db6b7acb28ffcf8c13ad23abdb1ceca242e5a56` had a successful `Rust migration checks` run: `48308411347`. Formatting, Rust tests and `cargo check --all-targets` all passed.
+- The focus-restoration change is a later commit and must receive its own CI result before it is considered verified.
+- Desktop CI does not establish Android APK signing/installability, Vulkan device startup, iOS cross-compilation, Metal rendering, font availability or lifecycle correctness.
+
+## Next implementation order
+
+1. Complete the remaining G0 source extraction with exact legacy line/function references and parity fixtures for boss/event/special-class/network/save behavior. Keep screenshot capture as an explicit gate, not an assumed completion.
+2. Finish G1 reliability: run CI for the focus-restoration patch; make the mobile font/resource resolution contract concrete; add rendered layout/overflow checks; verify input, safe area, resize and lifecycle on devices.
+3. Build the native asset provider and manifest before porting more art. Do not add placeholder sprite assets to claim visual progress.
+4. Start the world renderer (ground/theme/props/decor/culling/depth/light/fog/minimap) and connect it to the live frame.
+5. Connect actor animation state and complete visual variants only after the world/asset pipeline can load and present real game resources.
+
+## Acceptance rule
+
+No user-facing APK test is requested by this checkpoint. Do not trigger the manual Android preview workflow until the native class UI, characters, enemies, skills, animations and core combat effects have passed the agreed legacy-versus-native visual review.
