@@ -108,9 +108,10 @@ There are also dynamically generated account/profile/rune keys and a separate gu
 - [x] Connect the tier-10 `Thiên Lôi Phạt` cast to the runtime: three full-height vertical lightning lanes, 22px half-width, 1.0-second telegraph, source-scaled damage and X-axis lane collision.
 - [x] Connect tier-11 `Vòng Vây Tử Thần`: 22 ring slots with a three-slot gap, 19 inward-moving pink void-orbs, radius 6, speed 85, source-scaled damage and 3.3-second lifetime; add the source-shaped `voidOrb` painter.
 - [x] Connect tier-12 `Đầm Độc Vĩnh Cửu`: three radius-48 toxic pools, 0.8-second warning, 7-second lifetime, source-scaled periodic damage every 0.4 seconds and no gravity pull; separate its painter from the gravity-pool vortex.
-- [ ] Port tier 13–17, tier 19–300, all remaining special/apex effect bodies, hidden-boss casts, elemental effects/debuffs, boss immunity windows and advanced hit effects.
+- [x] Connect tier-13 `Tia Hủy Diệt Quét Ngang`: boss-origin beam, 1.0-second stationary warning, 0.7 rad/s rotation after activation, 2.4-second active life, source-scaled damage and 0.2-second directional hit checks.
+- [ ] Port tier 14–17, tier 19–300, all remaining special/apex effect bodies, hidden-boss casts, elemental effects/debuffs, boss immunity windows and advanced hit effects.
 
-**Gate:** nine-class selection, basic touch movement, melee/ranged basic attacks, first-pass active-skill controls, the named Dinh Hanh boss baseline, six hazard-family painters and tier-9–12 boss attacks are connected and desktop-tested. Exact visual parity, tier 13+ and hidden-boss effect bodies, class-skill parity, full gameplay UI and the remaining combat behaviors remain open.
+**Gate:** nine-class selection, basic touch movement, melee/ranged basic attacks, first-pass active-skill controls, the named Dinh Hanh boss baseline, six hazard-family painters and tier-9–13 boss attacks are connected and desktop-tested. Exact visual parity, tier 14+ and hidden-boss effect bodies, class-skill parity, full gameplay UI and the remaining combat behaviors remain open.
 
 ### Phase 4 — Items, economy, stages and long-term progression
 - [x] Port rarity multipliers, weapon/armor generation, item values, set metadata, gem definitions and socket counts.
@@ -401,6 +402,7 @@ The source inventory and subsystem map exist, but the following source-to-Rust b
 - [x] Port the tier-10 `Thiên Lôi Phạt` vertical lightning-lane body, full-height collision and warning timing.
 - [x] Port the tier-11 `Vòng Vây Tử Thần` projectile ring and the original `voidOrb` look, with tests for the three-projectile gap and inward flight.
 - [x] Port the tier-12 `Đầm Độc Vĩnh Cửu` toxic pools, non-gravity collision and 0.4-second damage ticks; keep ordinary pool art visually distinct from the gravity vortex.
+- [x] Port the tier-13 rotating beam, including post-warning rotation, directional collision, and repeated 0.2-second damage ticks; verify painter geometry remains fixed while warning and rotates once active.
 - [ ] Port the effect body for each remaining catalog entry, hidden-boss casts, elemental status application, immunity windows, hazard timing and special boss transitions.
 - [ ] Extract stage-specific events, market/NPC interaction conditions, challenge-mode timing/scoring and score-submission validation.
 - [ ] Extract the full special-class transformation family, including gates, timers, absorbed/stolen abilities and associated UI state.
