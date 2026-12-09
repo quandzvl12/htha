@@ -602,6 +602,10 @@ impl Game {
                     HostileProjectileVisualKind::VoidOrb,
                     Rgba::rgb(255, 79, 216),
                 ),
+                HostileProjectileKind::BossSlash => (
+                    HostileProjectileVisualKind::BossSlash,
+                    Rgba::rgb(199, 184, 255),
+                ),
             };
             draw_hostile_projectile(
                 frame,
@@ -609,6 +613,7 @@ impl Game {
                 projectile.radius as f32,
                 visual_kind,
                 color,
+                projectile.velocity_y.atan2(projectile.velocity_x) as f32,
             );
         }
 
@@ -2011,6 +2016,7 @@ mod tests {
                 damage: 20.0,
                 radius: 7.0,
                 remaining_seconds: 2.0,
+                boomerang_remaining: None,
             });
         let frame = game.build_frame(viewport);
         assert!(frame.commands.len() > 30);
