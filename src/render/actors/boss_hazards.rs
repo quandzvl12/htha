@@ -403,44 +403,50 @@ fn draw_pool(
 ) {
     let radius = visual.radius;
     let center = visual.center;
-    let alpha = if warning { 0.10 + pulse * 0.06 } else { 0.19 };
+    let warning_alpha = 0.22 + pulse * 0.20;
+    let fill_alpha = if warning { warning_alpha } else { 0.55 };
     let mut canvas = Canvas2D::new(frame);
     canvas.save();
-    canvas.fill_radial_gradient(
-        center,
-        radius * if gravity { 1.75 } else { 1.35 },
-        tint(alpha * 1.65),
-        tint(0.0),
-    );
-    canvas.fill_circle(center, radius, tint(alpha));
+
+    if gravity {
+        canvas.fill_radial_gradient(
+            center,
+            radius * 1.75,
+            tint(fill_alpha * 0.62),
+            tint(0.0),
+        );
+    }
+    canvas.fill_circle(center, radius, tint(fill_alpha));
     canvas.stroke_circle(
         center,
         radius,
         if warning { 2.2 } else { 2.8 },
-        tint(if warning { 0.74 } else { 0.94 }),
-    );
-    canvas.stroke_circle(
-        center,
-        radius * (0.70 + pulse * 0.035),
-        1.0,
-        tint(if warning { 0.42 } else { 0.62 }),
+        tint(if warning { warning_alpha } else { 0.90 }),
     );
 
-    if gravity {
+    // The legacy warning draws an expanding inner circle for both pool types.
+    if warning {
+        let warning_radius = radius * visual.warning_progress();
+        if warning_radius > f32::EPSILON {
+            canvas.stroke_circle(
+                center,
+                warning_radius,
+                1.8,
+                tint(warning_alpha),
+            );
+        }
+    } else if gravity {
         let elapsed = visual.elapsed_seconds;
         let spin = elapsed * 2.1;
         let dark_core = radius * 0.24;
         canvas.fill_radial_gradient(
             center,
             radius * 0.88,
-            tint(if warning { 0.24 } else { 0.48 }),
+            tint(0.48),
             tint(0.0),
         );
-        canvas.fill_circle(
-            center,
-            dark_core,
-            Rgba::new(0.025, 0.012, 0.05, if warning { 0.58 } else { 0.90 }),
-        );
+        canvas.fill_circle(center, dark_core, Rgba::new(0.025, 0.012, 0.05, 0.90));
+        // Rotating vortex bands and orbiting particles are reserved for g=1 pools.
         for ring in 0..3 {
             let r = radius * (0.34 + ring as f32 * 0.19);
             let start =
@@ -450,8 +456,8 @@ fn draw_pool(
                 r,
                 start,
                 start + 1.35 + pulse * 0.35,
-                if warning { 1.5 } else { 2.0 },
-                tint(if warning { 0.48 } else { 0.82 }),
+                2.0,
+                tint(0.82),
             );
         }
         for index in 0..10 {
@@ -461,31 +467,16 @@ fn draw_pool(
                 center[0] + angle.cos() * orbit,
                 center[1] + angle.sin() * orbit,
             ];
-            canvas.fill_circle(
+            canvas.fill_circle(dot, 1.8 + pulse * 0.7, tint(0.90));
+            canvas.stroke_line(
                 dot,
-                1.8 + pulse * 0.7,
-                tint(if warning { 0.40 } else { 0.90 }),
+                [
+                    center[0] + angle.cos() * (orbit - radius * 0.13),
+                    center[1] + angle.sin() * (orbit - radius * 0.13),
+                ],
+                1.1,
+                tint(0.56),
             );
-            if !warning {
-                canvas.stroke_line(
-                    dot,
-                    [
-                        center[0] + angle.cos() * (orbit - radius * 0.13),
-                        center[1] + angle.sin() * (orbit - radius * 0.13),
-                    ],
-                    1.1,
-                    tint(0.56),
-                );
-            }
-        }
-    } else {
-        for index in 0..8 {
-            let angle = visual.elapsed_seconds * 0.75 + index as f32 * std::f32::consts::TAU / 8.0;
-            let dot = [
-                center[0] + angle.cos() * radius * 0.84,
-                center[1] + angle.sin() * radius * 0.84,
-            ];
-            canvas.fill_circle(dot, 2.0, tint(if warning { 0.48 } else { 0.80 }));
         }
     }
     canvas.restore();
@@ -533,9 +524,16 @@ mod tests {
                 let mut item = visual(kind);
                 item.warning_remaining = warning_remaining;
                 draw_boss_hazard_visual(&mut frame, item);
+                let command_count = frame.finish().commands.len();
+                let minimum = match kind {
+                    BossHazardVisualKind::Pool { gravity: false } => {
+                        if warning_remaining > 0.0 { 3 } else { 2 }
+                    }
+                    _ => 4,
+                };
                 assert!(
-                    frame.finish().commands.len() >= 4,
-                    "hazard {kind:?} in warning phase {warning_remaining} did not emit layered art"
+                    command_count >= minimum,
+                    "hazard {kind:?} in warning phase {warning_remaining} emitted {command_count} commands, expected {minimum}"
                 );
             }
         }
@@ -589,6 +587,26 @@ mod tests {
         item.radius = f32::INFINITY;
         draw_boss_hazard_visual(&mut frame, item);
         assert!(frame.finish().commands.is_empty());
+    }
+
+    #[test]
+    fn ordinary_toxic_pool_has_warning_ring_without_gravity_vortex() {
+        for warning_remaining in [0.5, 0.0] {
+            let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
+            let mut item = visual(BossHazardVisualKind::Pool { gravity: false });
+            item.warning_remaining = warning_remaining;
+            draw_boss_hazard_visual(&mut frame, item);
+            let commands = frame.finish().commands;
+            assert!(!commands
+                .iter()
+                .any(|command| matches!(command, DrawCommand::Arc { .. })));
+            assert!(!commands
+                .iter()
+                .any(|command| matches!(command, DrawCommand::RadialGradient { .. })));
+            assert!(commands
+                .iter()
+                .any(|command| matches!(command, DrawCommand::Ellipse { .. })));
+        }
     }
 
     #[test]
