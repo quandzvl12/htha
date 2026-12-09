@@ -656,8 +656,8 @@ impl Game {
             frame.circle_outline(player, 20.0, 3.0, Rgba::rgb(255, 255, 255));
         }
         for particle in session.curse_particles() {
-            let fade = (1.0 - particle.age_seconds / particle.lifetime_seconds).clamp(0.0, 1.0)
-                as f32;
+            let fade =
+                (1.0 - particle.age_seconds / particle.lifetime_seconds).clamp(0.0, 1.0) as f32;
             frame.circle(
                 [particle.position.x as f32, particle.position.y as f32],
                 particle.radius as f32,
