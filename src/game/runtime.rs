@@ -184,6 +184,11 @@ pub enum BossHazardKind {
     GravityPool,
     /// Persistent toxic pool that periodically damages without pulling.
     ToxicPool,
+    /// Rotating directional beam; its angle advances only after the warning ends.
+    Beam {
+        angle_radians: f64,
+        angular_speed: f64,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1608,6 +1613,26 @@ impl GameSession {
                             });
                         }
                     }
+                    "Tia Hủy Diệt Quét Ngang" => {
+                        // Source AIM is evaluated after the tier-6+ player pull.
+                        let aim = (self.position.y - boss_position.y)
+                            .atan2(self.position.x - boss_position.x);
+                        self.boss_hazards.push(BossHazard {
+                            kind: BossHazardKind::Beam {
+                                angle_radians: aim - 0.85,
+                                angular_speed: 0.7,
+                            },
+                            position: boss_position,
+                            radius: 16.0 / 2.2,
+                            warning_seconds: 1.0,
+                            warning_duration_seconds: 1.0,
+                            elapsed_seconds: 0.0,
+                            remaining_seconds: 2.4,
+                            damage: damage * 0.6 * rules.damage_scale,
+                            tick_seconds: 0.0,
+                            has_hit_player: false,
+                        });
+                    }
                     _ => {}
                 }
             }
@@ -1760,6 +1785,17 @@ impl GameSession {
                 BossHazardKind::BoltVertical { length } => {
                     dx.abs() <= hazard.radius + 18.0 && dy.abs() <= length * 0.5 + 18.0
                 }
+                BossHazardKind::Beam {
+                    angle_radians,
+                    angular_speed,
+                } => {
+                    let active_seconds =
+                        (hazard.elapsed_seconds - hazard.warning_duration_seconds).max(0.0);
+                    let angle = angle_radians + angular_speed * active_seconds;
+                    let forward = dx * angle.cos() + dy * angle.sin();
+                    let perpendicular = (dx * angle.sin() - dy * angle.cos()).abs();
+                    forward > 0.0 && perpendicular < 10.0 + 18.0 * 0.6
+                }
                 BossHazardKind::Blast | BossHazardKind::GravityPool | BossHazardKind::ToxicPool => {
                     dx * dx + dy * dy <= (hazard.radius + 18.0).powi(2)
                 }
@@ -1768,9 +1804,9 @@ impl GameSession {
                 BossHazardKind::Blast | BossHazardKind::BoltVertical { .. } => {
                     !hazard.has_hit_player && player_inside
                 }
-                BossHazardKind::GravityPool | BossHazardKind::ToxicPool => {
-                    hazard.tick_seconds <= 0.0 && player_inside
-                }
+                BossHazardKind::Beam { .. }
+                | BossHazardKind::GravityPool
+                | BossHazardKind::ToxicPool => hazard.tick_seconds <= 0.0 && player_inside,
             };
 
             if should_hit {
@@ -1789,6 +1825,7 @@ impl GameSession {
                     BossHazardKind::Blast | BossHazardKind::BoltVertical { .. } => {
                         hazard.has_hit_player = true
                     }
+                    BossHazardKind::Beam { .. } => hazard.tick_seconds = 0.2,
                     BossHazardKind::GravityPool | BossHazardKind::ToxicPool => {
                         hazard.tick_seconds = 0.4
                     }
@@ -1805,12 +1842,14 @@ impl GameSession {
                     self.boss_hazards = active;
                     return true;
                 }
-            } else if matches!(
-                hazard.kind,
-                BossHazardKind::GravityPool | BossHazardKind::ToxicPool
-            ) && hazard.tick_seconds <= 0.0
-            {
-                hazard.tick_seconds = 0.4;
+            } else if hazard.tick_seconds <= 0.0 {
+                match hazard.kind {
+                    BossHazardKind::Beam { .. } => hazard.tick_seconds = 0.2,
+                    BossHazardKind::GravityPool | BossHazardKind::ToxicPool => {
+                        hazard.tick_seconds = 0.4
+                    }
+                    BossHazardKind::Blast | BossHazardKind::BoltVertical { .. } => {}
+                }
             }
 
             if hazard.remaining_seconds > 0.0 {
