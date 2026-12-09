@@ -75,8 +75,9 @@ A direct count of the executable arrays in legacy `index.html` corrected two sta
 - Connected tier-11 `Vòng Vây Tử Thần`: 22 ring slots with three consecutive gaps and 19 inward-moving pink void-orbs, radius 6, speed 85, damage multiplier 0.7 × catalog scale and 3.3-second lifetime. Added a native void-orb painter matching the legacy filled orb, colored glow and white highlight.
 - Connected tier-12 `Đầm Độc Vĩnh Cửu`: three radius-48 toxic pools, 0.8-second warnings, 7-second lifetime, damage multiplier 0.35 × catalog scale, periodic damage every 0.4 seconds and no pull. The normal pool painter avoids the gravity vortex/core reserved for `g=1` pools.
 - Connected tier-13 `Tia Hủy Diệt Quét Ngang`: boss-origin beam, initial angle `AIM - 0.85`, stationary 1.0-second warning, then 0.7 rad/s rotation, 2.4-second active life, damage multiplier 0.6 × catalog scale and directional hit checks repeated every 0.2 seconds. The painter uses the same active-time angle so the beam does not rotate during its warning phase.
+- Connected tier-14 `Lời Nguyền Suy Kiệt`: curse and vulnerability each last 8 seconds; incoming damage is amplified by 25%, outgoing player damage is reduced by 20%, and the cast emits 22 purple particles plus a 1-second floating message. The status applies after the boss's base cast hit, matching the source order.
 - The live runtime also retains the earlier gravity-pool hazard. Other hazard painter shapes still do not have all originating boss mechanics wired into runtime; this is not full boss-skill parity.
-- CI for commit `7b4b3935e14e6cb7e3f6d5c8991da52720be0a8a` (run `48327014376`) passed formatting, **241 tests passed / 0 failed**, and `cargo check --all-targets`.
+- CI for commit `2699b54951c3d2cdaf8146fecffa1fc37d3fdc9f` (run `48329488897`) passed formatting, **244 tests passed / 0 failed**, and `cargo check --all-targets`.
 
 ## CI evidence
 
@@ -87,6 +88,7 @@ A direct count of the executable arrays in legacy `index.html` corrected two sta
 - Tier-10 lightning-lane runtime and collision tests passed at commit `c16f1a29c7eb512b4ed782e3a05a66a0f97d2023` (run `48317832009`): formatting passed, **232 tests passed / 0 failed**, and `cargo check --all-targets` passed.
 - Tier-11 void-orb ring and tier-12 toxic-pool runtime/rendering passed at commit `742a522f5b908e628646fab784bcf35c7ddd6462` (run `48325393288`): formatting passed, **238 tests passed / 0 failed**, and `cargo check --all-targets` passed.
 - Tier-13 rotating beam runtime and active-phase painter tests passed at commit `7b4b3935e14e6cb7e3f6d5c8991da52720be0a8a` (run `48327014376`): formatting passed, **241 tests passed / 0 failed**, and `cargo check --all-targets` passed.
+- Tier-14 curse status, damage modifiers, particles and visual expiry passed at commit `2699b54951c3d2cdaf8146fecffa1fc37d3fdc9f` (run `48329488897`): formatting passed, **244 tests passed / 0 failed**, and `cargo check --all-targets` passed.
 - Desktop CI does not establish Android APK signing/installability, Vulkan device startup, iOS cross-compilation, Metal rendering, font availability or lifecycle correctness.
 
 ## Next implementation order
@@ -95,7 +97,7 @@ A direct count of the executable arrays in legacy `index.html` corrected two sta
 2. Finish G1 reliability: run CI for the focus-restoration patch; make the mobile font/resource resolution contract concrete; add rendered layout/overflow checks; verify input, safe area, resize and lifecycle on devices.
 3. Build the native asset provider and manifest before porting more art. Do not add placeholder sprite assets to claim visual progress.
 4. Start the world renderer (ground/theme/props/decor/culling/depth/light/fog/minimap) and connect it to the live frame.
-5. Continue tier-14–17 boss effects using the hazard painter, then add source-faithful animation state to live actors. Connect actor animation clips only after the world/asset pipeline can load and present real game resources.
+5. Continue tier-15–17 boss effects using the hazard painter, then add source-faithful animation state to live actors. Connect actor animation clips only after the world/asset pipeline can load and present real game resources.
 
 ## Acceptance rule
 
