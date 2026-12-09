@@ -2670,7 +2670,6 @@ mod tests {
             damage: 1_000.0,
             radius: 8.0,
             remaining_seconds: 1.0,
-            elapsed_seconds: 0.0,
         });
         game.update(0.1, FrameInput::default());
         assert_eq!(game.state, RunState::Defeated);
