@@ -2943,6 +2943,80 @@ mod tests {
     }
 
     #[test]
+    fn tier_fourteen_curse_sets_eight_second_statuses_and_emits_twenty_two_particles() {
+        let mut game = session(ClassId::Warrior);
+        game.progression.stage = 140;
+        game.spawn_wave();
+        assert_eq!(game.enemies[0].model.boss_tier, 14);
+
+        game.cast_boss_skill(0);
+
+        assert_eq!(game.curse_remaining_seconds(), 8.0);
+        assert_eq!(game.vulnerability_remaining_seconds(), 8.0);
+        assert!(game.combat.vulnerable);
+        assert_eq!(game.curse_particles().len(), 22);
+        assert!(game.curse_text_visual().is_some());
+        for particle in game.curse_particles() {
+            assert!((0.22..=0.55).contains(&particle.lifetime_seconds));
+            assert!((1.6..=4.0).contains(&particle.radius));
+            assert!(particle.velocity_x.abs() <= 70.0);
+            assert!(particle.velocity_y.abs() <= 70.0);
+        }
+    }
+
+    #[test]
+    fn tier_fourteen_curse_increases_incoming_damage_and_reduces_outgoing_damage() {
+        let mut normal = session(ClassId::Warrior);
+        let mut cursed = session(ClassId::Warrior);
+        normal.progression.stage = 140;
+        cursed.progression.stage = 140;
+        normal.spawn_wave();
+        cursed.spawn_wave();
+
+        let normal_damage = normal.apply_enemy_damage(0, 100.0, 0.99).damage;
+        cursed.cast_boss_skill(0);
+        let cursed_damage = cursed.apply_enemy_damage(0, 100.0, 0.99).damage;
+        assert!((cursed_damage - normal_damage * 0.8).abs() < 1e-8);
+
+        let hp_before = cursed.combat.hp;
+        let result = hurt_player(
+            &mut cursed.combat,
+            40.0,
+            0.0,
+            0.0,
+            0.99,
+            0.99,
+            0.99,
+        );
+        assert!(matches!(
+            result,
+            DamageTaken::Survived { damage } if (damage - 50.0).abs() < 1e-8
+        ));
+        assert!((hp_before - cursed.combat.hp - 50.0).abs() < 1e-8);
+    }
+
+    #[test]
+    fn tier_fourteen_curse_visuals_and_statuses_expire_on_their_own_timers() {
+        let mut game = session(ClassId::Warrior);
+        game.progression.stage = 140;
+        game.spawn_wave();
+        game.cast_boss_skill(0);
+
+        game.update_curse_visuals(0.56);
+        assert!(game.curse_particles().is_empty());
+        assert!(game.curse_text_visual().is_some());
+
+        game.update_ability_timers(7.99);
+        assert!(game.combat.vulnerable);
+        assert!(game.curse_remaining_seconds() > 0.0);
+        game.update_ability_timers(0.02);
+        assert!(!game.combat.vulnerable);
+        assert_eq!(game.curse_remaining_seconds(), 0.0);
+        assert_eq!(game.vulnerability_remaining_seconds(), 0.0);
+        assert!(game.curse_text_visual().is_none());
+    }
+
+    #[test]
     fn hell_judgment_blast_hits_once_when_its_warning_expires() {
         let mut game = session(ClassId::Warrior);
         game.boss_hazards.push(BossHazard {
