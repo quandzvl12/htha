@@ -407,15 +407,28 @@ impl ApplicationHandler for NativeApp {
                     }
                 }
             }
-            WindowEvent::Focused(false) => {
-                self.pressed_keys.clear();
-                self.skill_pressed = [false; 15];
-                self.skill_scroll_delta = 0.0;
-                self.menu_scroll_delta = 0.0;
-                self.skill_touch = None;
-                self.menu_touch = None;
-                self.touch_stick = TouchStick::default();
-                self.pointer_pressed = false;
+            WindowEvent::Focused(focused) => {
+                if focused {
+                    // Android can restore system bars after an app/window focus
+                    // transition. Re-apply immersive-sticky mode when focus returns.
+                    if let Some((vm, activity)) = self.android_immersive_handles {
+                        if let Err(error) = platform::enable_android_immersive_mode(
+                            vm as *mut std::ffi::c_void,
+                            activity as *mut std::ffi::c_void,
+                        ) {
+                            eprintln!("HTAH could not re-enable Android immersive mode after focus: {error}");
+                        }
+                    }
+                } else {
+                    self.pressed_keys.clear();
+                    self.skill_pressed = [false; 15];
+                    self.skill_scroll_delta = 0.0;
+                    self.menu_scroll_delta = 0.0;
+                    self.skill_touch = None;
+                    self.menu_touch = None;
+                    self.touch_stick = TouchStick::default();
+                    self.pointer_pressed = false;
+                }
             }
             _ => {}
         }
