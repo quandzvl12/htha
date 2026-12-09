@@ -180,8 +180,10 @@ pub enum BossHazardKind {
     Blast,
     /// Full-height lightning lane; collision is based on its X coordinate.
     BoltVertical { length: f64 },
-    /// Persistent gravity well that repeatedly pulls and damages the player.
+    /// Persistent gravity well that pulls and periodically damages the player.
     GravityPool,
+    /// Persistent toxic pool that periodically damages without pulling.
+    ToxicPool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1583,6 +1585,29 @@ impl GameSession {
                             );
                         }
                     }
+                    "Đầm Độc Vĩnh Cửu" => {
+                        let pool_damage = damage * 0.35 * rules.damage_scale;
+                        for _ in 0..3 {
+                            let position = Position {
+                                x: (self.position.x + self.next_random() * 220.0 - 110.0)
+                                    .clamp(40.0, (self.world.width - 40.0).max(40.0)),
+                                y: (self.position.y + self.next_random() * 220.0 - 110.0)
+                                    .clamp(40.0, (self.world.height - 40.0).max(40.0)),
+                            };
+                            self.boss_hazards.push(BossHazard {
+                                kind: BossHazardKind::ToxicPool,
+                                position,
+                                radius: 48.0,
+                                warning_seconds: 0.8,
+                                warning_duration_seconds: 0.8,
+                                elapsed_seconds: 0.0,
+                                remaining_seconds: 7.0,
+                                damage: pool_damage,
+                                tick_seconds: 0.0,
+                                has_hit_player: false,
+                            });
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -1714,13 +1739,30 @@ impl GameSession {
 
             hazard.remaining_seconds -= dt;
             hazard.tick_seconds -= dt;
+
+            // The source gravity pool drags the player inward continuously;
+            // ordinary toxic pools are damaging zones only.
+            if hazard.kind == BossHazardKind::GravityPool {
+                let pull_x = hazard.position.x - self.position.x;
+                let pull_y = hazard.position.y - self.position.y;
+                let pull_distance = pull_x.hypot(pull_y);
+                if pull_distance < hazard.radius * 1.6 && pull_distance > f64::EPSILON {
+                    self.position.x = (self.position.x + pull_x / pull_distance * 105.0 * dt)
+                        .clamp(40.0, (self.world.width - 40.0).max(40.0));
+                    self.position.y = (self.position.y + pull_y / pull_distance * 105.0 * dt)
+                        .clamp(40.0, (self.world.height - 40.0).max(40.0));
+                }
+            }
+
             let dx = self.position.x - hazard.position.x;
             let dy = self.position.y - hazard.position.y;
             let player_inside = match hazard.kind {
                 BossHazardKind::BoltVertical { length } => {
                     dx.abs() <= hazard.radius + 18.0 && dy.abs() <= length * 0.5 + 18.0
                 }
-                BossHazardKind::Blast | BossHazardKind::GravityPool => {
+                BossHazardKind::Blast
+                | BossHazardKind::GravityPool
+                | BossHazardKind::ToxicPool => {
                     dx * dx + dy * dy <= (hazard.radius + 18.0).powi(2)
                 }
             };
@@ -1728,7 +1770,9 @@ impl GameSession {
                 BossHazardKind::Blast | BossHazardKind::BoltVertical { .. } => {
                     !hazard.has_hit_player && player_inside
                 }
-                BossHazardKind::GravityPool => hazard.tick_seconds <= 0.0 && player_inside,
+                BossHazardKind::GravityPool | BossHazardKind::ToxicPool => {
+                    hazard.tick_seconds <= 0.0 && player_inside
+                }
             };
 
             if should_hit {
@@ -1747,7 +1791,9 @@ impl GameSession {
                     BossHazardKind::Blast | BossHazardKind::BoltVertical { .. } => {
                         hazard.has_hit_player = true
                     }
-                    BossHazardKind::GravityPool => hazard.tick_seconds = 0.4,
+                    BossHazardKind::GravityPool | BossHazardKind::ToxicPool => {
+                        hazard.tick_seconds = 0.4
+                    }
                 }
                 if matches!(
                     result,
@@ -1761,8 +1807,12 @@ impl GameSession {
                     self.boss_hazards = active;
                     return true;
                 }
-            } else if hazard.kind == BossHazardKind::GravityPool && hazard.tick_seconds <= 0.0 {
-                hazard.tick_seconds = 0.1;
+            } else if matches!(
+                hazard.kind,
+                BossHazardKind::GravityPool | BossHazardKind::ToxicPool
+            ) && hazard.tick_seconds <= 0.0
+            {
+                hazard.tick_seconds = 0.4;
             }
 
             if hazard.remaining_seconds > 0.0 {
