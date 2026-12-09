@@ -572,6 +572,39 @@ mod tests {
     }
 
     #[test]
+    fn beam_keeps_its_warning_angle_then_rotates_during_active_phase() {
+        let kind = BossHazardVisualKind::Beam {
+            angle_radians: 0.4,
+            angular_speed: 0.7,
+        };
+        let endpoint = |elapsed_seconds: f32, warning_remaining: f32| {
+            let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
+            let mut item = visual(kind);
+            item.elapsed_seconds = elapsed_seconds;
+            item.warning_duration = 1.0;
+            item.warning_remaining = warning_remaining;
+            draw_boss_hazard_visual(&mut frame, item);
+            frame.finish().commands.into_iter().find_map(|command| match command {
+                DrawCommand::Line { start, end, .. }
+                    if start == [180.0, 320.0]
+                        && (end[0] - start[0]).hypot(end[1] - start[1]) > 1_000.0 =>
+                {
+                    Some(end)
+                }
+                _ => None,
+            })
+        };
+
+        let warning_early = endpoint(0.2, 0.8).expect("warning beam line");
+        let warning_late = endpoint(0.8, 0.2).expect("late warning beam line");
+        assert_eq!(warning_early, warning_late);
+
+        let active_start = endpoint(1.0, 0.0).expect("active beam line");
+        let active_later = endpoint(1.5, 0.0).expect("rotated active beam line");
+        assert_ne!(active_start, active_later);
+    }
+
+    #[test]
     fn invalid_hazard_geometry_is_rejected_without_emitting_commands() {
         let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
         let mut item = visual(BossHazardVisualKind::Dash {
