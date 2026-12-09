@@ -391,7 +391,8 @@ The WGPU renderer already had a native surface, strict mobile instance backend f
 
 The source inventory and subsystem map exist, but the following source-to-Rust behavior work is deliberately not marked complete until each legacy rule has been read, ported and covered by parity tests:
 
-- [ ] Extract and port the complete tier-9+ boss skill catalog, hidden-boss casts, immunity windows, hazard timing and special boss transitions.
+- [x] Extract the tier-9+ boss skill catalog and unlock schedule into `src/game/boss.rs`: 9 early casts, 82 tier-19–100 mechanic/element entries, 22 special entries and 176 tier-101–300 apex entries (289 executable catalog entries total).
+- [ ] Port the effect body for each catalog entry, hidden-boss casts, elemental status application, immunity windows, hazard timing and special boss transitions.
 - [ ] Extract stage-specific events, market/NPC interaction conditions, challenge-mode timing/scoring and score-submission validation.
 - [ ] Extract the full special-class transformation family, including gates, timers, absorbed/stolen abilities and associated UI state.
 - [ ] Specify server WebSocket presence messages separately from PeerJS/WebRTC lobby and co-op snapshots, including reconnect and authority rules.
@@ -408,8 +409,10 @@ The following facts were verified against the corresponding functions in the leg
 ### Boss catalog and hazards
 
 - The `bossCast` path has a separate `hiddenBoss` branch. It emits a tier-scaled fan of up to 13 projectiles, then uses a distinct dash hazard for the `tayhung` hidden boss or a curse plus delayed pool hazard for the other hidden-boss path. It calls `bossCastNew` from tier 9 onward.
-- `BOSS_NEW` begins at tier 9. The baseline catalog grows through tier 100, including a 20-entry special tier catalog. Tier 19–100 also adds a repeating combination of 11 mechanism families and 8 elemental variants.
-- The apex catalog is 20 mechanism families multiplied by 8 elements (160 unlock entries), distributed across tiers 101–300. Unlock tier is calculated from the catalog index rather than from a random roll.
+- `BOSS_NEW` has nine executable early casts at tiers 9–17. Its tier-18 `Huyết Cuồng` entry has no `f` cast function; it is an enrage threshold, not a selectable catalog entry. Tiers 19–100 add 82 rotating mechanism/element entries using 11 mechanism names and 8 element names.
+- The executable `BOSS_SPECIAL_2` array contains **22** entries (tier 20–100). Its nearby source comment says 20, but the array itself contains 22.
+- The executable `BOSS_APEX_MECH` array also contains **22** mechanisms, not 20. Combined with 8 elements it creates **176** apex unlock entries distributed over tiers 101–300 using `101 + floor(index * 199 / 175)`.
+- The complete executable `BOSS_NEW` catalog therefore contains **289** entries: 9 early + 82 rotating tier entries + 22 special + 176 apex. The source-derived unlock metadata and deterministic cast limits are now represented in `src/game/boss.rs`; individual skill effect bodies and their runtime behavior remain unported.
 - `bossCastNew` always includes the newest unlocked entry, then chooses additional entries from the unlocked pool. It chooses up to four concurrent entries below tier 101 and up to five from tier 101; its damage/effect scale is capped at 6. Tier 18+ bosses enrage below 50% HP, increasing speed by 1.5× and outgoing damage by 1.25×.
 - The legacy `bossImmune` predicate is true for bosses when `stage >= 700`. It must be preserved as a separate stage gate and reconciled with the source's other boss damage rules; do not replace it with a generic all-boss immunity flag.
 - `updateHazards` handles at least six distinct hazard families: `blast`, `bolt`, `dash`, `clone`, `beam` and `pool`. It also updates vulnerability, curse, slow and periodic burn state. Each family has its own warning, active lifetime, collision or periodic behavior and must be ported separately.
