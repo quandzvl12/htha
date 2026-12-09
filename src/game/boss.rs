@@ -311,9 +311,7 @@ mod tests {
         assert!(special
             .iter()
             .any(|skill| skill.name == "Thiên La Địa Võng"));
-        assert!(special
-            .iter()
-            .any(|skill| skill.name == "Hư Vô Nuốt Chửng"));
+        assert!(special.iter().any(|skill| skill.name == "Hư Vô Nuốt Chửng"));
     }
 
     #[test]
