@@ -2570,10 +2570,11 @@ mod tests {
         game.spawn_wave();
         assert_eq!(game.enemies[0].model.boss_tier, 11);
 
-        let player = game.position;
         let boss_damage = game.enemies[0].model.damage as f64;
         let scale = super::super::boss::cast_rules(11).unwrap().damage_scale;
         game.cast_boss_skill(0);
+        // Tier 6+ pulls the player toward the boss before bossCastNew runs.
+        let player = game.position;
 
         let orbs: Vec<_> = game
             .hostile_projectiles
