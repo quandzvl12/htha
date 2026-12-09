@@ -170,6 +170,8 @@ pub struct HostileProjectile {
 pub enum BossHazardKind {
     /// One-shot circular impact with a telegraphed warning.
     Blast,
+    /// Full-height lightning lane; collision is based on its X coordinate.
+    BoltVertical { length: f64 },
     /// Persistent gravity well that repeatedly pulls and damages the player.
     GravityPool,
 }
@@ -1483,35 +1485,68 @@ impl GameSession {
         // once when the 1.1-second warning expires.
         if tier >= 9 {
             if let Some(rules) = super::boss::cast_rules(tier) {
-                if rules.mandatory_latest_skill.name == "Phán Quyết Địa Ngục" {
-                    let count = (3 + ((tier - 9) / 2) as usize).min(9);
-                    let blast_damage = damage * 1.6 * rules.damage_scale;
-                    for blast_index in 0..count {
-                        let angle = self.next_random() * std::f64::consts::TAU;
-                        let distance = if blast_index == 0 {
-                            0.0
-                        } else {
-                            20.0 + self.next_random() * 100.0
-                        };
-                        let position = Position {
-                            x: (self.position.x + angle.cos() * distance)
-                                .clamp(40.0, (self.world.width - 40.0).max(40.0)),
-                            y: (self.position.y + angle.sin() * distance)
-                                .clamp(40.0, (self.world.height - 40.0).max(40.0)),
-                        };
-                        self.boss_hazards.push(BossHazard {
-                            kind: BossHazardKind::Blast,
-                            position,
-                            radius: 52.0,
-                            warning_seconds: 1.1,
-                            warning_duration_seconds: 1.1,
-                            elapsed_seconds: 0.0,
-                            remaining_seconds: 0.25,
-                            damage: blast_damage,
-                            tick_seconds: 0.0,
-                            has_hit_player: false,
-                        });
+                match rules.mandatory_latest_skill.name {
+                    "Phán Quyết Địa Ngục" => {
+                        let count = (3 + ((tier - 9) / 2) as usize).min(9);
+                        let blast_damage = damage * 1.6 * rules.damage_scale;
+                        for blast_index in 0..count {
+                            let angle = self.next_random() * std::f64::consts::TAU;
+                            let distance = if blast_index == 0 {
+                                0.0
+                            } else {
+                                20.0 + self.next_random() * 100.0
+                            };
+                            let position = Position {
+                                x: (self.position.x + angle.cos() * distance)
+                                    .clamp(40.0, (self.world.width - 40.0).max(40.0)),
+                                y: (self.position.y + angle.sin() * distance)
+                                    .clamp(40.0, (self.world.height - 40.0).max(40.0)),
+                            };
+                            self.boss_hazards.push(BossHazard {
+                                kind: BossHazardKind::Blast,
+                                position,
+                                radius: 52.0,
+                                warning_seconds: 1.1,
+                                warning_duration_seconds: 1.1,
+                                elapsed_seconds: 0.0,
+                                remaining_seconds: 0.25,
+                                damage: blast_damage,
+                                tick_seconds: 0.0,
+                                has_hit_player: false,
+                            });
+                        }
                     }
+                    "Thiên Lôi Phạt" => {
+                        let count = (3 + ((tier - 10) / 2) as usize).min(8);
+                        let bolt_damage = damage * 1.4 * rules.damage_scale;
+                        for bolt_index in 0..count {
+                            let x = if bolt_index == 0 {
+                                self.position.x
+                            } else {
+                                (self.position.x - self.world.width * 0.5
+                                    + self.next_random() * self.world.width)
+                                    .clamp(30.0, (self.world.width - 30.0).max(30.0))
+                            };
+                            self.boss_hazards.push(BossHazard {
+                                kind: BossHazardKind::BoltVertical {
+                                    length: self.world.height,
+                                },
+                                position: Position {
+                                    x,
+                                    y: self.position.y,
+                                },
+                                radius: 22.0,
+                                warning_seconds: 1.0,
+                                warning_duration_seconds: 1.0,
+                                elapsed_seconds: 0.0,
+                                remaining_seconds: 0.25,
+                                damage: bolt_damage,
+                                tick_seconds: 0.0,
+                                has_hit_player: false,
+                            });
+                        }
+                    }
+                    _ => {}
                 }
             }
         }
@@ -1622,9 +1657,19 @@ impl GameSession {
             hazard.tick_seconds -= dt;
             let dx = self.position.x - hazard.position.x;
             let dy = self.position.y - hazard.position.y;
-            let player_inside = dx * dx + dy * dy <= (hazard.radius + 18.0).powi(2);
+            let player_inside = match hazard.kind {
+                BossHazardKind::BoltVertical { length } => {
+                    dx.abs() <= hazard.radius + 18.0
+                        && dy.abs() <= length * 0.5 + 18.0
+                }
+                BossHazardKind::Blast | BossHazardKind::GravityPool => {
+                    dx * dx + dy * dy <= (hazard.radius + 18.0).powi(2)
+                }
+            };
             let should_hit = match hazard.kind {
-                BossHazardKind::Blast => !hazard.has_hit_player && player_inside,
+                BossHazardKind::Blast | BossHazardKind::BoltVertical { .. } => {
+                    !hazard.has_hit_player && player_inside
+                }
                 BossHazardKind::GravityPool => hazard.tick_seconds <= 0.0 && player_inside,
             };
 
@@ -1641,7 +1686,9 @@ impl GameSession {
                     rolls[2],
                 );
                 match hazard.kind {
-                    BossHazardKind::Blast => hazard.has_hit_player = true,
+                    BossHazardKind::Blast | BossHazardKind::BoltVertical { .. } => {
+                        hazard.has_hit_player = true
+                    }
                     BossHazardKind::GravityPool => hazard.tick_seconds = 0.4,
                 }
                 if matches!(
