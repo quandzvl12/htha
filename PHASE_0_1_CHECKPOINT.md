@@ -69,7 +69,8 @@ A direct count of the executable arrays in legacy `index.html` corrected two sta
 ## CI evidence
 
 - Before this checkpoint, commit `4db6b7acb28ffcf8c13ad23abdb1ceca242e5a56` had a successful `Rust migration checks` run: `48308411347`. Formatting, Rust tests and `cargo check --all-targets` all passed.
-- The focus-restoration change is a later commit and must receive its own CI result before it is considered verified.
+- The Android focus-restoration change passed CI at commit `3cfe914116fa739b009e87671fc0ff4657b3b107` (run `48311784683`).
+- The boss catalog metadata and tests passed at commit `ec789dbeb8ba19d5a5c202397471505d56856e35` (run `48313653342`): `cargo fmt --all -- --check` passed, **225 tests passed / 0 failed**, and `cargo check --all-targets` passed.
 - Desktop CI does not establish Android APK signing/installability, Vulkan device startup, iOS cross-compilation, Metal rendering, font availability or lifecycle correctness.
 
 ## Next implementation order
