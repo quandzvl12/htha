@@ -1291,8 +1291,9 @@ impl GameSession {
         }
     }
 
-    /// Drives the named Dinh Hanh boss timers and its first native attack set.
-    /// Advanced tier 9+ skill unlocks remain a separate parity task.
+    /// Drives the named Dinh Hanh boss timers and source-ported boss cast effects.
+    /// Tier-nine Hell Judgment is the first tier-9+ damaging hazard; the remaining
+    /// catalog entries and hidden-boss casts are still separate parity tasks.
     fn update_bosses(&mut self, dt: f64) -> bool {
         for index in 0..self.enemies.len() {
             if self.enemies[index].combat.dead || !self.enemies[index].model.is_boss {
@@ -2393,6 +2394,60 @@ mod tests {
         game.enemies[0].ranged_attack_cooldown = 100.0;
         game.update(0.016, FrameInput::default());
         assert_eq!(game.hostile_projectiles.len(), 6);
+    }
+
+    #[test]
+    fn tier_nine_boss_cast_spawns_three_hell_judgment_blast_warnings() {
+        let mut game = session(ClassId::Warrior);
+        game.progression.stage = 90;
+        game.spawn_wave();
+        assert_eq!(game.enemies.len(), 1);
+        assert_eq!(game.enemies[0].model.boss_tier, 9);
+
+        game.cast_boss_skill(0);
+
+        let blasts: Vec<_> = game
+            .boss_hazards
+            .iter()
+            .filter(|hazard| hazard.kind == BossHazardKind::Blast)
+            .collect();
+        assert_eq!(blasts.len(), 3);
+        assert_eq!(blasts[0].position.x, game.position.x);
+        assert_eq!(blasts[0].position.y, game.position.y);
+        for blast in blasts {
+            assert_eq!(blast.radius, 52.0);
+            assert_eq!(blast.warning_seconds, 1.1);
+            assert_eq!(blast.warning_duration_seconds, 1.1);
+            assert_eq!(blast.remaining_seconds, 0.25);
+            assert!(blast.damage > 0.0);
+            assert!(!blast.has_hit_player);
+        }
+    }
+
+    #[test]
+    fn hell_judgment_blast_hits_once_when_its_warning_expires() {
+        let mut game = session(ClassId::Warrior);
+        game.boss_hazards.push(BossHazard {
+            kind: BossHazardKind::Blast,
+            position: game.position,
+            radius: 52.0,
+            warning_seconds: 1.1,
+            warning_duration_seconds: 1.1,
+            elapsed_seconds: 0.0,
+            remaining_seconds: 0.25,
+            damage: 40.0,
+            tick_seconds: 0.0,
+            has_hit_player: false,
+        });
+        let hp_before = game.combat.hp;
+
+        game.update_boss_hazards(1.1);
+        let hp_after_impact = game.combat.hp;
+        assert!(hp_after_impact < hp_before);
+        assert!(game.boss_hazards.is_empty());
+
+        game.update_boss_hazards(0.5);
+        assert_eq!(game.combat.hp, hp_after_impact);
     }
 
     #[test]
