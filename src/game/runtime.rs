@@ -2472,6 +2472,39 @@ mod tests {
     }
 
     #[test]
+    fn tier_ten_boss_cast_spawns_vertical_lightning_lanes_and_hits_by_x_axis() {
+        let mut game = session(ClassId::Warrior);
+        game.progression.stage = 100;
+        game.spawn_wave();
+        assert_eq!(game.enemies[0].model.boss_tier, 10);
+
+        game.cast_boss_skill(0);
+
+        let bolts: Vec<_> = game
+            .boss_hazards
+            .iter()
+            .filter(|hazard| matches!(hazard.kind, BossHazardKind::BoltVertical { .. }))
+            .collect();
+        assert_eq!(bolts.len(), 3);
+        assert_eq!(bolts[0].position.x, game.position.x);
+        for bolt in &bolts {
+            assert_eq!(bolt.radius, 22.0);
+            assert_eq!(bolt.warning_seconds, 1.0);
+            assert_eq!(bolt.warning_duration_seconds, 1.0);
+            assert_eq!(bolt.remaining_seconds, 0.25);
+            assert!(matches!(
+                bolt.kind,
+                BossHazardKind::BoltVertical { length } if (length - game.world.height).abs() < 1e-9
+            ));
+        }
+
+        let hp_before = game.combat.hp;
+        game.update_boss_hazards(1.0);
+        assert!(game.combat.hp < hp_before);
+        assert!(game.boss_hazards.is_empty());
+    }
+
+    #[test]
     fn hell_judgment_blast_hits_once_when_its_warning_expires() {
         let mut game = session(ClassId::Warrior);
         game.boss_hazards.push(BossHazard {
