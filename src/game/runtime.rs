@@ -171,6 +171,8 @@ pub struct BossHazard {
     pub position: Position,
     pub radius: f64,
     pub warning_seconds: f64,
+    pub warning_duration_seconds: f64,
+    pub elapsed_seconds: f64,
     pub remaining_seconds: f64,
     pub damage: f64,
     pub(crate) tick_seconds: f64,
@@ -1360,6 +1362,8 @@ impl GameSession {
                     position,
                     radius: 150.0,
                     warning_seconds: 0.8,
+                    warning_duration_seconds: 0.8,
+                    elapsed_seconds: 0.0,
                     remaining_seconds: 3.0,
                     damage,
                     tick_seconds: 0.0,
@@ -1553,6 +1557,7 @@ impl GameSession {
         let pending = std::mem::take(&mut self.boss_hazards);
         let mut active = Vec::with_capacity(pending.len());
         for mut hazard in pending {
+            hazard.elapsed_seconds += dt;
             if hazard.warning_seconds > 0.0 {
                 hazard.warning_seconds = (hazard.warning_seconds - dt).max(0.0);
                 if hazard.warning_seconds > 0.0 {
