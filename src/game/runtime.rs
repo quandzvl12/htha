@@ -2659,6 +2659,70 @@ mod tests {
     }
 
     #[test]
+    fn tier_twelve_boss_cast_spawns_three_non_gravity_toxic_pools() {
+        let mut game = session(ClassId::Warrior);
+        game.progression.stage = 120;
+        game.spawn_wave();
+        assert_eq!(game.enemies[0].model.boss_tier, 12);
+
+        let boss_damage = game.enemies[0].model.damage as f64;
+        let scale = super::super::boss::cast_rules(12).unwrap().damage_scale;
+        game.cast_boss_skill(0);
+        let player = game.position;
+
+        let pools: Vec<_> = game
+            .boss_hazards
+            .iter()
+            .filter(|hazard| hazard.kind == BossHazardKind::ToxicPool)
+            .collect();
+        assert_eq!(pools.len(), 3);
+        for pool in pools {
+            assert!((pool.position.x - player.x).abs() <= 110.0);
+            assert!((pool.position.y - player.y).abs() <= 110.0);
+            assert_eq!(pool.radius, 48.0);
+            assert_eq!(pool.warning_seconds, 0.8);
+            assert_eq!(pool.warning_duration_seconds, 0.8);
+            assert_eq!(pool.remaining_seconds, 7.0);
+            assert!((pool.damage - boss_damage * 0.35 * scale).abs() < 1e-8);
+            assert_eq!(pool.tick_seconds, 0.0);
+            assert!(!pool.has_hit_player);
+        }
+    }
+
+    #[test]
+    fn toxic_pool_damages_on_a_point_four_second_tick_without_pulling() {
+        let mut game = session(ClassId::Warrior);
+        game.enemies.clear();
+        let position_before = game.position;
+        game.boss_hazards.push(BossHazard {
+            kind: BossHazardKind::ToxicPool,
+            position: game.position,
+            radius: 48.0,
+            warning_seconds: 0.0,
+            warning_duration_seconds: 0.8,
+            elapsed_seconds: 0.8,
+            remaining_seconds: 7.0,
+            damage: 20.0,
+            tick_seconds: 0.0,
+            has_hit_player: false,
+        });
+        let hp_before = game.combat.hp;
+
+        game.update_boss_hazards(0.01);
+        let hp_after_first_tick = game.combat.hp;
+        assert!(hp_after_first_tick < hp_before);
+        assert_eq!(game.position, position_before);
+        assert_eq!(game.boss_hazards.len(), 1);
+
+        game.update_boss_hazards(0.20);
+        assert_eq!(game.combat.hp, hp_after_first_tick);
+
+        game.update_boss_hazards(0.21);
+        assert!(game.combat.hp < hp_after_first_tick);
+        assert_eq!(game.position, position_before);
+    }
+
+    #[test]
     fn hell_judgment_blast_hits_once_when_its_warning_expires() {
         let mut game = session(ClassId::Warrior);
         game.boss_hazards.push(BossHazard {
