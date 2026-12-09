@@ -166,8 +166,17 @@ pub struct HostileProjectile {
     pub(crate) remaining_seconds: f64,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BossHazardKind {
+    /// One-shot circular impact with a telegraphed warning.
+    Blast,
+    /// Persistent gravity well that repeatedly pulls and damages the player.
+    GravityPool,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct BossHazard {
+    pub kind: BossHazardKind,
     pub position: Position,
     pub radius: f64,
     pub warning_seconds: f64,
@@ -176,6 +185,7 @@ pub struct BossHazard {
     pub remaining_seconds: f64,
     pub damage: f64,
     pub(crate) tick_seconds: f64,
+    pub(crate) has_hit_player: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1359,6 +1369,7 @@ impl GameSession {
                 let position = self.position;
                 let damage = self.enemies[index].model.damage as f64 * 0.5;
                 self.boss_hazards.push(BossHazard {
+                    kind: BossHazardKind::GravityPool,
                     position,
                     radius: 150.0,
                     warning_seconds: 0.8,
@@ -1367,6 +1378,7 @@ impl GameSession {
                     remaining_seconds: 3.0,
                     damage,
                     tick_seconds: 0.0,
+                    has_hit_player: false,
                 });
                 self.enemies[index].model.black_hole_timer = Some(20.0);
             }
@@ -1461,6 +1473,45 @@ impl GameSession {
                 let angle =
                     orb as f64 * std::f64::consts::TAU / orb_count as f64 + self.game_time * 0.2;
                 self.spawn_hostile_projectile(boss_position, angle, 115.0, 6.0, damage * 0.65, 4.0);
+            }
+        }
+
+        // Source port: tier 9's latest BOSS_NEW entry is "Phán Quyết Địa Ngục".
+        // It emits one centered blast plus two displaced blast warnings at tier 9.
+        // The painter and runtime share this hazard descriptor; damage resolves only
+        // once when the 1.1-second warning expires.
+        if tier >= 9 {
+            if let Some(rules) = super::boss::cast_rules(tier) {
+                if rules.mandatory_latest_skill.name == "Phán Quyết Địa Ngục" {
+                    let count = (3 + ((tier - 9) / 2) as usize).min(9);
+                    let blast_damage = damage * 1.6 * rules.damage_scale;
+                    for blast_index in 0..count {
+                        let angle = self.next_random() * std::f64::consts::TAU;
+                        let distance = if blast_index == 0 {
+                            0.0
+                        } else {
+                            20.0 + self.next_random() * 100.0
+                        };
+                        let position = Position {
+                            x: (self.position.x + angle.cos() * distance)
+                                .clamp(40.0, (self.world.width - 40.0).max(40.0)),
+                            y: (self.position.y + angle.sin() * distance)
+                                .clamp(40.0, (self.world.height - 40.0).max(40.0)),
+                        };
+                        self.boss_hazards.push(BossHazard {
+                            kind: BossHazardKind::Blast,
+                            position,
+                            radius: 52.0,
+                            warning_seconds: 1.1,
+                            warning_duration_seconds: 1.1,
+                            elapsed_seconds: 0.0,
+                            remaining_seconds: 0.25,
+                            damage: blast_damage,
+                            tick_seconds: 0.0,
+                            has_hit_player: false,
+                        });
+                    }
+                }
             }
         }
 
@@ -1570,7 +1621,13 @@ impl GameSession {
             hazard.tick_seconds -= dt;
             let dx = self.position.x - hazard.position.x;
             let dy = self.position.y - hazard.position.y;
-            if hazard.tick_seconds <= 0.0 && dx * dx + dy * dy <= (hazard.radius + 18.0).powi(2) {
+            let player_inside = dx * dx + dy * dy <= (hazard.radius + 18.0).powi(2);
+            let should_hit = match hazard.kind {
+                BossHazardKind::Blast => !hazard.has_hit_player && player_inside,
+                BossHazardKind::GravityPool => hazard.tick_seconds <= 0.0 && player_inside,
+            };
+
+            if should_hit {
                 let reduction = self.active_damage_reduction();
                 let rolls = [self.next_random(), self.next_random(), self.next_random()];
                 let result = hurt_player(
@@ -1582,7 +1639,10 @@ impl GameSession {
                     rolls[1],
                     rolls[2],
                 );
-                hazard.tick_seconds = 0.4;
+                match hazard.kind {
+                    BossHazardKind::Blast => hazard.has_hit_player = true,
+                    BossHazardKind::GravityPool => hazard.tick_seconds = 0.4,
+                }
                 if matches!(
                     result,
                     DamageTaken::Survived { .. }
@@ -1595,7 +1655,7 @@ impl GameSession {
                     self.boss_hazards = active;
                     return true;
                 }
-            } else if hazard.tick_seconds <= 0.0 {
+            } else if hazard.kind == BossHazardKind::GravityPool && hazard.tick_seconds <= 0.0 {
                 hazard.tick_seconds = 0.1;
             }
 
