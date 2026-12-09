@@ -19,7 +19,9 @@ use crate::{
             boss_hazards::{draw_boss_hazard_visual, BossHazardVisual, BossHazardVisualKind},
             enemies::draw_enemy_art,
             player::{draw_player_art, draw_player_art_with_slime_mode},
-            projectiles::draw_arrow_projectile,
+            projectiles::{
+                draw_arrow_projectile, draw_hostile_projectile, HostileProjectileVisualKind,
+            },
             skill_effects::{
                 draw_hakai_aura_status, draw_hakai_seed_fall, draw_skill_effect,
                 draw_slime_mode_status, SkillVisualKind,
@@ -36,7 +38,7 @@ use crate::{
 use self::{
     character::{definition, ClassId},
     progression::{current_stage_name, dungeon_number, MAX_DUNGEONS, MAX_PLAYER_LEVEL},
-    runtime::{BossHazardKind, GameSession, RunState},
+    runtime::{BossHazardKind, GameSession, HostileProjectileKind, RunState},
     state::Screen,
 };
 
@@ -577,16 +579,22 @@ impl Game {
         }
 
         for projectile in &session.hostile_projectiles {
-            frame.circle(
+            let (visual_kind, color) = match projectile.kind {
+                HostileProjectileKind::Standard => (
+                    HostileProjectileVisualKind::Standard,
+                    Rgba::rgb(235, 76, 102),
+                ),
+                HostileProjectileKind::VoidOrb => (
+                    HostileProjectileVisualKind::VoidOrb,
+                    Rgba::rgb(255, 79, 216),
+                ),
+            };
+            draw_hostile_projectile(
+                frame,
                 [projectile.position.x as f32, projectile.position.y as f32],
                 projectile.radius as f32,
-                Rgba::rgb(235, 76, 102),
-            );
-            frame.circle_outline(
-                [projectile.position.x as f32, projectile.position.y as f32],
-                projectile.radius as f32 + 1.5,
-                1.0,
-                Rgba::rgb(255, 190, 196),
+                visual_kind,
+                color,
             );
         }
 
