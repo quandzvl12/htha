@@ -11,6 +11,7 @@ use crate::render::{
 pub enum HostileProjectileVisualKind {
     Standard,
     VoidOrb,
+    BossSlash,
 }
 
 /// Draw a hostile projectile. Movement/collision is owned by the gameplay runtime.
@@ -20,8 +21,13 @@ pub fn draw_hostile_projectile(
     radius: f32,
     kind: HostileProjectileVisualKind,
     color: Rgba,
+    angle: f32,
 ) {
-    if !position.iter().all(|value| value.is_finite()) || !radius.is_finite() || radius <= 0.0 {
+    if !position.iter().all(|value| value.is_finite())
+        || !radius.is_finite()
+        || radius <= 0.0
+        || !angle.is_finite()
+    {
         return;
     }
 
@@ -47,6 +53,21 @@ pub fn draw_hostile_projectile(
                 (radius * 0.25).max(2.0),
                 Rgba::new(1.0, 1.0, 1.0, 0.533),
             );
+            canvas.restore();
+        }
+        HostileProjectileVisualKind::BossSlash => {
+            let mut canvas = Canvas2D::new(frame);
+            canvas.save();
+            canvas.translate(position[0], position[1]);
+            canvas.rotate(angle);
+            // Source drawShot(): 27px slash stroke, 4px core and 10px glow.
+            canvas.stroke_line(
+                [-12.0, 0.0],
+                [15.0, 0.0],
+                8.0,
+                Rgba::new(color.r, color.g, color.b, color.a * 0.24),
+            );
+            canvas.stroke_line([-12.0, 0.0], [15.0, 0.0], 4.0, color);
             canvas.restore();
         }
     }
@@ -104,6 +125,7 @@ mod tests {
             6.0,
             HostileProjectileVisualKind::VoidOrb,
             Rgba::rgb(255, 79, 216),
+            0.0,
         );
         let commands = frame.finish().commands;
         assert!(commands
@@ -119,6 +141,27 @@ mod tests {
     }
 
     #[test]
+    fn boss_slash_uses_directional_lavender_trail_geometry() {
+        let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
+        draw_hostile_projectile(
+            &mut frame,
+            [120.0, 80.0],
+            10.0,
+            HostileProjectileVisualKind::BossSlash,
+            Rgba::rgb(199, 184, 255),
+            0.6,
+        );
+        let commands = frame.finish().commands;
+        assert_eq!(
+            commands
+                .iter()
+                .filter(|command| matches!(command, DrawCommand::Line { .. }))
+                .count(),
+            2
+        );
+    }
+
+    #[test]
     fn hostile_projectile_painter_rejects_invalid_geometry() {
         let mut frame = FrameBuilder::new(Rgba::rgb(0, 0, 0));
         draw_hostile_projectile(
@@ -127,6 +170,7 @@ mod tests {
             6.0,
             HostileProjectileVisualKind::VoidOrb,
             Rgba::rgb(255, 79, 216),
+            0.0,
         );
         draw_hostile_projectile(
             &mut frame,
@@ -134,6 +178,7 @@ mod tests {
             f32::INFINITY,
             HostileProjectileVisualKind::Standard,
             Rgba::rgb(235, 76, 102),
+            0.0,
         );
         assert!(frame.finish().commands.is_empty());
     }
