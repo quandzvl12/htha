@@ -1489,9 +1489,7 @@ impl GameSession {
         let mut alive = self
             .enemies
             .iter()
-            .filter(|enemy| {
-                !enemy.model.is_boss && !enemy.combat.dead && enemy.combat.hp > 0.0
-            })
+            .filter(|enemy| !enemy.model.is_boss && !enemy.combat.dead && enemy.combat.hp > 0.0)
             .count();
 
         for _ in 0..requested {
