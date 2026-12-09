@@ -154,16 +154,24 @@ pub struct HakaiOrb {
     radius: f64,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HostileProjectileKind {
+    Standard,
+    VoidOrb,
+}
+
 /// A hostile projectile emitted by boss attacks. Collision uses the same swept
 /// segment test as player projectiles so a fast shot cannot skip a narrow target.
 #[derive(Clone, Debug, PartialEq)]
 pub struct HostileProjectile {
+    pub kind: HostileProjectileKind,
     pub position: Position,
     pub(crate) velocity_x: f64,
     pub(crate) velocity_y: f64,
     pub damage: f64,
     pub radius: f64,
     pub(crate) remaining_seconds: f64,
+    pub(crate) elapsed_seconds: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -921,6 +929,7 @@ impl GameSession {
             projectile.position.x += projectile.velocity_x * dt;
             projectile.position.y += projectile.velocity_y * dt;
             projectile.remaining_seconds -= dt;
+            projectile.elapsed_seconds += dt;
             let end = projectile.position;
 
             let hit = self
@@ -1546,6 +1555,36 @@ impl GameSession {
                             });
                         }
                     }
+                    "Vòng Vây Tử Thần" => {
+                        const PROJECTILE_COUNT: usize = 22;
+                        let gap_start =
+                            (self.next_random() * PROJECTILE_COUNT as f64) as usize;
+                        let projectile_damage = damage * 0.7 * rules.damage_scale;
+                        for projectile_index in 0..PROJECTILE_COUNT {
+                            if (projectile_index + PROJECTILE_COUNT - gap_start)
+                                % PROJECTILE_COUNT
+                                < 3
+                            {
+                                continue;
+                            }
+                            let angle = projectile_index as f64
+                                * std::f64::consts::TAU
+                                / PROJECTILE_COUNT as f64;
+                            let origin = Position {
+                                x: self.position.x + angle.cos() * 170.0,
+                                y: self.position.y + angle.sin() * 170.0,
+                            };
+                            self.spawn_hostile_projectile_with_kind(
+                                origin,
+                                angle + std::f64::consts::PI,
+                                85.0,
+                                6.0,
+                                projectile_damage,
+                                3.3,
+                                HostileProjectileKind::VoidOrb,
+                            );
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -1587,13 +1626,36 @@ impl GameSession {
         damage: f64,
         lifetime: f64,
     ) {
+        self.spawn_hostile_projectile_with_kind(
+            origin,
+            angle,
+            speed,
+            radius,
+            damage,
+            lifetime,
+            HostileProjectileKind::Standard,
+        );
+    }
+
+    fn spawn_hostile_projectile_with_kind(
+        &mut self,
+        origin: Position,
+        angle: f64,
+        speed: f64,
+        radius: f64,
+        damage: f64,
+        lifetime: f64,
+        kind: HostileProjectileKind,
+    ) {
         self.hostile_projectiles.push(HostileProjectile {
+            kind,
             position: origin,
             velocity_x: angle.cos() * speed,
             velocity_y: angle.sin() * speed,
             damage,
             radius,
             remaining_seconds: lifetime,
+            elapsed_seconds: 0.0,
         });
     }
 
@@ -2554,6 +2616,7 @@ mod tests {
         let mut game = session(ClassId::Warrior);
         game.enemies.clear();
         game.hostile_projectiles.push(HostileProjectile {
+            kind: HostileProjectileKind::Standard,
             position: Position {
                 x: game.position.x - 30.0,
                 y: game.position.y,
@@ -2563,6 +2626,7 @@ mod tests {
             damage: 1_000.0,
             radius: 8.0,
             remaining_seconds: 1.0,
+            elapsed_seconds: 0.0,
         });
         game.update(0.1, FrameInput::default());
         assert_eq!(game.state, RunState::Defeated);
