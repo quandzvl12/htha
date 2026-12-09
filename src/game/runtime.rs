@@ -215,6 +215,8 @@ pub struct GameSession {
     slime_beelzebuth_active: bool,
     slime_predator_tick: f64,
     slime_absorbed_forms: Vec<SlimeAbsorbedForm>,
+    slime_active_form: Option<SlimeAbsorbedForm>,
+    slime_form_remaining: f64,
     stage_clear_delay: f64,
     spawn_index: usize,
     rng_state: u64,
@@ -267,6 +269,8 @@ impl GameSession {
             slime_beelzebuth_active: false,
             slime_predator_tick: 0.0,
             slime_absorbed_forms: Vec::new(),
+            slime_active_form: None,
+            slime_form_remaining: 0.0,
             stage_clear_delay: 0.0,
             spawn_index: 0,
             rng_state: if seed == 0 {
@@ -507,6 +511,18 @@ impl GameSession {
         self.combat.mana = (self.combat.mana - cost).max(0.0);
         self.slime_predator_active = false;
         self.slime_beelzebuth_active = true;
+    }
+
+    fn activate_slime_form(&mut self) -> bool {
+        let Some(form) = self.slime_absorbed_forms.first().cloned() else {
+            return false;
+        };
+        self.slime_absorbed_forms.remove(0);
+        self.slime_active_form = Some(form);
+        self.slime_form_remaining = 10.0;
+        self.damage_boost_multiplier = self.damage_boost_multiplier.max(1.0) * 1.5;
+        self.damage_boost_remaining = self.damage_boost_remaining.max(10.0);
+        true
     }
 
     fn cast_slime_uriel(&mut self) {
@@ -932,7 +948,19 @@ impl GameSession {
     }
 
     pub fn available_skills(&self) -> Vec<super::class_skills::StartingSkill> {
-        skills_for_level(self.character.class, self.level.level)
+        let mut skills = skills_for_level(self.character.class, self.level.level);
+        if self.character.class == ClassId::Slime
+            && self.slime_active_form.is_none()
+            && !self.slime_absorbed_forms.is_empty()
+        {
+            skills.push(super::class_skills::StartingSkill {
+                icon: "🔄",
+                name: "Hóa Hình",
+                mana_cost: 0.0,
+                cooldown_seconds: 0.0,
+            });
+        }
+        skills
     }
 
     pub fn slime_mode(&self) -> u8 {
@@ -955,6 +983,14 @@ impl GameSession {
 
     pub fn slime_absorbed_form_count(&self) -> usize {
         self.slime_absorbed_forms.len()
+    }
+
+    pub fn slime_active_form(&self) -> Option<&SlimeAbsorbedForm> {
+        self.slime_active_form.as_ref()
+    }
+
+    pub fn slime_form_remaining(&self) -> f64 {
+        self.slime_form_remaining.max(0.0)
     }
 
     pub fn hakai_aura_active(&self) -> bool {
@@ -1015,6 +1051,14 @@ impl GameSession {
         }
         if self.combat.mana + f64::EPSILON < skill.mana_cost {
             return SkillUseResult::InsufficientMana;
+        }
+        if self.character.class == ClassId::Slime && skill.name == "Hóa Hình" {
+            if !self.activate_slime_form() {
+                return SkillUseResult::Unavailable;
+            }
+            self.skill_cooldowns.resize(self.available_skills().len(), 0.0);
+            self.sync_character_resources();
+            return SkillUseResult::Used;
         }
         if self.character.class == ClassId::Slime {
             let activation_cost = match (slot, self.level.level) {
@@ -1145,6 +1189,13 @@ impl GameSession {
         self.damage_boost_remaining = (self.damage_boost_remaining - dt).max(0.0);
         if self.damage_boost_remaining == 0.0 {
             self.damage_boost_multiplier = 1.0;
+        }
+        if self.slime_active_form.is_some() {
+            self.slime_form_remaining = (self.slime_form_remaining - dt).max(0.0);
+            if self.slime_form_remaining == 0.0 {
+                self.slime_active_form = None;
+                self.skill_cooldowns.resize(self.available_skills().len(), 0.0);
+            }
         }
         self.damage_reduction_remaining = (self.damage_reduction_remaining - dt).max(0.0);
         if self.damage_reduction_remaining == 0.0 {
@@ -1955,6 +2006,61 @@ mod tests {
         assert_eq!(game.use_skill(1), SkillUseResult::Used);
         assert!(!game.slime_predator_active());
         assert!((game.combat.mana - mana_before_disable).abs() < 1e-9);
+    }
+
+    #[test]
+    fn slime_transformation_consumes_one_form_and_boosts_damage_for_ten_seconds() {
+        let mut game = session(ClassId::Slime);
+        game.level = LevelProgress::new(10, 0.0);
+        game.skill_cooldowns
+            .resize(game.available_skills().len(), 0.0);
+        game.combat.mana = game.combat.max_mana;
+
+        for (index, enemy) in game.enemies.iter_mut().enumerate() {
+            enemy.model.position = Position {
+                x: game.position.x
+                    + match index {
+                        0 => 90.0,
+                        1 => 105.0,
+                        _ => 260.0 + index as f64 * 30.0,
+                    },
+                y: game.position.y,
+            };
+            enemy.model.speed = 0.0;
+            enemy.combat.hp = 10_000.0;
+            enemy.combat.max_hp = 10_000.0;
+            enemy.model.hp = 10_000;
+        }
+        game.enemies[0].model.name = "Hình Thái Thử Nghiệm";
+
+        assert_eq!(game.use_skill(1), SkillUseResult::Used);
+        game.update(0.1, FrameInput::default());
+        game.update(0.5, FrameInput::default());
+        assert_eq!(game.slime_absorbed_form_count(), 2);
+
+        assert_eq!(game.use_skill(1), SkillUseResult::Used);
+        assert!(!game.slime_predator_active());
+        assert_eq!(game.available_skills().last().unwrap().name, "Hóa Hình");
+
+        let base_damage = game.current_attack_damage();
+        let transform_slot = game.available_skills().len() - 1;
+        assert_eq!(game.use_skill(transform_slot), SkillUseResult::Used);
+        assert_eq!(
+            game.slime_active_form().map(|form| form.name),
+            Some("Hình Thái Thử Nghiệm")
+        );
+        assert_eq!(game.slime_absorbed_form_count(), 1);
+        assert!((game.current_attack_damage() - base_damage * 1.5).abs() < 1e-9);
+        assert!((game.slime_form_remaining() - 10.0).abs() < 1e-9);
+        assert!(!game.available_skills().iter().any(|skill| skill.name == "Hóa Hình"));
+
+        game.update(9.9, FrameInput::default());
+        assert!(game.slime_active_form().is_some());
+        game.update(0.2, FrameInput::default());
+        assert!(game.slime_active_form().is_none());
+        assert_eq!(game.available_skills().last().unwrap().name, "Hóa Hình");
+        assert_eq!(game.slime_absorbed_form_count(), 1);
+        assert!((game.current_attack_damage() - base_damage).abs() < 1e-9);
     }
 
     #[test]
