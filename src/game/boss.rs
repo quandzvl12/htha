@@ -183,8 +183,7 @@ pub fn skill_catalog() -> Vec<BossSkillDefinition> {
     for (mechanic_index, name) in APEX_MECHANICS.iter().copied().enumerate() {
         for (element_index, element) in ELEMENTS.iter().copied().enumerate() {
             let index = mechanic_index * ELEMENTS.len() + element_index;
-            let unlock_tier =
-                101 + ((index * 199) / (APEX_SKILL_COUNT - 1)) as u32;
+            let unlock_tier = 101 + ((index * 199) / (APEX_SKILL_COUNT - 1)) as u32;
             catalog.push(BossSkillDefinition {
                 unlock_tier,
                 name,
@@ -309,8 +308,12 @@ mod tests {
         assert_eq!(special.first().unwrap().unlock_tier, 20);
         assert_eq!(special.last().unwrap().unlock_tier, 100);
         assert_eq!(special.last().unwrap().name, "CHUNG CỤC VÔ ĐỊCH");
-        assert!(special.iter().any(|skill| skill.name == "Thiên La Địa Võng"));
-        assert!(special.iter().any(|skill| skill.name == "Hải Triều Năng Lượng"));
+        assert!(special
+            .iter()
+            .any(|skill| skill.name == "Thiên La Địa Võng"));
+        assert!(special
+            .iter()
+            .any(|skill| skill.name == "Hải Triều Năng Lượng"));
     }
 
     #[test]
@@ -336,14 +339,8 @@ mod tests {
                 .len(),
             8
         );
-        assert_eq!(
-            apex.iter().map(|skill| skill.unlock_tier).min(),
-            Some(101)
-        );
-        assert_eq!(
-            apex.iter().map(|skill| skill.unlock_tier).max(),
-            Some(300)
-        );
+        assert_eq!(apex.iter().map(|skill| skill.unlock_tier).min(), Some(101));
+        assert_eq!(apex.iter().map(|skill| skill.unlock_tier).max(), Some(300));
     }
 
     #[test]
