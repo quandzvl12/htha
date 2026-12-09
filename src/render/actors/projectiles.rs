@@ -28,12 +28,7 @@ pub fn draw_hostile_projectile(
     match kind {
         HostileProjectileVisualKind::Standard => {
             frame.circle(position, radius, Rgba::rgb(235, 76, 102));
-            frame.circle_outline(
-                position,
-                radius + 1.5,
-                1.0,
-                Rgba::rgb(255, 190, 196),
-            );
+            frame.circle_outline(position, radius + 1.5, 1.0, Rgba::rgb(255, 190, 196));
         }
         HostileProjectileVisualKind::VoidOrb => {
             let mut canvas = Canvas2D::new(frame);
