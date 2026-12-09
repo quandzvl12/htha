@@ -171,7 +171,6 @@ pub struct HostileProjectile {
     pub damage: f64,
     pub radius: f64,
     pub(crate) remaining_seconds: f64,
-    pub(crate) elapsed_seconds: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1557,19 +1556,15 @@ impl GameSession {
                     }
                     "Vòng Vây Tử Thần" => {
                         const PROJECTILE_COUNT: usize = 22;
-                        let gap_start =
-                            (self.next_random() * PROJECTILE_COUNT as f64) as usize;
+                        let gap_start = (self.next_random() * PROJECTILE_COUNT as f64) as usize;
                         let projectile_damage = damage * 0.7 * rules.damage_scale;
                         for projectile_index in 0..PROJECTILE_COUNT {
-                            if (projectile_index + PROJECTILE_COUNT - gap_start)
-                                % PROJECTILE_COUNT
-                                < 3
+                            if (projectile_index + PROJECTILE_COUNT - gap_start) % PROJECTILE_COUNT < 3
                             {
                                 continue;
                             }
-                            let angle = projectile_index as f64
-                                * std::f64::consts::TAU
-                                / PROJECTILE_COUNT as f64;
+                            let angle =
+                                projectile_index as f64 * std::f64::consts::TAU / PROJECTILE_COUNT as f64;
                             let origin = Position {
                                 x: self.position.x + angle.cos() * 170.0,
                                 y: self.position.y + angle.sin() * 170.0,
@@ -1655,7 +1650,6 @@ impl GameSession {
             damage,
             radius,
             remaining_seconds: lifetime,
-            elapsed_seconds: 0.0,
         });
     }
 
@@ -2563,6 +2557,56 @@ mod tests {
         game.update_boss_hazards(1.0);
         assert!(game.combat.hp < hp_before);
         assert!(game.boss_hazards.is_empty());
+    }
+
+    #[test]
+    fn tier_eleven_death_ring_spawns_nineteen_pink_orbs_with_a_three_slot_gap() {
+        const RING_SLOTS: usize = 22;
+        let mut game = session(ClassId::Warrior);
+        game.progression.stage = 110;
+        game.spawn_wave();
+        assert_eq!(game.enemies[0].model.boss_tier, 11);
+
+        let player = game.position;
+        let boss_damage = game.enemies[0].model.damage as f64;
+        let scale = super::super::boss::cast_rules(11).unwrap().damage_scale;
+        game.cast_boss_skill(0);
+
+        let orbs: Vec<_> = game
+            .hostile_projectiles
+            .iter()
+            .filter(|shot| shot.kind == HostileProjectileKind::VoidOrb)
+            .collect();
+        assert_eq!(orbs.len(), 19);
+
+        let mut occupied = [false; RING_SLOTS];
+        for orb in &orbs {
+            let dx = orb.position.x - player.x;
+            let dy = orb.position.y - player.y;
+            let distance = dx.hypot(dy);
+            assert!((distance - 170.0).abs() < 1e-8);
+            let angle = dy.atan2(dx).rem_euclid(std::f64::consts::TAU);
+            let slot = ((angle / std::f64::consts::TAU * RING_SLOTS as f64).round()
+                as usize)
+                % RING_SLOTS;
+            occupied[slot] = true;
+
+            let speed = orb.velocity_x.hypot(orb.velocity_y);
+            assert!((speed - 85.0).abs() < 1e-8);
+            let toward_player =
+                orb.velocity_x * (player.x - orb.position.x)
+                    + orb.velocity_y * (player.y - orb.position.y);
+            assert!(toward_player > 0.0);
+            assert_eq!(orb.radius, 6.0);
+            assert!((orb.damage - boss_damage * 0.7 * scale).abs() < 1e-8);
+            assert!((orb.remaining_seconds() - 3.3).abs() < 1e-8);
+        }
+
+        let missing = occupied.iter().filter(|occupied| !**occupied).count();
+        assert_eq!(missing, 3);
+        assert!((0..RING_SLOTS).any(|start| {
+            (0..3).all(|offset| !occupied[(start + offset) % RING_SLOTS])
+        }));
     }
 
     #[test]
