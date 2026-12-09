@@ -19,6 +19,7 @@ pub fn draw_hostile_projectile(
     position: [f32; 2],
     radius: f32,
     kind: HostileProjectileVisualKind,
+    color: Rgba,
 ) {
     if !position.iter().all(|value| value.is_finite()) || !radius.is_finite() || radius <= 0.0 {
         return;
@@ -40,14 +41,16 @@ pub fn draw_hostile_projectile(
             canvas.fill_radial_gradient(
                 position,
                 radius * 2.6,
-                Rgba::new(1.0, 0.31, 0.85, 0.52),
-                Rgba::new(1.0, 0.20, 0.75, 0.0),
+                Rgba::new(color.r, color.g, color.b, color.a * 0.40),
+                Rgba::new(color.r, color.g, color.b, 0.0),
             );
-            canvas.fill_circle(position, radius, Rgba::rgb(255, 79, 216));
+            // Legacy drawShot(): filled orb with a 12px colored shadow/glow.
+            canvas.fill_circle(position, radius, color);
+            // The source highlight uses #fff8 and max(2, radius * 0.25).
             canvas.fill_circle(
                 [position[0] - radius * 0.30, position[1] - radius * 0.30],
-                (radius * 0.28).max(1.2),
-                Rgba::new(1.0, 1.0, 1.0, 0.94),
+                (radius * 0.25).max(2.0),
+                Rgba::new(1.0, 1.0, 1.0, 0.533),
             );
             canvas.restore();
         }
@@ -105,20 +108,18 @@ mod tests {
             [100.0, 80.0],
             6.0,
             HostileProjectileVisualKind::VoidOrb,
+            Rgba::rgb(255, 79, 216),
         );
         let commands = frame.finish().commands;
         assert!(commands
             .iter()
             .any(|command| matches!(command, DrawCommand::RadialGradient { .. })));
-        assert!(commands
-            .iter()
-            .any(|command| matches!(command, DrawCommand::Circle { .. })));
-        assert_eq!(
+        assert!(
             commands
                 .iter()
                 .filter(|command| matches!(command, DrawCommand::Ellipse { .. }))
-                .count(),
-            0
+                .count()
+                >= 2
         );
     }
 
@@ -136,6 +137,7 @@ mod tests {
             [0.0, 0.0],
             f32::INFINITY,
             HostileProjectileVisualKind::Standard,
+            Rgba::rgb(235, 76, 102),
         );
         assert!(frame.finish().commands.is_empty());
     }
