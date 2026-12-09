@@ -1956,10 +1956,10 @@ mod tests {
             });
         let frame = game.build_frame(viewport);
         assert!(frame.commands.len() > 30);
-        assert!(frame.commands.iter().any(|command| matches!(
-            command,
-            crate::render::frame::DrawCommand::Arc { .. }
-        )));
+        assert!(frame
+            .commands
+            .iter()
+            .any(|command| matches!(command, crate::render::frame::DrawCommand::Arc { .. })));
     }
 
     #[test]
