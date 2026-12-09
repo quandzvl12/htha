@@ -124,6 +124,7 @@ pub struct Projectile {
     critical_roll: f64,
     pub radius: f64,
     remaining_seconds: f64,
+    elapsed_seconds: f64,
 }
 
 impl Projectile {
@@ -914,6 +915,7 @@ impl GameSession {
             critical_roll,
             radius: radius.max(1.0),
             remaining_seconds: lifetime.max(0.05),
+            elapsed_seconds: 0.0,
         });
     }
 
