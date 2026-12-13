@@ -3388,6 +3388,135 @@ mod tests {
     }
 
     #[test]
+    fn tier_nineteen_spiral_cast_emits_twenty_eight_hellfire_element_orbs() {
+        let mut game = session(ClassId::Warrior);
+        game.progression.stage = 190;
+        game.spawn_wave();
+        assert_eq!(game.enemies[0].model.boss_tier, 19);
+
+        let boss_position = game.enemies[0].model.position;
+        let boss_damage = game.enemies[0].model.damage as f64;
+        let scale = super::super::boss::cast_rules(19).unwrap().damage_scale;
+        game.cast_boss_skill(0);
+
+        let spiral: Vec<_> = game
+            .hostile_projectiles
+            .iter()
+            .filter(|shot| shot.kind == HostileProjectileKind::ElementOrb)
+            .collect();
+        assert_eq!(spiral.len(), 28);
+
+        let initial_angle = spiral[0].velocity_y.atan2(spiral[0].velocity_x);
+        for (index, shot) in spiral.iter().enumerate() {
+            let speed = shot.velocity_x.hypot(shot.velocity_y);
+            assert!((speed - (100.0 + index as f64 * 3.5)).abs() < 1e-8);
+            assert!((shot.position.x - boss_position.x).abs() < 1e-8);
+            assert!((shot.position.y - boss_position.y).abs() < 1e-8);
+            let angle = shot.velocity_y.atan2(shot.velocity_x);
+            let expected = index as f64 * 0.38;
+            let offset = (angle - initial_angle - expected + std::f64::consts::PI)
+                .rem_euclid(std::f64::consts::TAU)
+                - std::f64::consts::PI;
+            assert!(offset.abs() < 1e-8);
+            assert_eq!(shot.radius, 5.0);
+            assert!((shot.damage - boss_damage * 0.6 * scale).abs() < 1e-8);
+            assert_eq!(shot.remaining_seconds, 4.0);
+            assert_eq!(shot.element, Some(BossElement::Hellfire));
+        }
+    }
+
+    #[test]
+    fn elemental_projectile_applies_burn_only_when_player_is_not_invulnerable() {
+        let mut vulnerable = session(ClassId::Warrior);
+        vulnerable.enemies.clear();
+        vulnerable.spawn_element_hostile_projectile(
+            vulnerable.position,
+            0.0,
+            0.0,
+            5.0,
+            1.0,
+            4.0,
+            BossElement::Hellfire,
+        );
+        let hp_before = vulnerable.combat.hp;
+        vulnerable.update_hostile_projectiles(0.016);
+        assert!(vulnerable.combat.hp < hp_before);
+        assert_eq!(vulnerable.burn_remaining_seconds(), 4.0);
+        assert_eq!(
+            vulnerable.element_text_visual().map(|(_, element, _)| element),
+            Some(BossElement::Hellfire)
+        );
+
+        let mut protected = session(ClassId::Warrior);
+        protected.enemies.clear();
+        protected.combat.invulnerable = true;
+        protected.spawn_element_hostile_projectile(
+            protected.position,
+            0.0,
+            0.0,
+            5.0,
+            1.0,
+            4.0,
+            BossElement::Hellfire,
+        );
+        protected.update_hostile_projectiles(0.016);
+        assert_eq!(protected.burn_remaining_seconds(), 0.0);
+        assert!(protected.element_text_visual().is_none());
+    }
+
+    #[test]
+    fn hellfire_burn_ticks_for_one_point_two_percent_max_hp_every_half_second() {
+        let mut game = session(ClassId::Warrior);
+        let max_hp = game.combat.max_hp;
+        game.apply_boss_element(BossElement::Hellfire);
+
+        let hp_before_first_tick = game.combat.hp;
+        assert!(!game.update_elemental_statuses(0.016));
+        assert!((hp_before_first_tick - game.combat.hp - max_hp * 0.012).abs() < 1e-8);
+        assert!(game.burn_tick_visual().is_some());
+
+        let hp_before_second_tick = game.combat.hp;
+        assert!(!game.update_elemental_statuses(0.49));
+        assert_eq!(game.combat.hp, hp_before_second_tick);
+        assert!(!game.update_elemental_statuses(0.02));
+        assert!((hp_before_second_tick - game.combat.hp - max_hp * 0.012).abs() < 1e-8);
+    }
+
+    #[test]
+    fn all_eight_boss_elements_apply_their_source_status_or_resource_effect() {
+        let mut frost = session(ClassId::Warrior);
+        frost.apply_boss_element(BossElement::Frost);
+        assert_eq!(frost.slow_remaining_seconds(), 3.0);
+
+        let mut lightning = session(ClassId::Warrior);
+        lightning.apply_boss_element(BossElement::Lightning);
+        assert_eq!(lightning.time_stop_remaining(), 0.7);
+        assert_eq!(lightning.stun_effect_cooldown_remaining, 4.0);
+
+        let mut poison = session(ClassId::Warrior);
+        poison.apply_boss_element(BossElement::Poison);
+        assert_eq!(poison.vulnerability_remaining_seconds(), 4.0);
+        assert!(poison.combat.vulnerable);
+
+        let mut shadow = session(ClassId::Warrior);
+        shadow.apply_boss_element(BossElement::Shadow);
+        assert_eq!(shadow.curse_remaining_seconds(), 4.0);
+
+        let mut holy = session(ClassId::Warrior);
+        holy.apply_boss_element(BossElement::Holy);
+        assert_eq!(holy.skill_disabled_remaining, 2.5);
+
+        let mut void = session(ClassId::Warrior);
+        let mana_before = void.combat.mana;
+        void.apply_boss_element(BossElement::Void);
+        assert_eq!(void.combat.mana, (mana_before - 25.0).max(0.0));
+
+        let mut blood = session(ClassId::Warrior);
+        blood.apply_boss_element(BossElement::Blood);
+        assert_eq!(blood.burn_remaining_seconds(), 6.0);
+    }
+
+    #[test]
     fn tier_seventeen_sword_wall_spawns_a_vertical_row_with_one_safe_gap() {
         let mut game = session(ClassId::Warrior);
         game.progression.stage = 170;
