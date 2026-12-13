@@ -160,6 +160,7 @@ pub enum HostileProjectileKind {
     Standard,
     VoidOrb,
     BossSlash,
+    RedOrb,
 }
 
 /// A hostile projectile emitted by boss attacks. Collision uses the same swept
@@ -1733,6 +1734,28 @@ impl GameSession {
                                 3.8,
                                 HostileProjectileKind::BossSlash,
                                 Some(1.9),
+                            );
+                        }
+                    }
+                    "Tường Đao" => {
+                        let gap_center = 60.0 + self.next_random() * (self.world.width - 120.0);
+                        let wall_damage = damage * 0.7 * rules.damage_scale;
+                        for x_step in 0.. {
+                            let x = 16.0 + x_step as f64 * 26.0;
+                            if x >= self.world.width {
+                                break;
+                            }
+                            if (x - gap_center).abs() < 42.0 {
+                                continue;
+                            }
+                            self.spawn_hostile_projectile_with_kind(
+                                Position { x, y: 90.0 },
+                                std::f64::consts::FRAC_PI_2,
+                                150.0,
+                                7.0,
+                                wall_damage,
+                                5.0,
+                                HostileProjectileKind::RedOrb,
                             );
                         }
                     }
