@@ -609,6 +609,13 @@ impl Game {
                 HostileProjectileKind::RedOrb => {
                     (HostileProjectileVisualKind::VoidOrb, Rgba::rgb(255, 90, 90))
                 }
+                HostileProjectileKind::ElementOrb => {
+                    let rgb = projectile.element.unwrap_or(BossElement::Hellfire).color();
+                    (
+                        HostileProjectileVisualKind::VoidOrb,
+                        Rgba::rgb(rgb[0], rgb[1], rgb[2]),
+                    )
+                }
             };
             draw_hostile_projectile(
                 frame,
@@ -617,6 +624,33 @@ impl Game {
                 visual_kind,
                 color,
                 projectile.velocity_y.atan2(projectile.velocity_x) as f32,
+            );
+        }
+
+        if let Some((position, element, remaining)) = session.element_text_visual() {
+            let rgb = element.color();
+            let alpha = (remaining / 0.7).clamp(0.0, 1.0);
+            let rise = (0.7 - remaining) * 22.0;
+            frame.text(
+                element.name(),
+                [position.x as f32, position.y as f32 - rise],
+                11.0,
+                Rgba::new(
+                    rgb[0] as f32 / 255.0,
+                    rgb[1] as f32 / 255.0,
+                    rgb[2] as f32 / 255.0,
+                    alpha,
+                ),
+                TextAlign::Center,
+            );
+        }
+        if let Some((position, alpha)) = session.burn_tick_visual() {
+            frame.text(
+                "🔥",
+                [position.x as f32, position.y as f32 - 30.0],
+                13.0,
+                Rgba::new(1.0, 138.0 / 255.0, 58.0 / 255.0, (alpha / 0.32).clamp(0.0, 1.0)),
+                TextAlign::Center,
             );
         }
 
@@ -2020,6 +2054,7 @@ mod tests {
                 radius: 7.0,
                 remaining_seconds: 2.0,
                 boomerang_remaining: None,
+                element: None,
             });
         let frame = game.build_frame(viewport);
         assert!(frame.commands.len() > 30);
