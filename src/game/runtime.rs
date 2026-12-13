@@ -3136,6 +3136,70 @@ mod tests {
     }
 
     #[test]
+    fn tier_seventeen_sword_wall_spawns_a_vertical_row_with_one_safe_gap() {
+        let mut game = session(ClassId::Warrior);
+        game.progression.stage = 170;
+        game.spawn_wave();
+        assert_eq!(game.enemies[0].model.boss_tier, 17);
+
+        let boss_damage = game.enemies[0].model.damage as f64;
+        let scale = super::super::boss::cast_rules(17).unwrap().damage_scale;
+        game.cast_boss_skill(0);
+
+        let wall: Vec<_> = game
+            .hostile_projectiles
+            .iter()
+            .filter(|shot| shot.kind == HostileProjectileKind::RedOrb)
+            .collect();
+        assert!((10..=11).contains(&wall.len()));
+
+        let mut occupied = [false; 14];
+        for shot in wall {
+            let index = ((shot.position.x - 16.0) / 26.0).round() as usize;
+            assert!(index < occupied.len());
+            occupied[index] = true;
+            assert!((shot.position.x - (16.0 + index as f64 * 26.0)).abs() < 1e-8);
+            assert_eq!(shot.position.y, 90.0);
+            assert!(shot.velocity_x.abs() < 1e-8);
+            assert!((shot.velocity_y - 150.0).abs() < 1e-8);
+            assert_eq!(shot.radius, 7.0);
+            assert!((shot.damage - boss_damage * 0.7 * scale).abs() < 1e-8);
+            assert_eq!(shot.remaining_seconds, 5.0);
+            assert_eq!(shot.boomerang_remaining, None);
+        }
+
+        let missing: Vec<_> = occupied
+            .iter()
+            .enumerate()
+            .filter_map(|(index, present)| (!present).then_some(index))
+            .collect();
+        assert!((3..=4).contains(&missing.len()));
+        assert!(missing.windows(2).all(|pair| pair[1] == pair[0] + 1));
+    }
+
+    #[test]
+    fn tier_seventeen_wall_orbs_fall_down_at_source_speed() {
+        let mut game = session(ClassId::Warrior);
+        game.enemies.clear();
+        game.spawn_hostile_projectile_with_kind(
+            Position { x: 200.0, y: 90.0 },
+            std::f64::consts::FRAC_PI_2,
+            150.0,
+            7.0,
+            12.0,
+            5.0,
+            HostileProjectileKind::RedOrb,
+        );
+
+        game.update_hostile_projectiles(0.5);
+
+        assert_eq!(game.hostile_projectiles.len(), 1);
+        assert!((game.hostile_projectiles[0].position.y - 165.0).abs() < 1e-8);
+        assert!(game.hostile_projectiles[0].velocity_x.abs() < 1e-8);
+        assert!((game.hostile_projectiles[0].velocity_y - 150.0).abs() < 1e-8);
+    }
+
+    #[test]
     fn tier_sixteen_boss_cast_emits_five_source_aimed_boss_slashes() {
         let mut game = session(ClassId::Warrior);
         game.progression.stage = 160;
