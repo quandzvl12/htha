@@ -113,9 +113,10 @@ There are also dynamically generated account/profile/rune keys and a separate gu
 - [x] Connect tier-15 `Gọi Hồn Quân Đoàn`: summon `min(4, 2 + floor((tier-15)/4))` regular enemies using the shared source-scaled spawn function and stop at six living non-boss enemies.
 - [x] Connect tier-16 `Lưỡi Hái Quay Vòng`: five boss-aimed lavender slashes, 0.28-rad fan spacing, 210 speed, radius 10, 0.9 × catalog damage and a 1.9-second outbound phase before reversing for the remaining lifetime; split frame-crossing movement at the turnaround and use a dedicated glow painter.
 - [x] Connect tier-17 `Tường Đao`: one horizontal row of vertical red orbs at 26px spacing, a randomized 84px safe gap, spawn line at y=90, speed 150, radius 7, `0.7 × catalog scale` damage and 5-second lifetime; reuse the legacy glowing-orb painter with red tint.
-- [ ] Port tier 19–300, all remaining special/apex effect bodies, hidden-boss casts, elemental effects/debuffs, boss immunity windows and advanced hit effects.
+- [x] Connect tier-19 `Xoắn Ốc · Hỏa Ngục`: 28 source-ordered spiral orbs, speeds 100–194.5, radius 5, `0.6 × catalog scale` damage and 4-second lifetime; use per-projectile elemental metadata and a matching orange glow orb painter.
+- [ ] Port the remaining tier-20–100 mechanics/elements, special/apex effect bodies, hidden-boss casts, elemental hazard debuffs, boss immunity windows and advanced hit effects.
 
-**Gate:** nine-class selection, basic touch movement, melee/ranged basic attacks, first-pass active-skill controls, the named Dinh Hanh boss baseline, six hazard-family painters and tier-9–17 boss attacks are connected and desktop-tested. Exact visual parity, tier 19+ and hidden-boss effect bodies, class-skill parity, full gameplay UI and the remaining combat behaviors remain open.
+**Gate:** nine-class selection, basic touch movement, melee/ranged basic attacks, first-pass active-skill controls, the named Dinh Hanh boss baseline, six hazard-family painters, tier-9–17 attacks and the tier-19 fire spiral are connected and desktop-tested. Exact visual parity, remaining tier-20+ effects, hidden-boss behavior, class-skill parity, full gameplay UI and other combat behaviors remain open.
 
 ### Phase 4 — Items, economy, stages and long-term progression
 - [x] Port rarity multipliers, weapon/armor generation, item values, set metadata, gem definitions and socket counts.
@@ -411,7 +412,9 @@ The source inventory and subsystem map exist, but the following source-to-Rust b
 - [x] Port tier-15 `Gọi Hồn Quân Đoàn` using native `spawn_enemy()` scaling and normal enemy painters; verify the exact two-minion tier-15 count and six-living-minion cap.
 - [x] Port tier-16 `Lưỡi Hái Quay Vòng` as five directional hostile slashes with source timing and damage; verify spread, radius, speed, damage, lifetime, and the exact 1.9-second turnaround including a frame that crosses the reversal threshold.
 - [x] Port tier-17 `Tường Đao` as a viewport-width grid of falling red orbs with a single randomized safe gap; derive the grid from the live logical viewport and verify the full gap remains contiguous.
-- [ ] Port the effect body for each remaining catalog entry, hidden-boss casts, elemental status application, immunity windows, hazard timing and special boss transitions.
+- [x] Add `BossElement` metadata and all eight source element mappings (names/colors/effects), attach the element to native hostile projectiles, apply on collision only when the player is not invulnerable or just revived, and test burn/slow/stun/vulnerability/curse/skill-lock/mana-loss effects.
+- [x] Port tier-19 `Xoắn Ốc · Hỏa Ngục` including exact 28-shot spiral count, 0.38-rad spacing, speed ramp, damage, radius and lifetime; include native element-colored orb and status text painters.
+- [ ] Port the effect body for each remaining catalog entry, elemental hazard status application, hidden-boss casts, immunity windows, hazard timing and special boss transitions.
 - [ ] Extract stage-specific events, market/NPC interaction conditions, challenge-mode timing/scoring and score-submission validation.
 - [ ] Extract the full special-class transformation family, including gates, timers, absorbed/stolen abilities and associated UI state.
 - [ ] Specify server WebSocket presence messages separately from PeerJS/WebRTC lobby and co-op snapshots, including reconnect and authority rules.
