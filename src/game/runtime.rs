@@ -1899,7 +1899,8 @@ impl GameSession {
             let end = projectile.position;
             let hit_radius = projectile.radius + 18.0;
             let intersects = if let Some(turn) = turning_point {
-                point_segment_distance_squared(self.position, start, turn) <= hit_radius * hit_radius
+                point_segment_distance_squared(self.position, start, turn)
+                    <= hit_radius * hit_radius
                     || point_segment_distance_squared(self.position, turn, end)
                         <= hit_radius * hit_radius
             } else {
@@ -3138,8 +3139,7 @@ mod tests {
             let speed = slash.velocity_x.hypot(slash.velocity_y);
             assert!((speed - 210.0).abs() < 1e-8);
             let angle = slash.velocity_y.atan2(slash.velocity_x);
-            let offset = (angle - aim + std::f64::consts::PI)
-                .rem_euclid(std::f64::consts::TAU)
+            let offset = (angle - aim + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU)
                 - std::f64::consts::PI;
             assert!((offset - expected_offset).abs() < 1e-8);
             assert_eq!(slash.radius, 10.0);
