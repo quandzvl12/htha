@@ -443,11 +443,10 @@ impl GameSession {
             let movement_speed = self.character.move_speed * slow_multiplier;
             self.position.x = (self.position.x + movement_x * movement_speed * dt)
                 .clamp(24.0, (self.world.width - 24.0).max(24.0));
-            self.position.y = (self.position.y + movement_y * movement_speed * dt)
-                .clamp(
-                    90.0_f64.min(self.world.height - 24.0),
-                    (self.world.height - 24.0).max(24.0),
-                );
+            self.position.y = (self.position.y + movement_y * movement_speed * dt).clamp(
+                90.0_f64.min(self.world.height - 24.0),
+                (self.world.height - 24.0).max(24.0),
+            );
         }
 
         self.combat.mana =
@@ -1176,20 +1175,20 @@ impl GameSession {
     }
 
     pub fn element_text_visual(&self) -> Option<(Position, BossElement, f32)> {
-        self.element_text.map(|element| {
-            (
-                self.element_text_position,
-                element,
-                self.element_text_remaining as f32,
-            )
-        }).filter(|(_, _, remaining)| *remaining > 0.0)
+        self.element_text
+            .map(|element| {
+                (
+                    self.element_text_position,
+                    element,
+                    self.element_text_remaining as f32,
+                )
+            })
+            .filter(|(_, _, remaining)| *remaining > 0.0)
     }
 
     pub fn burn_tick_visual(&self) -> Option<(Position, f32)> {
-        (self.burn_tick_flash_remaining > 0.0).then_some((
-            self.position,
-            self.burn_tick_flash_remaining as f32,
-        ))
+        (self.burn_tick_flash_remaining > 0.0)
+            .then_some((self.position, self.burn_tick_flash_remaining as f32))
     }
 
     pub fn buff_visual_active(&self) -> bool {
@@ -1378,10 +1377,8 @@ impl GameSession {
         self.vulnerability_remaining = (self.vulnerability_remaining - dt).max(0.0);
         self.combat.vulnerable = self.vulnerability_remaining > 0.0;
         self.slow_remaining = (self.slow_remaining - dt).max(0.0);
-        self.stun_effect_cooldown_remaining =
-            (self.stun_effect_cooldown_remaining - dt).max(0.0);
-        self.element_text_cooldown_remaining =
-            (self.element_text_cooldown_remaining - dt).max(0.0);
+        self.stun_effect_cooldown_remaining = (self.stun_effect_cooldown_remaining - dt).max(0.0);
+        self.element_text_cooldown_remaining = (self.element_text_cooldown_remaining - dt).max(0.0);
         if self.slime_active_form.is_some() {
             self.slime_form_remaining = (self.slime_form_remaining - dt).max(0.0);
             if self.slime_form_remaining == 0.0 {
@@ -3443,7 +3440,9 @@ mod tests {
         assert!(vulnerable.combat.hp < hp_before);
         assert_eq!(vulnerable.burn_remaining_seconds(), 4.0);
         assert_eq!(
-            vulnerable.element_text_visual().map(|(_, element, _)| element),
+            vulnerable
+                .element_text_visual()
+                .map(|(_, element, _)| element),
             Some(BossElement::Hellfire)
         );
 
