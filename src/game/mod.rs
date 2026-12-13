@@ -649,7 +649,12 @@ impl Game {
                 "🔥",
                 [position.x as f32, position.y as f32 - 30.0],
                 13.0,
-                Rgba::new(1.0, 138.0 / 255.0, 58.0 / 255.0, (alpha / 0.32).clamp(0.0, 1.0)),
+                Rgba::new(
+                    1.0,
+                    138.0 / 255.0,
+                    58.0 / 255.0,
+                    (alpha / 0.32).clamp(0.0, 1.0),
+                ),
                 TextAlign::Center,
             );
         }
