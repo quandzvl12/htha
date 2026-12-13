@@ -38,7 +38,7 @@ use crate::{
 use self::{
     character::{definition, ClassId},
     progression::{current_stage_name, dungeon_number, MAX_DUNGEONS, MAX_PLAYER_LEVEL},
-    runtime::{BossHazardKind, GameSession, HostileProjectileKind, RunState},
+    runtime::{BossElement, BossHazardKind, GameSession, HostileProjectileKind, RunState},
     state::Screen,
 };
 
