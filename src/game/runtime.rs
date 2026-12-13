@@ -161,6 +161,62 @@ pub enum HostileProjectileKind {
     VoidOrb,
     BossSlash,
     RedOrb,
+    ElementOrb,
+}
+
+/// Elemental status/debuff carried by tier-19+ boss projectiles.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BossElement {
+    Hellfire,
+    Frost,
+    Lightning,
+    Poison,
+    Shadow,
+    Holy,
+    Void,
+    Blood,
+}
+
+impl BossElement {
+    pub fn from_source_name(name: &str) -> Option<Self> {
+        match name {
+            "Hỏa Ngục" => Some(Self::Hellfire),
+            "Băng Hà" => Some(Self::Frost),
+            "Lôi Điện" => Some(Self::Lightning),
+            "Độc Dược" => Some(Self::Poison),
+            "Bóng Đêm" => Some(Self::Shadow),
+            "Thánh Quang" => Some(Self::Holy),
+            "Hư Không" => Some(Self::Void),
+            "Huyết Sắc" => Some(Self::Blood),
+            _ => None,
+        }
+    }
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Hellfire => "Hỏa Ngục",
+            Self::Frost => "Băng Hà",
+            Self::Lightning => "Lôi Điện",
+            Self::Poison => "Độc Dược",
+            Self::Shadow => "Bóng Đêm",
+            Self::Holy => "Thánh Quang",
+            Self::Void => "Hư Không",
+            Self::Blood => "Huyết Sắc",
+        }
+    }
+
+    pub const fn color(self) -> [u8; 3] {
+        match self {
+            Self::Hellfire => [255, 106, 42],
+            Self::Frost => [143, 228, 255],
+            Self::Lightning => [255, 242, 122],
+            Self::Poison => [125, 255, 74],
+            Self::Shadow => [154, 92, 255],
+            Self::Holy => [255, 233, 160],
+            Self::Void => [208, 75, 255],
+            Self::Blood => [255, 42, 74],
+        }
+    }
 }
 
 /// A hostile projectile emitted by boss attacks. Collision uses the same swept
@@ -175,6 +231,7 @@ pub struct HostileProjectile {
     pub radius: f64,
     pub(crate) remaining_seconds: f64,
     pub(crate) boomerang_remaining: Option<f64>,
+    pub element: Option<BossElement>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -239,6 +296,15 @@ pub struct GameSession {
     vulnerability_remaining: f64,
     curse_message_remaining: f64,
     curse_message_position: Position,
+    burn_remaining: f64,
+    burn_tick_remaining: f64,
+    burn_tick_flash_remaining: f64,
+    slow_remaining: f64,
+    stun_effect_cooldown_remaining: f64,
+    element_text_remaining: f64,
+    element_text_cooldown_remaining: f64,
+    element_text: Option<BossElement>,
+    element_text_position: Position,
     pub state: RunState,
     world: WorldBounds,
     game_time: f64,
@@ -299,6 +365,15 @@ impl GameSession {
             vulnerability_remaining: 0.0,
             curse_message_remaining: 0.0,
             curse_message_position: Position { x: 0.0, y: 0.0 },
+            burn_remaining: 0.0,
+            burn_tick_remaining: 0.0,
+            burn_tick_flash_remaining: 0.0,
+            slow_remaining: 0.0,
+            stun_effect_cooldown_remaining: 0.0,
+            element_text_remaining: 0.0,
+            element_text_cooldown_remaining: 0.0,
+            element_text: None,
+            element_text_position: Position { x: 0.0, y: 0.0 },
             state: RunState::Active,
             world,
             game_time: 0.0,
@@ -364,9 +439,11 @@ impl GameSession {
                     y: movement_y,
                 };
             }
-            self.position.x = (self.position.x + movement_x * self.character.move_speed * dt)
+            let slow_multiplier = if self.slow_remaining > 0.0 { 0.65 } else { 1.0 };
+            let movement_speed = self.character.move_speed * slow_multiplier;
+            self.position.x = (self.position.x + movement_x * movement_speed * dt)
                 .clamp(24.0, (self.world.width - 24.0).max(24.0));
-            self.position.y = (self.position.y + movement_y * self.character.move_speed * dt)
+            self.position.y = (self.position.y + movement_y * movement_speed * dt)
                 .clamp(
                     90.0_f64.min(self.world.height - 24.0),
                     (self.world.height - 24.0).max(24.0),
@@ -471,6 +548,12 @@ impl GameSession {
         }
 
         if self.update_hostile_projectiles(dt) || self.update_boss_hazards(dt) {
+            self.state = RunState::Defeated;
+            self.sync_character_resources();
+            return;
+        }
+
+        if self.update_elemental_statuses(dt) {
             self.state = RunState::Defeated;
             self.sync_character_resources();
             return;
@@ -1084,6 +1167,31 @@ impl GameSession {
         self.vulnerability_remaining.max(0.0)
     }
 
+    pub fn burn_remaining_seconds(&self) -> f64 {
+        self.burn_remaining.max(0.0)
+    }
+
+    pub fn slow_remaining_seconds(&self) -> f64 {
+        self.slow_remaining.max(0.0)
+    }
+
+    pub fn element_text_visual(&self) -> Option<(Position, BossElement, f32)> {
+        self.element_text.map(|element| {
+            (
+                self.element_text_position,
+                element,
+                self.element_text_remaining as f32,
+            )
+        }).filter(|(_, _, remaining)| *remaining > 0.0)
+    }
+
+    pub fn burn_tick_visual(&self) -> Option<(Position, f32)> {
+        (self.burn_tick_flash_remaining > 0.0).then_some((
+            self.position,
+            self.burn_tick_flash_remaining as f32,
+        ))
+    }
+
     pub fn buff_visual_active(&self) -> bool {
         self.damage_boost_remaining > 0.0 || self.damage_reduction_remaining > 0.0
     }
@@ -1269,6 +1377,11 @@ impl GameSession {
         self.curse_remaining = (self.curse_remaining - dt).max(0.0);
         self.vulnerability_remaining = (self.vulnerability_remaining - dt).max(0.0);
         self.combat.vulnerable = self.vulnerability_remaining > 0.0;
+        self.slow_remaining = (self.slow_remaining - dt).max(0.0);
+        self.stun_effect_cooldown_remaining =
+            (self.stun_effect_cooldown_remaining - dt).max(0.0);
+        self.element_text_cooldown_remaining =
+            (self.element_text_cooldown_remaining - dt).max(0.0);
         if self.slime_active_form.is_some() {
             self.slime_form_remaining = (self.slime_form_remaining - dt).max(0.0);
             if self.slime_form_remaining == 0.0 {
@@ -1759,6 +1872,29 @@ impl GameSession {
                             );
                         }
                     }
+                    "Xoắn Ốc" => {
+                        if let Some(element) = rules
+                            .mandatory_latest_skill
+                            .element
+                            .and_then(BossElement::from_source_name)
+                        {
+                            let count = (28 + (tier.saturating_sub(19) / 4) as usize).min(48);
+                            let start_angle = self.next_random() * std::f64::consts::TAU;
+                            for index in 0..count {
+                                let angle = start_angle + index as f64 * 0.38;
+                                let speed = 100.0 + index as f64 * 3.5;
+                                self.spawn_element_hostile_projectile(
+                                    boss_position,
+                                    angle,
+                                    speed,
+                                    5.0,
+                                    damage * 0.6 * rules.damage_scale,
+                                    4.0,
+                                    element,
+                                );
+                            }
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -1824,6 +1960,8 @@ impl GameSession {
 
     fn update_curse_visuals(&mut self, dt: f64) {
         self.curse_message_remaining = (self.curse_message_remaining - dt).max(0.0);
+        self.element_text_remaining = (self.element_text_remaining - dt).max(0.0);
+        self.burn_tick_flash_remaining = (self.burn_tick_flash_remaining - dt).max(0.0);
         for particle in &mut self.curse_particles {
             particle.age_seconds += dt;
             particle.position.x += particle.velocity_x * dt;
@@ -1888,7 +2026,115 @@ impl GameSession {
             radius,
             remaining_seconds: lifetime,
             boomerang_remaining: boomerang_seconds,
+            element: None,
         });
+    }
+
+    fn spawn_element_hostile_projectile(
+        &mut self,
+        origin: Position,
+        angle: f64,
+        speed: f64,
+        radius: f64,
+        damage: f64,
+        lifetime: f64,
+        element: BossElement,
+    ) {
+        self.hostile_projectiles.push(HostileProjectile {
+            kind: HostileProjectileKind::ElementOrb,
+            position: origin,
+            velocity_x: angle.cos() * speed,
+            velocity_y: angle.sin() * speed,
+            damage,
+            radius,
+            remaining_seconds: lifetime,
+            boomerang_remaining: None,
+            element: Some(element),
+        });
+    }
+
+    fn apply_boss_element(&mut self, element: BossElement) {
+        match element {
+            BossElement::Hellfire => {
+                self.burn_remaining = 4.0;
+                self.burn_tick_remaining = 0.0;
+            }
+            BossElement::Frost => {
+                self.slow_remaining = self.slow_remaining.max(3.0);
+            }
+            BossElement::Lightning => {
+                if self.progression.stage < 90
+                    && self.time_stop_remaining <= 0.0
+                    && self.stun_effect_cooldown_remaining <= 0.0
+                {
+                    self.time_stop_remaining = 0.7;
+                    self.stun_effect_cooldown_remaining = 4.0;
+                }
+            }
+            BossElement::Poison => {
+                self.vulnerability_remaining = self.vulnerability_remaining.max(4.0);
+                self.combat.vulnerable = true;
+            }
+            BossElement::Shadow => {
+                self.curse_remaining = self.curse_remaining.max(4.0);
+            }
+            BossElement::Holy => {
+                self.skill_disabled_remaining = self.skill_disabled_remaining.max(2.5);
+            }
+            BossElement::Void => {
+                self.combat.mana = (self.combat.mana - 25.0).max(0.0);
+            }
+            BossElement::Blood => {
+                self.burn_remaining = 6.0;
+                self.burn_tick_remaining = 0.0;
+            }
+        }
+
+        if self.element_text_cooldown_remaining <= 0.0 {
+            self.element_text = Some(element);
+            self.element_text_position = Position {
+                x: self.position.x,
+                y: self.position.y - 48.0,
+            };
+            self.element_text_remaining = 0.7;
+            self.element_text_cooldown_remaining = 0.7;
+        }
+    }
+
+    fn update_elemental_statuses(&mut self, dt: f64) -> bool {
+        let was_burning = self.burn_remaining > 0.0;
+        if !was_burning {
+            return false;
+        }
+
+        self.burn_remaining = (self.burn_remaining - dt).max(0.0);
+        self.burn_tick_remaining -= dt;
+        if self.burn_tick_remaining > 0.0 {
+            return false;
+        }
+        self.burn_tick_remaining = 0.5;
+        self.burn_tick_flash_remaining = 0.32;
+
+        let reduction = self.active_damage_reduction();
+        let rolls = [self.next_random(), self.next_random(), self.next_random()];
+        let result = hurt_player(
+            &mut self.combat,
+            self.combat.max_hp * 0.012,
+            0.0,
+            reduction,
+            rolls[0],
+            rolls[1],
+            rolls[2],
+        );
+        if matches!(
+            result,
+            DamageTaken::Survived { .. }
+                | DamageTaken::Revived { .. }
+                | DamageTaken::Defeated { .. }
+        ) {
+            self.damage_flash_remaining = 0.18;
+        }
+        matches!(result, DamageTaken::Defeated { .. })
     }
 
     fn update_hostile_projectiles(&mut self, dt: f64) -> bool {
@@ -1948,6 +2194,11 @@ impl GameSession {
                         | DamageTaken::Defeated { .. }
                 ) {
                     self.damage_flash_remaining = 0.18;
+                }
+                if !self.combat.invulnerable {
+                    if let Some(element) = projectile.element {
+                        self.apply_boss_element(element);
+                    }
                 }
                 if matches!(result, DamageTaken::Defeated { .. }) {
                     self.hostile_projectiles = in_flight;
@@ -3394,6 +3645,7 @@ mod tests {
             radius: 8.0,
             remaining_seconds: 1.0,
             boomerang_remaining: None,
+            element: None,
         });
         game.update(0.1, FrameInput::default());
         assert_eq!(game.state, RunState::Defeated);
