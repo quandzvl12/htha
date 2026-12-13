@@ -3151,9 +3151,8 @@ mod tests {
             .iter()
             .filter(|shot| shot.kind == HostileProjectileKind::RedOrb)
             .collect();
-        assert!((10..=11).contains(&wall.len()));
-
-        let mut occupied = [false; 14];
+        let slot_count = ((game.world.width - 16.0) / 26.0).ceil() as usize;
+        let mut occupied = vec![false; slot_count];
         for shot in wall {
             let index = ((shot.position.x - 16.0) / 26.0).round() as usize;
             assert!(index < occupied.len());
@@ -3174,6 +3173,7 @@ mod tests {
             .filter_map(|(index, present)| (!present).then_some(index))
             .collect();
         assert!((3..=4).contains(&missing.len()));
+        assert_eq!(wall.len() + missing.len(), slot_count);
         assert!(missing.windows(2).all(|pair| pair[1] == pair[0] + 1));
     }
 
