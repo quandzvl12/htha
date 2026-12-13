@@ -2054,7 +2054,6 @@ impl GameSession {
         match element {
             BossElement::Hellfire => {
                 self.burn_remaining = 4.0;
-                self.burn_tick_remaining = 0.0;
             }
             BossElement::Frost => {
                 self.slow_remaining = self.slow_remaining.max(3.0);
@@ -2083,7 +2082,6 @@ impl GameSession {
             }
             BossElement::Blood => {
                 self.burn_remaining = 6.0;
-                self.burn_tick_remaining = 0.0;
             }
         }
 
@@ -2193,7 +2191,9 @@ impl GameSession {
                 ) {
                     self.damage_flash_remaining = 0.18;
                 }
-                if !self.combat.invulnerable {
+                if !self.combat.invulnerable
+                    && !matches!(result, DamageTaken::Revived { .. })
+                {
                     if let Some(element) = projectile.element {
                         self.apply_boss_element(element);
                     }
@@ -3391,10 +3391,11 @@ mod tests {
         game.spawn_wave();
         assert_eq!(game.enemies[0].model.boss_tier, 19);
 
-        let boss_position = game.enemies[0].model.position;
         let boss_damage = game.enemies[0].model.damage as f64;
         let scale = super::super::boss::cast_rules(19).unwrap().damage_scale;
         game.cast_boss_skill(0);
+        // cast_boss_skill runs boss_blink before sampling its projectile origin.
+        let boss_position = game.enemies[0].model.position;
 
         let spiral: Vec<_> = game
             .hostile_projectiles
@@ -3479,6 +3480,26 @@ mod tests {
         assert_eq!(game.combat.hp, hp_before_second_tick);
         assert!(!game.update_elemental_statuses(0.02));
         assert!((hp_before_second_tick - game.combat.hp - max_hp * 0.012).abs() < 1e-8);
+    }
+
+    #[test]
+    fn burn_reapplication_preserves_the_existing_half_second_tick_phase() {
+        let mut game = session(ClassId::Warrior);
+        game.apply_boss_element(BossElement::Hellfire);
+        assert!(!game.update_elemental_statuses(0.016));
+        assert!(!game.update_elemental_statuses(0.20));
+        let tick_remaining = game.burn_tick_remaining;
+        assert!((tick_remaining - 0.3).abs() < 1e-8);
+
+        game.apply_boss_element(BossElement::Blood);
+        assert_eq!(game.burn_remaining_seconds(), 6.0);
+        assert!((game.burn_tick_remaining - tick_remaining).abs() < 1e-8);
+
+        let hp_before = game.combat.hp;
+        assert!(!game.update_elemental_statuses(0.29));
+        assert_eq!(game.combat.hp, hp_before);
+        assert!(!game.update_elemental_statuses(0.02));
+        assert!((hp_before - game.combat.hp - game.combat.max_hp * 0.012).abs() < 1e-8);
     }
 
     #[test]
