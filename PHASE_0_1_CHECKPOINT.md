@@ -77,8 +77,10 @@ A direct count of the executable arrays in legacy `index.html` corrected two sta
 - Connected tier-13 `Tia Hủy Diệt Quét Ngang`: boss-origin beam, initial angle `AIM - 0.85`, stationary 1.0-second warning, then 0.7 rad/s rotation, 2.4-second active life, damage multiplier 0.6 × catalog scale and directional hit checks repeated every 0.2 seconds. The painter uses the same active-time angle so the beam does not rotate during its warning phase.
 - Connected tier-14 `Lời Nguyền Suy Kiệt`: curse and vulnerability each last 8 seconds; incoming damage is amplified by 25%, outgoing player damage is reduced by 20%, and the cast emits 22 purple particles plus a 1-second floating message. The status applies after the boss's base cast hit, matching the source order.
 - Connected tier-15 `Gọi Hồn Quân Đoàn`: spawn count is `min(4, 2 + floor((tier-15)/4))`, normal enemy types are chosen from the same seven-profile order, and spawning stops when six living non-boss enemies exist. The spawned actors use the existing native enemy profile painter and runtime pursuit/attack systems.
+- Connected tier-16 `Lưỡi Hái Quay Vòng`: five boss-origin lavender slashes fan around AIM at offsets -0.56, -0.28, 0, +0.28 and +0.56 radians; speed 210, radius 10, damage `0.9 × catalog scale`, lifetime 3.8 seconds. Each slash reverses velocity at 1.9 seconds, and frame updates that cross the turnaround split movement into outbound and return segments for correct swept collision.
+- Added a dedicated directional slash painter with a lavender core and glow.
 - The live runtime also retains the earlier gravity-pool hazard. Other hazard painter shapes still do not have all originating boss mechanics wired into runtime; this is not full boss-skill parity.
-- CI for commit `de1dbfd97bb4ef7115d2e386f269f6134de81045` (run `48330309661`) passed formatting, **246 tests passed / 0 failed**, and `cargo check --all-targets`.
+- CI for commit `5a8b23ef52b4d931fc026bc56c78d73f0821c00e` (run `49123371837`) passed formatting, **249 tests passed / 0 failed**, and `cargo check --all-targets`.
 
 ## CI evidence
 
@@ -91,6 +93,7 @@ A direct count of the executable arrays in legacy `index.html` corrected two sta
 - Tier-13 rotating beam runtime and active-phase painter tests passed at commit `7b4b3935e14e6cb7e3f6d5c8991da52720be0a8a` (run `48327014376`): formatting passed, **241 tests passed / 0 failed**, and `cargo check --all-targets` passed.
 - Tier-14 curse status, damage modifiers, particles and visual expiry passed at commit `2699b54951c3d2cdaf8146fecffa1fc37d3fdc9f` (run `48329488897`): formatting passed, **244 tests passed / 0 failed**, and `cargo check --all-targets` passed.
 - Tier-15 legion summon and six-living-minion cap passed at commit `de1dbfd97bb4ef7115d2e386f269f6134de81045` (run `48330309661`): formatting passed, **246 tests passed / 0 failed**, and `cargo check --all-targets` passed.
+- Tier-16 returning scythe fan and turnaround collision path passed at commit `5a8b23ef52b4d931fc026bc56c78d73f0821c00e` (run `49123371837`): formatting passed, **249 tests passed / 0 failed**, and `cargo check --all-targets` passed.
 - Desktop CI does not establish Android APK signing/installability, Vulkan device startup, iOS cross-compilation, Metal rendering, font availability or lifecycle correctness.
 
 ## Next implementation order
@@ -99,7 +102,7 @@ A direct count of the executable arrays in legacy `index.html` corrected two sta
 2. Finish G1 reliability: run CI for the focus-restoration patch; make the mobile font/resource resolution contract concrete; add rendered layout/overflow checks; verify input, safe area, resize and lifecycle on devices.
 3. Build the native asset provider and manifest before porting more art. Do not add placeholder sprite assets to claim visual progress.
 4. Start the world renderer (ground/theme/props/decor/culling/depth/light/fog/minimap) and connect it to the live frame.
-5. Continue tier-16–17 boss effects, then add source-faithful animation state to live actors. Connect actor animation clips only after the world/asset pipeline can load and present real game resources.
+5. Continue tier-17 boss effects, then add source-faithful animation state to live actors. Connect actor animation clips only after the world/asset pipeline can load and present real game resources.
 
 ## Acceptance rule
 
