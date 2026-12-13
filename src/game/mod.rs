@@ -606,6 +606,10 @@ impl Game {
                     HostileProjectileVisualKind::BossSlash,
                     Rgba::rgb(199, 184, 255),
                 ),
+                HostileProjectileKind::RedOrb => (
+                    HostileProjectileVisualKind::VoidOrb,
+                    Rgba::rgb(255, 90, 90),
+                ),
             };
             draw_hostile_projectile(
                 frame,
