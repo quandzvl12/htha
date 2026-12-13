@@ -3153,7 +3153,7 @@ mod tests {
             .collect();
         let slot_count = ((game.world.width - 16.0) / 26.0).ceil() as usize;
         let mut occupied = vec![false; slot_count];
-        for shot in wall {
+        for shot in &wall {
             let index = ((shot.position.x - 16.0) / 26.0).round() as usize;
             assert!(index < occupied.len());
             occupied[index] = true;
