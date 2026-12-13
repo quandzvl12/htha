@@ -1903,8 +1903,7 @@ impl GameSession {
                                 .atan2(self.position.x - boss_position.x);
                             for speed in [130.0, 170.0, 210.0] {
                                 for offset_index in -5..=5 {
-                                    let angle =
-                                        angle_to_player + offset_index as f64 * 0.065;
+                                    let angle = angle_to_player + offset_index as f64 * 0.065;
                                     self.spawn_element_hostile_projectile(
                                         boss_position,
                                         angle,
@@ -3476,8 +3475,7 @@ mod tests {
                 assert!((shot.position.y - boss_position.y).abs() < 1e-8);
 
                 let angle = shot.velocity_y.atan2(shot.velocity_x);
-                let offset = (angle - aim - offset_index as f64 * 0.065
-                    + std::f64::consts::PI)
+                let offset = (angle - aim - offset_index as f64 * 0.065 + std::f64::consts::PI)
                     .rem_euclid(std::f64::consts::TAU)
                     - std::f64::consts::PI;
                 assert!(offset.abs() < 1e-8);
