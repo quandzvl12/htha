@@ -80,8 +80,11 @@ A direct count of the executable arrays in legacy `index.html` corrected two sta
 - Connected tier-16 `Lưỡi Hái Quay Vòng`: five boss-origin lavender slashes fan around AIM at offsets -0.56, -0.28, 0, +0.28 and +0.56 radians; speed 210, radius 10, damage `0.9 × catalog scale`, lifetime 3.8 seconds. Each slash reverses velocity at 1.9 seconds, and frame updates that cross the turnaround split movement into outbound and return segments for correct swept collision.
 - Added a dedicated directional slash painter with a lavender core and glow.
 - Connected tier-17 `Tường Đao`: a row of vertical red orbs begins at y=90, one orb every 26px across the logical viewport, leaving a single randomized 84px safe gap. Each orb falls at speed 150, radius 7, damage `0.7 × catalog scale`, and lifetime 5 seconds. The renderer reuses the source glow/highlight orb shape with a red tint.
-- The live runtime also retains the earlier gravity-pool hazard. Other hazard painter shapes still do not have all originating boss mechanics wired into runtime; this is not full boss-skill parity.
-- CI for commit `d7f7ea8df38772629d18e875d8e0c1610d196d34` (run `49123990560`) passed formatting, **251 tests passed / 0 failed**, and `cargo check --all-targets`.
+- Connected the tier-19–100 elemental status foundation: `BossElement` maps all eight original Vietnamese element names and colors; hostile projectiles retain their element and apply the effect only after a hit when the player is not invulnerable or just revived. Hellfire/Blood damage ticks every 0.5 seconds for 1.2% max HP; Frost slows movement by 35% for 3 seconds; Lightning applies a 0.7-second stop below stage 90 with a 4-second FX cooldown; Poison applies vulnerability for 4 seconds; Shadow applies the 4-second damage curse; Holy locks skills for 2.5 seconds; Void drains 25 mana.
+- Connected tier-19 `Xoắn Ốc · Hỏa Ngục`: 28 spiral orbs, starting at a randomized angle and spaced 0.38 radians; speed rises from 100 by 3.5 per projectile, radius 5, damage `0.6 × catalog scale`, lifetime 4 seconds. The native painter uses the Hellfire orange glow orb; the element name floats for 0.7 seconds.
+- Burn refreshes preserve the current 0.5-second tick phase, matching the legacy shared `player.bt` timer; tests cover reapplication and the elemental immunity gate.
+- The live runtime also retains the earlier gravity-pool hazard. Other tier-20–300 attack bodies, elemental hazard status application, and hidden-boss mechanics remain unported; this is not full boss-skill parity.
+- CI for commit `7afd84d743df9076e695f9709a8a2fc181137e59` (run `49125446944`) passed formatting, **256 tests passed / 0 failed**, and `cargo check --all-targets`.
 
 ## CI evidence
 
@@ -97,6 +100,7 @@ A direct count of the executable arrays in legacy `index.html` corrected two sta
 - Tier-16 returning scythe fan and turnaround collision path passed at commit `5a8b23ef52b4d931fc026bc56c78d73f0821c00e` (run `49123371837`): formatting passed, **249 tests passed / 0 failed**, and `cargo check --all-targets` passed.
 - Tier-17 sword-wall projectile grid, red-orb painter mapping and safe-gap/fall tests passed at commit `d7f7ea8df38772629d18e875d8e0c1610d196d34` (run `49123990560`): formatting passed, **251 tests passed / 0 failed**, and `cargo check --all-targets` passed.
 - Desktop CI does not establish Android APK signing/installability, Vulkan device startup, iOS cross-compilation, Metal rendering, font availability or lifecycle correctness.
+- Tier-19 elemental spiral and all-eight-element status rules passed at commit `7afd84d743df9076e695f9709a8a2fc181137e59` (run `49125446944`): formatting passed, **256 tests passed / 0 failed**, and `cargo check --all-targets` passed.
 
 ## Next implementation order
 
@@ -104,7 +108,7 @@ A direct count of the executable arrays in legacy `index.html` corrected two sta
 2. Finish G1 reliability: run CI for the focus-restoration patch; make the mobile font/resource resolution contract concrete; add rendered layout/overflow checks; verify input, safe area, resize and lifecycle on devices.
 3. Build the native asset provider and manifest before porting more art. Do not add placeholder sprite assets to claim visual progress.
 4. Start the world renderer (ground/theme/props/decor/culling/depth/light/fog/minimap) and connect it to the live frame.
-5. Start the tier-19–100 elemental mechanic port with projectile element metadata, hit-gated status application and the source spiral pattern; then connect the remaining families to their native painters. Connect actor animation clips only after the world/asset pipeline can load and present real game resources.
+5. Continue tier-20–100 mechanic bodies using the elemental projectile/status foundation; next port the `Long Tức · Băng Hà` fan and Frost slow, then the remaining rotating mechanic/element pairs. Connect actor animation clips only after the world/asset pipeline can load and present real game resources.
 
 ## Acceptance rule
 
