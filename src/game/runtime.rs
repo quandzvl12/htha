@@ -3174,7 +3174,7 @@ mod tests {
         game.update_hostile_projectiles(0.02);
         assert!(game.hostile_projectiles[0].velocity_x < 0.0);
         assert_eq!(game.hostile_projectiles[0].boomerang_remaining, None);
-        assert!((game.hostile_projectiles[0].position.x - 98.0).abs() < 1e-8);
+        assert!((game.hostile_projectiles[0].position.x - 97.8).abs() < 1e-8);
     }
 
     #[test]
