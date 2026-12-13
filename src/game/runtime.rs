@@ -1892,6 +1892,32 @@ impl GameSession {
                             }
                         }
                     }
+                    "Long Tức" => {
+                        if let Some(element) = rules
+                            .mandatory_latest_skill
+                            .element
+                            .and_then(BossElement::from_source_name)
+                        {
+                            // AIM is evaluated after bossBlink and the tier-6+ player pull.
+                            let angle_to_player = (self.position.y - boss_position.y)
+                                .atan2(self.position.x - boss_position.x);
+                            for speed in [130.0, 170.0, 210.0] {
+                                for offset_index in -5..=5 {
+                                    let angle =
+                                        angle_to_player + offset_index as f64 * 0.065;
+                                    self.spawn_element_hostile_projectile(
+                                        boss_position,
+                                        angle,
+                                        speed,
+                                        5.0,
+                                        damage * 0.65 * rules.damage_scale,
+                                        3.0,
+                                        element,
+                                    );
+                                }
+                            }
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -3419,6 +3445,69 @@ mod tests {
             assert_eq!(shot.remaining_seconds, 4.0);
             assert_eq!(shot.element, Some(BossElement::Hellfire));
         }
+    }
+
+    #[test]
+    fn tier_twenty_long_breath_emits_three_source_aimed_frost_fans() {
+        let mut game = session(ClassId::Warrior);
+        game.progression.stage = 200;
+        game.spawn_wave();
+        assert_eq!(game.enemies[0].model.boss_tier, 20);
+
+        let boss_damage = game.enemies[0].model.damage as f64;
+        let scale = super::super::boss::cast_rules(20).unwrap().damage_scale;
+        game.cast_boss_skill(0);
+        let boss_position = game.enemies[0].model.position;
+        let aim = (game.position.y - boss_position.y).atan2(game.position.x - boss_position.x);
+
+        let fan: Vec<_> = game
+            .hostile_projectiles
+            .iter()
+            .filter(|shot| shot.kind == HostileProjectileKind::ElementOrb)
+            .collect();
+        assert_eq!(fan.len(), 33);
+
+        for (speed_group, speed) in [130.0, 170.0, 210.0].into_iter().enumerate() {
+            for offset_index in -5..=5 {
+                let index = speed_group * 11 + (offset_index + 5) as usize;
+                let shot = fan[index];
+                assert!((shot.velocity_x.hypot(shot.velocity_y) - speed).abs() < 1e-8);
+                assert!((shot.position.x - boss_position.x).abs() < 1e-8);
+                assert!((shot.position.y - boss_position.y).abs() < 1e-8);
+
+                let angle = shot.velocity_y.atan2(shot.velocity_x);
+                let offset = (angle - aim - offset_index as f64 * 0.065
+                    + std::f64::consts::PI)
+                    .rem_euclid(std::f64::consts::TAU)
+                    - std::f64::consts::PI;
+                assert!(offset.abs() < 1e-8);
+                assert_eq!(shot.radius, 5.0);
+                assert!((shot.damage - boss_damage * 0.65 * scale).abs() < 1e-8);
+                assert_eq!(shot.remaining_seconds, 3.0);
+                assert_eq!(shot.element, Some(BossElement::Frost));
+            }
+        }
+    }
+
+    #[test]
+    fn frost_projectile_applies_three_second_slow_on_hit() {
+        let mut game = session(ClassId::Warrior);
+        game.enemies.clear();
+        game.spawn_element_hostile_projectile(
+            game.position,
+            0.0,
+            0.0,
+            5.0,
+            1.0,
+            3.0,
+            BossElement::Frost,
+        );
+        game.update_hostile_projectiles(0.016);
+        assert_eq!(game.slow_remaining_seconds(), 3.0);
+        assert_eq!(
+            game.element_text_visual().map(|(_, element, _)| element),
+            Some(BossElement::Frost)
+        );
     }
 
     #[test]
