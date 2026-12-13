@@ -2116,10 +2116,11 @@ impl GameSession {
         self.burn_tick_flash_remaining = 0.32;
 
         let reduction = self.active_damage_reduction();
+        let burn_damage = self.combat.max_hp * 0.012;
         let rolls = [self.next_random(), self.next_random(), self.next_random()];
         let result = hurt_player(
             &mut self.combat,
-            self.combat.max_hp * 0.012,
+            burn_damage,
             0.0,
             reduction,
             rolls[0],
