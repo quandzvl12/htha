@@ -957,17 +957,6 @@ impl GameSession {
         let mut in_flight = Vec::with_capacity(pending.len());
 
         for mut projectile in pending {
-            let should_reverse = if let Some(remaining) = projectile.boomerang_remaining.as_mut() {
-                *remaining -= dt;
-                *remaining <= 0.0
-            } else {
-                false
-            };
-            if should_reverse {
-                projectile.velocity_x = -projectile.velocity_x;
-                projectile.velocity_y = -projectile.velocity_y;
-                projectile.boomerang_remaining = None;
-            }
             let start = projectile.position;
             projectile.position.x += projectile.velocity_x * dt;
             projectile.position.y += projectile.velocity_y * dt;
@@ -1884,13 +1873,39 @@ impl GameSession {
         let mut in_flight = Vec::with_capacity(pending.len());
         for mut projectile in pending {
             let start = projectile.position;
-            projectile.position.x += projectile.velocity_x * dt;
-            projectile.position.y += projectile.velocity_y * dt;
+            let mut turning_point = None;
+            if let Some(reverse_after) = projectile.boomerang_remaining {
+                if dt >= reverse_after {
+                    let forward_seconds = reverse_after.max(0.0);
+                    projectile.position.x += projectile.velocity_x * forward_seconds;
+                    projectile.position.y += projectile.velocity_y * forward_seconds;
+                    turning_point = Some(projectile.position);
+                    projectile.velocity_x = -projectile.velocity_x;
+                    projectile.velocity_y = -projectile.velocity_y;
+                    projectile.boomerang_remaining = None;
+                    let reverse_seconds = dt - forward_seconds;
+                    projectile.position.x += projectile.velocity_x * reverse_seconds;
+                    projectile.position.y += projectile.velocity_y * reverse_seconds;
+                } else {
+                    projectile.position.x += projectile.velocity_x * dt;
+                    projectile.position.y += projectile.velocity_y * dt;
+                    projectile.boomerang_remaining = Some(reverse_after - dt);
+                }
+            } else {
+                projectile.position.x += projectile.velocity_x * dt;
+                projectile.position.y += projectile.velocity_y * dt;
+            }
             projectile.remaining_seconds -= dt;
             let end = projectile.position;
             let hit_radius = projectile.radius + 18.0;
-            if point_segment_distance_squared(self.position, start, end) <= hit_radius * hit_radius
-            {
+            let intersects = if let Some(turn) = turning_point {
+                point_segment_distance_squared(self.position, start, turn) <= hit_radius * hit_radius
+                    || point_segment_distance_squared(self.position, turn, end)
+                        <= hit_radius * hit_radius
+            } else {
+                point_segment_distance_squared(self.position, start, end) <= hit_radius * hit_radius
+            };
+            if intersects {
                 let reduction = self.active_damage_reduction();
                 let rolls = [self.next_random(), self.next_random(), self.next_random()];
                 let result = hurt_player(
@@ -3159,6 +3174,7 @@ mod tests {
         game.update_hostile_projectiles(0.02);
         assert!(game.hostile_projectiles[0].velocity_x < 0.0);
         assert_eq!(game.hostile_projectiles[0].boomerang_remaining, None);
+        assert!((game.hostile_projectiles[0].position.x - 98.0).abs() < 1e-8);
     }
 
     #[test]
