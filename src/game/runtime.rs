@@ -2191,9 +2191,7 @@ impl GameSession {
                 ) {
                     self.damage_flash_remaining = 0.18;
                 }
-                if !self.combat.invulnerable
-                    && !matches!(result, DamageTaken::Revived { .. })
-                {
+                if !self.combat.invulnerable && !matches!(result, DamageTaken::Revived { .. }) {
                     if let Some(element) = projectile.element {
                         self.apply_boss_element(element);
                     }
